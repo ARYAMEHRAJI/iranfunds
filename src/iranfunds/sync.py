@@ -1426,7 +1426,7 @@ def sync_market_data(kind, start_date=None, end_date=None, page_size=500, max_pa
                 params = {"investats_id": batch, "limit": page_size, "offset": offset}
                 if historical:
                     params.update({"start_date": start_date, "end_date": end_date})
-                if kind in ("ohlcv", "ohlcv_live"):
+                if kind == "ohlcv":
                     params["interval"] = "1d"
 
                 payload = get_json(endpoint, params=params)
