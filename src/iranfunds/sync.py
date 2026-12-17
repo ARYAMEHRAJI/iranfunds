@@ -957,3 +957,248 @@ def sync_fund_flow_data(kind, start_date, end_date, page_size=100, max_pages=1):
                 (received, str(exc)[:1000], sync_id),
             )
         return {"endpoint": endpoint, "status": "failed", "error": str(exc)}
+
+
+
+# دریافت پرتفوی، معاملات و گردش پرتفوی صندوق‌ها
+def _portfolio_holding_key(row):
+    """برای هر قلم پرتفوی یک شناسه پایدار و ساده می‌سازد."""
+    return (
+        row.get("holding_investats_id")
+        or row.get("holding_symbol")
+        or row.get("holding")
+    )
+
+
+def sync_fund_portfolio_data(kind, start_date, end_date, page_size=100, max_pages=1):
+    """اطلاعات ماهانه پرتفوی صندوق‌ها را در بازه محدود ذخیره می‌کند."""
+    from datetime import date
+
+    date.fromisoformat(start_date)
+    date.fromisoformat(end_date)
+    if start_date > end_date:
+        raise ValueError("تاریخ شروع نباید بعد از تاریخ پایان باشد.")
+    endpoints = {
+        "portfolio": "/api/v2/funds/portfolio",
+        "trades": "/api/v2/funds/portfolio-trades",
+        "turnover": "/api/v2/funds/portfolio-turnover",
+    }
+    if kind not in endpoints:
+        raise ValueError("نوع داده باید portfolio، trades یا turnover باشد.")
+    if not 1 <= page_size <= 5000 or not 1 <= max_pages <= 100:
+        raise ValueError("اندازه صفحه یا تعداد صفحات نامعتبر است.")
+
+    endpoint = endpoints[kind]
+    initialize()
+    with connect() as db:
+        fund_ids = [
+            row[0] for row in db.execute(
+                "SELECT investats_id FROM funds ORDER BY investats_id"
+            ).fetchall()
+        ]
+        sync_id = db.execute(
+            "INSERT INTO api_sync_log (endpoint, status) VALUES (?, 'running')",
+            (endpoint,),
+        ).lastrowid
+
+    if not fund_ids:
+        error = "فهرست صندوق‌ها خالی است. ابتدا اطلاعات پایه را دریافت کنید."
+        with connect() as db:
+            db.execute(
+                """UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP,
+                   status='failed', error_message=? WHERE id=?""",
+                (error, sync_id),
+            )
+        return {"endpoint": endpoint, "status": "failed", "error": error}
+
+    received = saved = unmatched = pages = 0
+    incomplete = False
+    try:
+        # شناسه‌ها در بسته‌های ۵۰تایی ارسال می‌شوند.
+        for start in range(0, len(fund_ids), 50):
+            batch = fund_ids[start:start + 50]
+            offset = 0
+            batch_pages = 0
+            has_more = False
+            while batch_pages < max_pages:
+                params = {
+                    "investats_id": batch,
+                    "start_date": start_date,
+                    "end_date": end_date,
+                    "limit": page_size,
+                    "offset": offset,
+                }
+                payload = get_json(endpoint, params=params)
+                if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
+                    raise ValueError("ساختار پاسخ پرتفوی معتبر نیست.")
+
+                rows = payload["data"]
+                with connect() as db:
+                    _save_raw(db, endpoint, params, payload)
+                    for row in rows:
+                        fund_key = row.get("investats_id")
+                        report_date = row.get("date")
+                        fund = db.execute(
+                            "SELECT id FROM funds WHERE investats_id=?",
+                            (fund_key,),
+                        ).fetchone()
+                        if fund_key not in batch or not fund or not report_date:
+                            unmatched += 1
+                            continue
+
+                        if kind == "turnover":
+                            db.execute(
+                                """INSERT INTO fund_portfolio_turnover (
+                                       fund_id, report_date, publish_date, purchases,
+                                       sales, net_purchases, holdings, holdings_bought,
+                                       holdings_sold, portfolio_value, turnover_pct,
+                                       gross_turnover_pct
+                                   ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                   ON CONFLICT(fund_id, report_date) DO UPDATE SET
+                                       publish_date=excluded.publish_date,
+                                       purchases=excluded.purchases, sales=excluded.sales,
+                                       net_purchases=excluded.net_purchases,
+                                       holdings=excluded.holdings,
+                                       holdings_bought=excluded.holdings_bought,
+                                       holdings_sold=excluded.holdings_sold,
+                                       portfolio_value=excluded.portfolio_value,
+                                       turnover_pct=excluded.turnover_pct,
+                                       gross_turnover_pct=excluded.gross_turnover_pct""",
+                                (
+                                    fund[0], report_date, row.get("publish_date"),
+                                    row.get("purchases"), row.get("sales"),
+                                    row.get("net_purchases"), row.get("holdings"),
+                                    row.get("holdings_bought"), row.get("holdings_sold"),
+                                    row.get("portfolio_value"), row.get("turnover_pct"),
+                                    row.get("gross_turnover_pct"),
+                                ),
+                            )
+                        else:
+                            holding_key = _portfolio_holding_key(row)
+                            if not holding_key:
+                                unmatched += 1
+                                continue
+                            table = "fund_portfolio" if kind == "portfolio" else "fund_portfolio_trades"
+                            columns = (
+                                "fund_id, report_date, publish_date, holding_key, holding, "
+                                "holding_symbol, holding_investats_id, holding_group, "
+                                "purchased_quantity, purchase_cost, sold_quantity, "
+                                "sale_proceeds, quantity, weight"
+                            )
+                            values = (
+                                fund[0], report_date, row.get("publish_date"), holding_key,
+                                row.get("holding"), row.get("holding_symbol"),
+                                row.get("holding_investats_id"), row.get("holding_group"),
+                                row.get("purchased_quantity"), row.get("purchase_cost"),
+                                row.get("sold_quantity"), row.get("sale_proceeds"),
+                                row.get("quantity"), row.get("weight"),
+                            )
+                            if kind == "portfolio":
+                                db.execute(
+                                    """INSERT INTO fund_portfolio (
+                                           fund_id, report_date, publish_date, holding_key,
+                                           holding, holding_symbol, holding_investats_id,
+                                           holding_group, previous_quantity,
+                                           purchased_quantity, purchase_cost, sold_quantity,
+                                           sale_proceeds, quantity, market_price, cost,
+                                           market_value, weight
+                                       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                       ON CONFLICT(fund_id, report_date, holding_key)
+                                       DO UPDATE SET publish_date=excluded.publish_date,
+                                           holding=excluded.holding,
+                                           holding_symbol=excluded.holding_symbol,
+                                           holding_investats_id=excluded.holding_investats_id,
+                                           holding_group=excluded.holding_group,
+                                           previous_quantity=excluded.previous_quantity,
+                                           purchased_quantity=excluded.purchased_quantity,
+                                           purchase_cost=excluded.purchase_cost,
+                                           sold_quantity=excluded.sold_quantity,
+                                           sale_proceeds=excluded.sale_proceeds,
+                                           quantity=excluded.quantity,
+                                           market_price=excluded.market_price,
+                                           cost=excluded.cost,
+                                           market_value=excluded.market_value,
+                                           weight=excluded.weight""",
+                                    (
+                                        fund[0], report_date, row.get("publish_date"),
+                                        holding_key, row.get("holding"),
+                                        row.get("holding_symbol"),
+                                        row.get("holding_investats_id"),
+                                        row.get("holding_group"),
+                                        row.get("previous_quantity"),
+                                        row.get("purchased_quantity"),
+                                        row.get("purchase_cost"), row.get("sold_quantity"),
+                                        row.get("sale_proceeds"), row.get("quantity"),
+                                        row.get("market_price"), row.get("cost"),
+                                        row.get("market_value"), row.get("weight"),
+                                    ),
+                                )
+                            else:
+                                db.execute(
+                                    """INSERT INTO fund_portfolio_trades (
+                                           fund_id, report_date, publish_date, holding_key,
+                                           holding, holding_symbol, holding_investats_id,
+                                           holding_group, purchased_quantity, purchase_cost,
+                                           sold_quantity, sale_proceeds, net_purchase,
+                                           quantity, weight
+                                       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                       ON CONFLICT(fund_id, report_date, holding_key)
+                                       DO UPDATE SET publish_date=excluded.publish_date,
+                                           holding=excluded.holding,
+                                           holding_symbol=excluded.holding_symbol,
+                                           holding_investats_id=excluded.holding_investats_id,
+                                           holding_group=excluded.holding_group,
+                                           purchased_quantity=excluded.purchased_quantity,
+                                           purchase_cost=excluded.purchase_cost,
+                                           sold_quantity=excluded.sold_quantity,
+                                           sale_proceeds=excluded.sale_proceeds,
+                                           net_purchase=excluded.net_purchase,
+                                           quantity=excluded.quantity,
+                                           weight=excluded.weight""",
+                                    (
+                                        fund[0], report_date, row.get("publish_date"),
+                                        holding_key, row.get("holding"),
+                                        row.get("holding_symbol"),
+                                        row.get("holding_investats_id"),
+                                        row.get("holding_group"),
+                                        row.get("purchased_quantity"),
+                                        row.get("purchase_cost"), row.get("sold_quantity"),
+                                        row.get("sale_proceeds"), row.get("net_purchase"),
+                                        row.get("quantity"), row.get("weight"),
+                                    ),
+                                )
+                        saved += 1
+
+                received += len(rows)
+                pages += 1
+                batch_pages += 1
+                meta = payload.get("meta") or {}
+                has_more = bool(meta.get("has_more"))
+                if not has_more:
+                    break
+                next_offset = meta.get("next_offset")
+                if not isinstance(next_offset, int) or next_offset <= offset:
+                    raise ValueError("مقدار next_offset در پاسخ معتبر نیست.")
+                offset = next_offset
+            if has_more:
+                incomplete = True
+
+        status = "partial" if incomplete or unmatched else "success"
+        with connect() as db:
+            db.execute(
+                """UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP,
+                   status=?, rows_received=? WHERE id=?""",
+                (status, received, sync_id),
+            )
+        return {
+            "endpoint": endpoint, "status": status, "rows": received,
+            "saved": saved, "unmatched": unmatched, "pages": pages,
+        }
+    except Exception as exc:
+        with connect() as db:
+            db.execute(
+                """UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP,
+                   status='failed', rows_received=?, error_message=? WHERE id=?""",
+                (received, str(exc)[:1000], sync_id),
+            )
+        return {"endpoint": endpoint, "status": "failed", "error": str(exc)}
