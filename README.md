@@ -7,6 +7,7 @@
 - معرفی صندوق‌ها و امتیازدهی سبد
 
 ## مستندات فنی
+- [محدوده رسمی داده‌های انتخاب‌شده](docs/selected-data-scope.md)
 - [نقشه اتصال API اینوستاتس به دیتابیس](docs/investats-api-map.md)
 - [طراحی دیتابیس](docs/database-design.md)
 
