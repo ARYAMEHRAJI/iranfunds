@@ -388,3 +388,36 @@ CREATE TABLE IF NOT EXISTS api_sync_log (
     credits_used INTEGER,
     error_message TEXT
 );
+
+
+-- بازدهی تاریخی دارایی‌ها
+CREATE TABLE IF NOT EXISTS asset_returns (
+    asset_id TEXT NOT NULL REFERENCES assets(investats_id) ON DELETE CASCADE,
+    return_date TEXT NOT NULL,
+    close REAL,
+    return_1d REAL,
+    return_7d REAL,
+    return_30d REAL,
+    return_90d REAL,
+    return_180d REAL,
+    return_365d REAL,
+    return_week REAL,
+    return_month REAL,
+    return_quarter REAL,
+    return_six_month REAL,
+    return_year REAL,
+    PRIMARY KEY(asset_id, return_date)
+);
+
+-- آخرین تصویر بازدهی زنده هر دارایی
+CREATE TABLE IF NOT EXISTS asset_returns_live (
+    asset_id TEXT PRIMARY KEY REFERENCES assets(investats_id) ON DELETE CASCADE,
+    updated_at TEXT,
+    close REAL,
+    return_1d REAL,
+    return_week REAL,
+    return_month REAL,
+    return_quarter REAL,
+    return_six_month REAL,
+    return_year REAL
+);
