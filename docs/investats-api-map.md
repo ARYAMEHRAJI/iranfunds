@@ -22,7 +22,14 @@ This document maps the endpoints in the supplied OpenAPI 3.1 specification to th
 
 ## Endpoint-to-table map
 
-### Core fund directory
+### Core fund and asset directory
+
+| Endpoint | Response fields (main) | Target table | Use |
+|---|---|---|---|
+| `GET /api/v2/assets` | `investats_id, source, asset_type, symbol, name` | **No dedicated table yet** | Master directory of funds, stocks, bonds, indices, FX/gold, crypto and other assets |
+| `GET /api/v2/assets/{investats_id}` | `investats_id, source, asset_type, symbol, name` | **No dedicated table yet** | Lookup one asset by stable ID |
+
+The asset directory is important for joining portfolio holdings and asset cash flows. The current schema has no general `assets` table. Before implementing cross-asset portfolio analytics or storing all asset cash flows, add an asset dimension keyed by `investats_id` and a separate asset-flow fact table. Do not force non-fund assets into `funds`.
 
 | Endpoint | Response fields (main) | Target table | Use |
 |---|---|---|---|
@@ -48,7 +55,7 @@ Coverage from `fund-websites/funds` must be checked before historical downloads.
 | `GET /api/v2/funds/aum` | `date, investats_id, redemption_nav, units, aum, aum_usd, nav_return, net_fund_flow` | `fund_aum` | Daily fund size and net fund flow history |
 | `GET /api/v2/funds/returns` | `date, investats_id, return_1d, return_7d, return_30d, return_90d, return_180d, return_365d, return_since_inception` | `fund_returns` | Published trailing returns |
 | `GET /api/v2/funds/alpha-beta` | `date, investats_id, alpha_pct, beta` | `fund_risk_metrics` | Fund alpha and beta history |
-| `GET /api/v2/funds/sector-beta` | industry/fund identifiers and sector alpha/beta | `fund_risk_metrics` only after key review | Sector-fund benchmark metrics; inspect response identity and benchmark semantics before ingestion |
+| `GET /api/v2/funds/sector-beta` | `date, investats_id, alpha_pct, beta, industry, industry_id` | `fund_risk_metrics` | Sector-fund alpha/beta versus the industry index. Store `benchmark_type='industry'` and preserve industry ID/name. |
 
 ### Portfolio and holdings
 
@@ -91,13 +98,14 @@ The daily category and industry cash-flow endpoints (`/api/v2/cash-flow/fund-cat
 
 The current 28-table schema is a first mapping, not yet validated against live payloads. These items must be resolved before writing the ingestion layer:
 
-1. **Asset cash flow is broader than funds.** `cash-flow/assets` returns assets. The current `fund_cash_flows` table references `funds.id`, so it can store only rows confidently mapped to a fund. If the feature needs all asset classes, add a general `assets` dimension and `asset_cash_flows` table rather than forcing non-funds into `funds`.
-2. **Sector beta needs a key review.** Confirm the exact response fields and whether the record is keyed by fund, industry, or both before using `fund_risk_metrics`.
-3. **Live endpoints are snapshots.** Do not append every intraday observation to daily-history tables without a timestamped live-observation design.
-4. **Metal bubble shape differs by commodity.** Validate the exact gold and silver response fields and the meaning of the existing `metal_type` column with real payloads.
-5. **Fund website profile mapping is not guaranteed.** Registration number and subunit identify website records. A verified mapping to `investats_id`/fund ID is required before joining website NAV to registry records.
-6. **Portfolio trade semantics.** The API has a `side` query parameter, but the listed TradeItem response includes purchased and sold quantities/values. Determine whether `side` filters records or changes payload shape before implementing parsing.
-7. **Raw payload retention.** Store each successful page response in `api_raw_data` before transforming it. Record endpoint, normalized query parameters, row count, status and known credit usage in `api_sync_log`.
+1. **General asset dimension is missing.** `/assets` and `/assets/{investats_id}` provide a stable directory across asset types. The current schema has no `assets` table. Add one before building robust holding-to-asset joins or storing flows for non-fund assets.
+2. **Asset cash flow is broader than funds.** `cash-flow/assets` returns assets. The current `fund_cash_flows` table references `funds.id`, so it can store only rows confidently mapped to a fund. Prefer a general `asset_cash_flows` table linked to `assets.investats_id`; retain `fund_cash_flows` only if a fund-specific convenience layer is demonstrably needed.
+3. **Sector beta response is specified.** `SectorBetaItem` contains `date`, `investats_id`, `alpha_pct`, `beta`, `industry`, and `industry_id`. It is alpha/beta versus the industry index. Store it separately from market-benchmark alpha/beta, using `benchmark_type='industry'`.
+4. **Live endpoints are snapshots.** Do not append every intraday observation to daily-history tables without a timestamped live-observation design.
+5. **Metal bubble shape differs by commodity.** Validate the exact gold and silver response fields and the meaning of the existing `metal_type` column with real payloads.
+6. **Fund website profile mapping is not guaranteed.** Registration number and subunit identify website records. A verified mapping to `investats_id`/fund ID is required before joining website NAV to registry records.
+7. **Portfolio trade semantics.** The API has a `side` query parameter, but the listed TradeItem response includes purchased and sold quantities/values. Determine whether `side` filters records or changes payload shape before implementing parsing.
+8. **Raw payload retention.** Store each successful page response in `api_raw_data` before transforming it. Record endpoint, normalized query parameters, row count, status and known credit usage in `api_sync_log`.
 
 ## Recommended ingestion order
 
