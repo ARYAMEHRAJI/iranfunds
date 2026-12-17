@@ -1370,3 +1370,195 @@ def sync_selected_data(kind, start_date=None, end_date=None, page_size=500, max_
                 (received, str(exc)[:1000], sync_id),
             )
         return {"endpoint": endpoint, "status": "failed", "error": str(exc)}
+
+
+# دریافت حباب، ارزش معاملات و جریان نقدینگی زنده
+def sync_market_data(kind, start_date=None, end_date=None, page_size=500, max_pages=1):
+    """دریافت حباب، OHLCV یا آخرین تصویر جریان پول صندوق‌ها."""
+    from datetime import date
+
+    endpoints = {
+        "price_bubble": "/api/v2/funds/price-bubble",
+        "price_bubble_live": "/api/v2/funds/price-bubble/live",
+        "gold_bubble": "/api/v2/funds/gold-bubble",
+        "gold_bubble_live": "/api/v2/funds/gold-bubble/live",
+        "silver_bubble": "/api/v2/funds/silver-bubble",
+        "silver_bubble_live": "/api/v2/funds/silver-bubble/live",
+        "ohlcv": "/api/v2/ohlcv",
+        "ohlcv_live": "/api/v2/ohlcv/live",
+        "cash_flow_live": "/api/v2/cash-flow/assets/live",
+    }
+    if kind not in endpoints:
+        raise ValueError("نوع داده نامعتبر است.")
+    if not 1 <= page_size <= 5000 or not 1 <= max_pages <= 100:
+        raise ValueError("اندازه صفحه یا تعداد صفحات نامعتبر است.")
+    historical = kind in ("price_bubble", "gold_bubble", "silver_bubble", "ohlcv")
+    if historical:
+        if not start_date or not end_date:
+            raise ValueError("تاریخ شروع و پایان اجباری است.")
+        date.fromisoformat(start_date)
+        date.fromisoformat(end_date)
+        if start_date > end_date:
+            raise ValueError("تاریخ شروع نباید بعد از پایان باشد.")
+
+    endpoint = endpoints[kind]
+    initialize()
+    with connect() as db:
+        sync_id = db.execute(
+            "INSERT INTO api_sync_log (endpoint, status) VALUES (?, 'running')",
+            (endpoint,),
+        ).lastrowid
+
+    received = saved = unmatched = pages = 0
+    try:
+        with connect() as db:
+            ids = [row[0] for row in db.execute(
+                "SELECT investats_id FROM funds ORDER BY investats_id"
+            ).fetchall()]
+        if not ids:
+            raise ValueError("ابتدا فهرست صندوق‌ها را دریافت کنید.")
+
+        for start in range(0, len(ids), 50):
+            batch = ids[start:start + 50]
+            offset = 0
+            batch_pages = 0
+            while batch_pages < max_pages:
+                params = {"investats_id": batch, "limit": page_size, "offset": offset}
+                if historical:
+                    params.update({"start_date": start_date, "end_date": end_date})
+                if kind in ("ohlcv", "ohlcv_live"):
+                    params["interval"] = "1d"
+
+                payload = get_json(endpoint, params=params)
+                if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
+                    raise ValueError(f"ساختار پاسخ {endpoint} معتبر نیست.")
+                rows = payload["data"]
+                meta = payload.get("meta") or {}
+
+                with connect() as db:
+                    _save_raw(db, endpoint, params, payload)
+                    for row in rows:
+                        asset_id = row.get("investats_id")
+                        day = row.get("date")
+                        if not asset_id:
+                            unmatched += 1
+                            continue
+                        exists = db.execute(
+                            "SELECT 1 FROM assets WHERE investats_id=?", (asset_id,)
+                        ).fetchone()
+                        if not exists:
+                            unmatched += 1
+                            continue
+
+                        if kind.startswith("price_bubble"):
+                            if not day:
+                                unmatched += 1
+                                continue
+                            db.execute(
+                                """INSERT INTO fund_price_bubbles (fund_id, bubble_date, bubble_pct)
+                                   SELECT id, ?, ? FROM funds WHERE investats_id=?
+                                   ON CONFLICT(fund_id, bubble_date) DO UPDATE SET
+                                   bubble_pct=excluded.bubble_pct""",
+                                (day, row.get("bubble"), asset_id),
+                            )
+                        elif kind.startswith("gold_bubble") or kind.startswith("silver_bubble"):
+                            if not day:
+                                unmatched += 1
+                                continue
+                            metal = "gold" if kind.startswith("gold") else "silver"
+                            db.execute(
+                                """INSERT INTO fund_metal_bubbles (
+                                       fund_id, bubble_date, metal_type, close, redemption_nav,
+                                       coin_bubble, bar_bubble, silver_bubble, coin_weight_pct,
+                                       bar_weight_pct, silver_weight_pct, price_bubble,
+                                       inherent_bubble, total_bubble
+                                   )
+                                   SELECT id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+                                   FROM funds WHERE investats_id=?
+                                   ON CONFLICT(fund_id, bubble_date, metal_type) DO UPDATE SET
+                                       close=excluded.close, redemption_nav=excluded.redemption_nav,
+                                       coin_bubble=excluded.coin_bubble, bar_bubble=excluded.bar_bubble,
+                                       silver_bubble=excluded.silver_bubble,
+                                       coin_weight_pct=excluded.coin_weight_pct,
+                                       bar_weight_pct=excluded.bar_weight_pct,
+                                       silver_weight_pct=excluded.silver_weight_pct,
+                                       price_bubble=excluded.price_bubble,
+                                       inherent_bubble=excluded.inherent_bubble,
+                                       total_bubble=excluded.total_bubble""",
+                                (day, metal, row.get("close"), row.get("redemption_nav"),
+                                 row.get("gold_coin_bubble"), row.get("gold_bar_bubble"),
+                                 row.get("silver_bar_bubble"), row.get("coin_weight_pct"),
+                                 row.get("bar_weight_pct"), row.get("silver_weight_pct"),
+                                 row.get("price_bubble"), row.get("inherent_bubble"),
+                                 row.get("total_bubble"), asset_id),
+                            )
+                        elif kind in ("ohlcv", "ohlcv_live"):
+                            if not day:
+                                unmatched += 1
+                                continue
+                            db.execute(
+                                """INSERT INTO asset_ohlcv (
+                                       asset_id, candle_date, interval, open, high, low, close,
+                                       final_price, change_price, volume, volume_value,
+                                       transaction_count, updated_at
+                                   ) VALUES (?, ?, '1d', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                   ON CONFLICT(asset_id, candle_date, interval) DO UPDATE SET
+                                       open=excluded.open, high=excluded.high, low=excluded.low,
+                                       close=excluded.close, final_price=excluded.final_price,
+                                       change_price=excluded.change_price, volume=excluded.volume,
+                                       volume_value=excluded.volume_value,
+                                       transaction_count=excluded.transaction_count,
+                                       updated_at=excluded.updated_at""",
+                                (asset_id, day, row.get("open"), row.get("high"), row.get("low"),
+                                 row.get("close"), row.get("final_price"), row.get("change_price"),
+                                 row.get("volume"), row.get("volume_value"),
+                                 row.get("transaction_count"), row.get("updated_at")),
+                            )
+                        else:
+                            db.execute(
+                                """INSERT INTO asset_cash_flows_live (
+                                       asset_id, updated_at, flow_date, buy_per_capita,
+                                       sell_per_capita, individual_cash_flow,
+                                       individual_buy_value, individual_sell_value
+                                   ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                                   ON CONFLICT(asset_id) DO UPDATE SET
+                                       updated_at=excluded.updated_at, flow_date=excluded.flow_date,
+                                       buy_per_capita=excluded.buy_per_capita,
+                                       sell_per_capita=excluded.sell_per_capita,
+                                       individual_cash_flow=excluded.individual_cash_flow,
+                                       individual_buy_value=excluded.individual_buy_value,
+                                       individual_sell_value=excluded.individual_sell_value""",
+                                (asset_id, row.get("updated_at"), day, row.get("buy_per_capita"),
+                                 row.get("sell_per_capita"), row.get("individual_cash_flow"),
+                                 row.get("individual_buy_value"), row.get("individual_sell_value")),
+                            )
+                        saved += 1
+
+                received += len(rows)
+                pages += 1
+                batch_pages += 1
+                has_more = bool(meta.get("has_more"))
+                if not has_more:
+                    break
+                next_offset = meta.get("next_offset")
+                if not isinstance(next_offset, int) or next_offset <= offset:
+                    raise ValueError(f"مقدار next_offset در {endpoint} معتبر نیست.")
+                offset = next_offset
+
+        status = "partial" if unmatched else "success"
+        with connect() as db:
+            db.execute(
+                """UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP,
+                   status=?, rows_received=? WHERE id=?""",
+                (status, received, sync_id),
+            )
+        return {"endpoint": endpoint, "status": status, "rows": received,
+                "saved": saved, "unmatched": unmatched, "pages": pages}
+    except Exception as exc:
+        with connect() as db:
+            db.execute(
+                """UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP,
+                   status='failed', rows_received=?, error_message=? WHERE id=?""",
+                (received, str(exc)[:1000], sync_id),
+            )
+        return {"endpoint": endpoint, "status": "failed", "error": str(exc)}
