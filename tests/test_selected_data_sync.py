@@ -96,3 +96,55 @@ def test_live_returns_skip_assets_missing_from_reference_table(tmp_path, monkeyp
     assert result["status"] == "partial"
     assert result["saved"] == 0
     assert result["unmatched"] == 1
+
+
+
+def test_returns_skip_completed_exact_range(tmp_path, monkeypatch):
+    import iranfunds.database as database
+
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
+    database.initialize()
+    add_fund(database)
+    calls = []
+
+    def fake(endpoint, params=None):
+        calls.append(params)
+        return {
+            "data": [{"investats_id": "fund:1", "date": "2026-12-10",
+                      "close": 120, "return_1d": 2.5}],
+            "meta": {"has_more": False},
+        }
+
+    monkeypatch.setattr(sync, "get_json", fake)
+    first = sync.sync_selected_data("returns", "2026-12-01", "2026-12-31")
+    second = sync.sync_selected_data("returns", "2026-12-01", "2026-12-31")
+
+    assert first["status"] == "success"
+    assert second["status"] == "skipped"
+    assert len(calls) == 1
+    with database.connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM api_sync_coverage").fetchone()[0] == 1
+
+
+def test_returns_partial_range_can_be_retried(tmp_path, monkeypatch):
+    import iranfunds.database as database
+
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
+    database.initialize()
+    add_fund(database)
+    calls = []
+
+    def fake(endpoint, params=None):
+        calls.append(params)
+        return {"data": [], "meta": {"has_more": True, "next_offset": 500}}
+
+    monkeypatch.setattr(sync, "get_json", fake)
+    for _ in range(2):
+        result = sync.sync_selected_data(
+            "returns", "2026-12-01", "2026-12-31", max_pages=1
+        )
+        assert result["status"] == "partial"
+
+    assert len(calls) == 2
+    with database.connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM api_sync_coverage").fetchone()[0] == 0
