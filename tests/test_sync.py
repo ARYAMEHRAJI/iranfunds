@@ -75,3 +75,42 @@ def test_reference_sync_stops_at_page_limit(tmp_path, monkeypatch):
     assert result[0]["pages"] == 1
     assert calls.count(("/api/v2/funds/categories", 0)) == 1
     assert not any(offset == 10 for endpoint, offset in calls)
+
+
+
+def test_reference_sync_refreshes_existing_rows(tmp_path, monkeypatch):
+    import iranfunds.database as database
+
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
+    version = {"name": "صندوق نسخه اول", "aum": 100}
+    category = {"name": "در سهام", "funds": 1}
+
+    def fake_get_json(endpoint, params=None):
+        if endpoint == "/api/v2/funds/categories":
+            return {"data": [{"category_id": 4, **category}],
+                    "meta": {"has_more": False}}
+        if endpoint == "/api/v2/funds":
+            return {"data": [{
+                "investats_id": "fund:100", "symbol": "نماد",
+                "name": version["name"], "category": category["name"],
+                "category_id": 4, "aum": version["aum"],
+            }], "meta": {"has_more": False}}
+        return {"data": [{
+            "investats_id": "fund:100", "source": "tse",
+            "asset_type": "fund", "name": version["name"],
+        }], "meta": {"has_more": False}}
+
+    monkeypatch.setattr(sync, "get_json", fake_get_json)
+    sync.sync_reference_data(page_size=10)
+    version.update(name="صندوق نسخه دوم", aum=200)
+    category["funds"] = 2
+    sync.sync_reference_data(page_size=10)
+
+    with database.connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM funds").fetchone()[0] == 1
+        assert db.execute("SELECT name, latest_aum FROM funds").fetchone() == (
+            "صندوق نسخه دوم", 200
+        )
+        assert db.execute("SELECT COUNT(*) FROM assets").fetchone()[0] == 1
+        assert db.execute("SELECT name FROM assets").fetchone()[0] == "صندوق نسخه دوم"
+        assert db.execute("SELECT fund_count FROM fund_categories").fetchone()[0] == 2
