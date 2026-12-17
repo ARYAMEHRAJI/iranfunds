@@ -37,3 +37,42 @@ def test_aum_history_reports_unknown_funds(tmp_path, monkeypatch):
     assert result["status"] == "partial"
     assert result["saved"] == 0
     assert result["unmatched"] == 1
+
+
+
+def test_aum_completed_range_is_not_requested_twice(tmp_path, monkeypatch):
+    import iranfunds.database as database
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
+    database.initialize()
+    calls = []
+
+    def fake_get_json(endpoint, params=None):
+        calls.append(params)
+        return {"data": [], "meta": {"has_more": False}}
+
+    monkeypatch.setattr(sync, "get_json", fake_get_json)
+    first = sync.sync_fund_history("aum", "2026-12-01", "2026-12-31")
+    second = sync.sync_fund_history("aum", "2026-12-01", "2026-12-31")
+
+    assert first["status"] == "success"
+    assert second["status"] == "skipped"
+    assert len(calls) == 1
+
+
+def test_incomplete_aum_range_can_be_retried(tmp_path, monkeypatch):
+    import iranfunds.database as database
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
+    database.initialize()
+    calls = []
+
+    def fake_get_json(endpoint, params=None):
+        calls.append(params)
+        return {"data": [], "meta": {"has_more": True, "next_offset": 100}}
+
+    monkeypatch.setattr(sync, "get_json", fake_get_json)
+    first = sync.sync_fund_history("aum", "2026-12-01", "2026-12-31", max_pages=1)
+    second = sync.sync_fund_history("aum", "2026-12-01", "2026-12-31", max_pages=1)
+
+    assert first["status"] == "partial"
+    assert second["status"] == "partial"
+    assert len(calls) == 2
