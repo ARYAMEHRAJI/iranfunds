@@ -116,48 +116,66 @@ def _save_assets(db, rows):
 
 
 def _sync_endpoint(name, endpoint, page_size, max_pages, asset_types=None):
-    received = 0
-    pages = 0
-    has_more = False
+    """یک مسیر را با صفحه‌بندی محدود دریافت می‌کند."""
+    received = pages = 0
+    has_more_any = False
     params_base = {"limit": page_size}
-    if name == "assets" and asset_types:
-        params_base["asset_type"] = asset_types
+
+    # فقط دارایی متناظر با صندوق‌های ثبت‌شده را می‌گیریم.
+    batches = [None]
+    if name == "assets":
+        with connect() as db:
+            ids = [row[0] for row in db.execute(
+                "SELECT investats_id FROM funds ORDER BY investats_id"
+            ).fetchall()]
+        if not ids:
+            return {"endpoint": endpoint, "status": "failed",
+                    "error": "ابتدا فهرست صندوق‌ها را دریافت کنید."}
+        batches = [ids[i:i + 50] for i in range(0, len(ids), 50)]
+        if asset_types:
+            params_base["asset_type"] = asset_types
 
     with connect() as db:
-        cursor = db.execute(
+        sync_id = db.execute(
             "INSERT INTO api_sync_log (endpoint, status) VALUES (?, 'running')",
             (endpoint,),
-        )
-        sync_id = cursor.lastrowid
+        ).lastrowid
 
     try:
-        offset = 0
-        while pages < max_pages:
-            params = dict(params_base, offset=offset)
-            payload = get_json(endpoint, params=params)
-            if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
-                raise ValueError(f"Unexpected response shape from {endpoint}: expected data[]")
-            rows = payload["data"]
-            meta = payload.get("meta") or {}
-            with connect() as db:
-                _save_raw(db, endpoint, params, payload)
-                if name == "categories":
-                    _save_categories(db, rows)
-                elif name == "funds":
-                    _save_funds(db, rows)
-                elif name == "assets":
-                    _save_assets(db, rows)
-            received += len(rows)
-            pages += 1
-            has_more = bool(meta.get("has_more"))
-            if not has_more:
-                break
-            next_offset = meta.get("next_offset")
-            if not isinstance(next_offset, int) or next_offset <= offset:
-                raise ValueError(f"Invalid next_offset returned by {endpoint}")
-            offset = next_offset
+        for batch in batches:
+            offset = 0
+            batch_pages = 0
+            has_more = False
+            while batch_pages < max_pages:
+                params = dict(params_base, offset=offset)
+                if batch:
+                    params["investats_id"] = batch
+                payload = get_json(endpoint, params=params)
+                if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
+                    raise ValueError(f"Unexpected response shape from {endpoint}: expected data[]")
+                rows = payload["data"]
+                meta = payload.get("meta") or {}
+                with connect() as db:
+                    _save_raw(db, endpoint, params, payload)
+                    if name == "categories":
+                        _save_categories(db, rows)
+                    elif name == "funds":
+                        _save_funds(db, rows)
+                    elif name == "assets":
+                        _save_assets(db, rows)
+                received += len(rows)
+                pages += 1
+                batch_pages += 1
+                has_more = bool(meta.get("has_more"))
+                if not has_more:
+                    break
+                next_offset = meta.get("next_offset")
+                if not isinstance(next_offset, int) or next_offset <= offset:
+                    raise ValueError(f"Invalid next_offset returned by {endpoint}")
+                offset = next_offset
+            has_more_any = has_more_any or has_more
 
-        status = "partial" if has_more else "success"
+        status = "partial" if has_more_any else "success"
         with connect() as db:
             db.execute(
                 """UPDATE api_sync_log
@@ -166,11 +184,8 @@ def _sync_endpoint(name, endpoint, page_size, max_pages, asset_types=None):
                 (status, received, sync_id),
             )
         return {
-            "endpoint": endpoint,
-            "status": status,
-            "rows": received,
-            "pages": pages,
-            "has_more": has_more,
+            "endpoint": endpoint, "status": status, "rows": received,
+            "pages": pages, "has_more": has_more_any,
         }
     except Exception as exc:
         with connect() as db:
@@ -182,11 +197,8 @@ def _sync_endpoint(name, endpoint, page_size, max_pages, asset_types=None):
                 (received, str(exc)[:1000], sync_id),
             )
         return {
-            "endpoint": endpoint,
-            "status": "failed",
-            "rows": received,
-            "pages": pages,
-            "error": str(exc),
+            "endpoint": endpoint, "status": "failed",
+            "rows": received, "pages": pages, "error": str(exc),
         }
 
 
@@ -953,7 +965,10 @@ def sync_selected_data(kind, start_date=None, end_date=None, page_size=500, max_
                                  row.get("return_six_month"), row.get("return_year")),
                             )
                         elif kind == "returns_live":
-                            if not asset_id:
+                            asset = db.execute(
+                                "SELECT 1 FROM assets WHERE investats_id = ?", (asset_id,)
+                            ).fetchone()
+                            if not asset:
                                 unmatched += 1
                                 continue
                             db.execute(
