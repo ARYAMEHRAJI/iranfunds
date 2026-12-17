@@ -41,15 +41,16 @@ def test_cash_flow_is_saved_and_updated(tmp_path, monkeypatch):
     value["flow"] = 20
     second = sync.sync_fund_flow_data("cash_flow", "2026-12-01", "2026-12-31")
 
-    assert first["saved"] == second["saved"] == 1
+    assert first["saved"] == 1
+    assert second["status"] == "skipped"
     with database.connect() as db:
         row = db.execute(
             """SELECT buy_per_capita, individual_cash_flow
                FROM asset_cash_flows WHERE asset_id='fund:1'"""
         ).fetchone()
-        assert row == (100, 20)
+        assert row == (100, 12.5)
         assert db.execute("SELECT COUNT(*) FROM asset_cash_flows").fetchone()[0] == 1
-        assert db.execute("SELECT COUNT(*) FROM api_raw_data").fetchone()[0] == 2
+        assert db.execute("SELECT COUNT(*) FROM api_raw_data").fetchone()[0] == 1
 
 
 def test_flow_sync_requires_existing_asset_mapping(tmp_path, monkeypatch):
@@ -69,3 +70,31 @@ def test_flow_sync_requires_existing_asset_mapping(tmp_path, monkeypatch):
         "cash_flow", "2026-12-01", "2026-12-31"
     )
     assert result["status"] == "failed"
+
+
+
+def test_cash_flow_partial_range_can_be_retried(tmp_path, monkeypatch):
+    import iranfunds.database as database
+
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
+    database.initialize()
+    add_fund(database)
+    calls = []
+
+    def fake_get_json(endpoint, params=None):
+        calls.append(params)
+        return {
+            "data": [],
+            "meta": {"has_more": True, "next_offset": params["offset"] + 100},
+        }
+
+    monkeypatch.setattr(sync, "get_json", fake_get_json)
+    for _ in range(2):
+        result = sync.sync_fund_flow_data(
+            "cash_flow", "2026-12-01", "2026-12-31", max_pages=1
+        )
+        assert result["status"] == "partial"
+
+    assert len(calls) == 2
+    with database.connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM api_sync_coverage").fetchone()[0] == 0
