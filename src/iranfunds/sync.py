@@ -1079,20 +1079,6 @@ def sync_fund_portfolio_data(kind, start_date, end_date, page_size=100, max_page
                                 unmatched += 1
                                 continue
                             table = "fund_portfolio" if kind == "portfolio" else "fund_portfolio_trades"
-                            columns = (
-                                "fund_id, report_date, publish_date, holding_key, holding, "
-                                "holding_symbol, holding_investats_id, holding_group, "
-                                "purchased_quantity, purchase_cost, sold_quantity, "
-                                "sale_proceeds, quantity, weight"
-                            )
-                            values = (
-                                fund[0], report_date, row.get("publish_date"), holding_key,
-                                row.get("holding"), row.get("holding_symbol"),
-                                row.get("holding_investats_id"), row.get("holding_group"),
-                                row.get("purchased_quantity"), row.get("purchase_cost"),
-                                row.get("sold_quantity"), row.get("sale_proceeds"),
-                                row.get("quantity"), row.get("weight"),
-                            )
                             if kind == "portfolio":
                                 db.execute(
                                     """INSERT INTO fund_portfolio (
