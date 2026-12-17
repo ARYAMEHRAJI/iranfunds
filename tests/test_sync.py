@@ -1,0 +1,72 @@
+from iranfunds import sync
+
+
+def test_reference_sync_saves_rows_and_raw_payload(tmp_path, monkeypatch):
+    import iranfunds.database as database
+
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
+    responses = {
+        "/api/v2/funds/categories": {
+            "data": [{"category_id": 4, "name": "در سهام", "funds": 2}],
+            "meta": {"has_more": False, "next_offset": None},
+        },
+        "/api/v2/funds": {
+            "data": [{
+                "investats_id": "fund:100",
+                "symbol": "نماد",
+                "name": "صندوق آزمایشی",
+                "category": "در سهام",
+                "category_id": 4,
+                "manager": "مدیر",
+                "registration_number": 100,
+                "aum": 123.0,
+            }],
+            "meta": {"has_more": False, "next_offset": None},
+        },
+        "/api/v2/assets": {
+            "data": [{
+                "investats_id": "tse:200",
+                "source": "tse",
+                "asset_type": "stock",
+                "symbol": "فولاد",
+                "name": "فولاد مبارکه",
+            }],
+            "meta": {"has_more": False, "next_offset": None},
+        },
+    }
+
+    def fake_get_json(endpoint, params=None):
+        return responses[endpoint]
+
+    monkeypatch.setattr(sync, "get_json", fake_get_json)
+    result = sync.sync_reference_data(page_size=10, max_pages=1)
+
+    assert [item["status"] for item in result] == ["success"] * 3
+
+    with database.connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM fund_categories").fetchone()[0] == 1
+        assert db.execute("SELECT COUNT(*) FROM funds").fetchone()[0] == 1
+        assert db.execute("SELECT COUNT(*) FROM assets").fetchone()[0] == 1
+        assert db.execute("SELECT COUNT(*) FROM api_raw_data").fetchone()[0] == 3
+        assert db.execute("SELECT COUNT(*) FROM api_sync_log WHERE status='success'").fetchone()[0] == 3
+
+
+def test_reference_sync_stops_at_page_limit(tmp_path, monkeypatch):
+    import iranfunds.database as database
+
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
+    calls = []
+
+    def fake_get_json(endpoint, params=None):
+        calls.append((endpoint, params["offset"]))
+        if endpoint == "/api/v2/funds/categories":
+            return {"data": [], "meta": {"has_more": True, "next_offset": 10}}
+        return {"data": [], "meta": {"has_more": False, "next_offset": None}}
+
+    monkeypatch.setattr(sync, "get_json", fake_get_json)
+    result = sync.sync_reference_data(page_size=10, max_pages=1)
+
+    assert result[0]["status"] == "partial"
+    assert result[0]["pages"] == 1
+    assert calls.count(("/api/v2/funds/categories", 0)) == 1
+    assert not any(offset == 10 for endpoint, offset in calls)
