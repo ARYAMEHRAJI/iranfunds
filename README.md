@@ -85,6 +85,7 @@ python scripts/sync_market_data.py --kind ohlcv --start-date 2026-01-01 --end-da
 
 ## مستندات
 - [ممیزی دقیق مسیرها و فیلدهای Investats](docs/endpoint-audit.md)
+- [برنامه کنترل مصرف اعتبار و زمان‌بندی دریافت](docs/credit-budget.md)
 - [محدوده ۱۴ داده انتخاب‌شده](docs/selected-data-scope.md)
 - [نقشه مسیرهای API](docs/investats-api-map.md)
 - [طراحی دیتابیس](docs/database-design.md)
