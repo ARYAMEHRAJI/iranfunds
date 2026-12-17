@@ -68,3 +68,56 @@ def test_website_nav_reports_unknown_profile(tmp_path, monkeypatch):
     assert result["status"] == "partial"
     assert result["saved"] == 0
     assert result["unmatched"] == 1
+
+
+
+def test_completed_nav_range_is_not_requested_twice(tmp_path, monkeypatch):
+    import iranfunds.database as database
+
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
+    database.initialize()
+    with database.connect() as db:
+        db.execute(
+            """INSERT INTO fund_website_profiles
+               (registration_number, fund_subunit) VALUES (12147, 'fund:1')"""
+        )
+
+    calls = []
+
+    def fake_get_json(endpoint, params=None):
+        calls.append(params)
+        return {"data": [{
+            "date": "2026-12-13", "registration_number": 12147,
+            "fund_subunit": "fund:1", "issuance_nav": 100,
+        }], "meta": {"has_more": False}}
+
+    monkeypatch.setattr(sync, "get_json", fake_get_json)
+    first = sync.sync_fund_website_nav("2026-12-01", "2026-12-31")
+    second = sync.sync_fund_website_nav("2026-12-01", "2026-12-31")
+
+    assert first["status"] == "success"
+    assert second["status"] == "skipped"
+    assert len(calls) == 1
+
+
+def test_incomplete_nav_range_can_be_retried(tmp_path, monkeypatch):
+    import iranfunds.database as database
+
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
+    database.initialize()
+    calls = []
+
+    def fake_get_json(endpoint, params=None):
+        calls.append(params)
+        return {"data": [{
+            "date": "2026-12-13", "registration_number": 99999,
+            "fund_subunit": None, "redemption_nav": 100,
+        }], "meta": {"has_more": False}}
+
+    monkeypatch.setattr(sync, "get_json", fake_get_json)
+    first = sync.sync_fund_website_nav("2026-12-01", "2026-12-31")
+    second = sync.sync_fund_website_nav("2026-12-01", "2026-12-31")
+
+    assert first["status"] == "partial"
+    assert second["status"] == "partial"
+    assert len(calls) == 2
