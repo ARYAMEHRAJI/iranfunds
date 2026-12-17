@@ -383,6 +383,12 @@ def sync_fund_website_profiles(page_size=100, max_pages=1):
                    status=?, rows_received=? WHERE id=?""",
                 (status, received, sync_id),
             )
+            if status == "success":
+                db.execute(
+                    """INSERT OR IGNORE INTO api_sync_coverage
+                       (endpoint, start_date, end_date) VALUES (?, ?, ?)""",
+                    (endpoint, start_date, end_date),
+                )
         return {
             "endpoint": endpoint, "status": status, "rows": received,
             "saved": saved, "pages": pages,
@@ -422,6 +428,14 @@ def sync_fund_website_nav(start_date, end_date, page_size=100, max_pages=1):
     )
     initialize()
     with connect() as db:
+        previous = db.execute(
+            """SELECT 1 FROM api_sync_coverage
+               WHERE endpoint=? AND start_date=? AND end_date=?""",
+            (endpoint, start_date, end_date),
+        ).fetchone()
+        if previous:
+            return {"endpoint": endpoint, "status": "skipped",
+                    "reason": "این بازه قبلاً کامل دریافت شده است."}
         sync_id = db.execute(
             "INSERT INTO api_sync_log (endpoint, status) VALUES (?, 'running')",
             (endpoint,),
