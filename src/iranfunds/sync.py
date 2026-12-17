@@ -210,3 +210,107 @@ def sync_reference_data(page_size=100, max_pages=1, asset_types=None):
             )
         )
     return results
+
+
+# دریافت تاریخچه AUM و بازدهی صندوق‌ها با بازه و تعداد صفحه محدود
+def sync_fund_history(kind, start_date, end_date, page_size=100, max_pages=1):
+    """تاریخچه AUM یا بازدهی را برای صندوق‌های شناخته‌شده ذخیره می‌کند."""
+    from datetime import date
+
+    # تاریخ‌ها باید به شکل سال-ماه-روز باشند.
+    date.fromisoformat(start_date)
+    date.fromisoformat(end_date)
+    if start_date > end_date:
+        raise ValueError("تاریخ شروع نباید بعد از تاریخ پایان باشد.")
+    if kind not in ("aum", "returns"):
+        raise ValueError("نوع داده فقط aum یا returns است.")
+    if not 1 <= page_size <= 5000 or not 1 <= max_pages <= 100:
+        raise ValueError("اندازه صفحه یا تعداد صفحات نامعتبر است.")
+
+    endpoint = f"/api/v2/funds/{kind}"
+    table = "fund_aum" if kind == "aum" else "fund_returns"
+    date_column = "report_date" if kind == "aum" else "return_date"
+    fields = (
+        "redemption_nav, units, aum, aum_usd, nav_return, net_fund_flow"
+        if kind == "aum" else
+        "return_1d, return_7d, return_30d, return_90d, return_180d, "
+        "return_365d, return_since_inception"
+    )
+
+    initialize()
+    with connect() as db:
+        sync_id = db.execute(
+            "INSERT INTO api_sync_log (endpoint, status) VALUES (?, 'running')",
+            (endpoint,),
+        ).lastrowid
+
+    received = saved = unmatched = pages = 0
+    has_more = False
+    try:
+        offset = 0
+        while pages < max_pages:
+            # بازه تاریخی اجباری است تا از دریافت ناخواسته کل تاریخچه جلوگیری شود.
+            params = {
+                "start_date": start_date, "end_date": end_date,
+                "limit": page_size, "offset": offset,
+            }
+            payload = get_json(endpoint, params=params)
+            if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
+                raise ValueError(f"ساختار پاسخ {endpoint} معتبر نیست.")
+
+            rows = payload["data"]
+            with connect() as db:
+                _save_raw(db, endpoint, params, payload)
+                for row in rows:
+                    fund = db.execute(
+                        "SELECT id FROM funds WHERE investats_id = ?",
+                        (row.get("investats_id"),),
+                    ).fetchone()
+                    day = row.get("date")
+                    if not fund or not day:
+                        unmatched += 1
+                        continue
+                    values = [fund[0], day] + [row.get(x.strip()) for x in fields.split(",")]
+                    marks = ", ".join("?" for _ in values)
+                    updates = ", ".join(
+                        f"{column.strip()}=excluded.{column.strip()}"
+                        for column in fields.split(",")
+                    )
+                    db.execute(
+                        f"INSERT INTO {table} (fund_id, {date_column}, {fields}) "
+                        f"VALUES ({marks}) ON CONFLICT(fund_id, {date_column}) "
+                        f"DO UPDATE SET {updates}",
+                        values,
+                    )
+                    saved += 1
+
+            received += len(rows)
+            pages += 1
+            meta = payload.get("meta") or {}
+            has_more = bool(meta.get("has_more"))
+            if not has_more:
+                break
+            next_offset = meta.get("next_offset")
+            if not isinstance(next_offset, int) or next_offset <= offset:
+                raise ValueError("مقدار next_offset در پاسخ معتبر نیست.")
+            offset = next_offset
+
+        status = "partial" if has_more or unmatched else "success"
+        with connect() as db:
+            db.execute(
+                """UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP,
+                   status=?, rows_received=? WHERE id=?""",
+                (status, received, sync_id),
+            )
+        return {
+            "endpoint": endpoint, "status": status, "rows": received,
+            "saved": saved, "unmatched": unmatched, "pages": pages,
+        }
+    except Exception as exc:
+        with connect() as db:
+            db.execute(
+                """UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP,
+                   status='failed', rows_received=?, error_message=? WHERE id=?""",
+                (received, str(exc)[:1000], sync_id),
+            )
+        return {"endpoint": endpoint, "status": "failed", "error": str(exc)}
