@@ -313,3 +313,208 @@ def sync_fund_history(kind, start_date, end_date, page_size=100, max_pages=1):
                 (received, str(exc)[:1000], sync_id),
             )
         return {"endpoint": endpoint, "status": "failed", "error": str(exc)}
+
+
+# دریافت فهرست صندوق‌های دارای اطلاعات وب‌سایتی
+def sync_fund_website_profiles(page_size=100, max_pages=1):
+    """فهرست پوشش وب‌سایت صندوق‌ها را ذخیره می‌کند."""
+    if not 1 <= page_size <= 5000 or not 1 <= max_pages <= 100:
+        raise ValueError("اندازه صفحه یا تعداد صفحات نامعتبر است.")
+
+    endpoint = "/api/v2/fund-websites/funds"
+    initialize()
+    with connect() as db:
+        sync_id = db.execute(
+            "INSERT INTO api_sync_log (endpoint, status) VALUES (?, 'running')",
+            (endpoint,),
+        ).lastrowid
+
+    received = saved = pages = 0
+    has_more = False
+    try:
+        offset = 0
+        while pages < max_pages:
+            params = {"limit": page_size, "offset": offset}
+            payload = get_json(endpoint, params=params)
+            if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
+                raise ValueError("ساختار پاسخ فهرست صندوق‌های وب‌سایتی معتبر نیست.")
+
+            rows = payload["data"]
+            with connect() as db:
+                _save_raw(db, endpoint, params, payload)
+                for row in rows:
+                    registration_number = row.get("registration_number")
+                    if registration_number is None:
+                        continue
+                    subunit = row.get("fund_subunit") or "none"
+                    matches = db.execute(
+                        "SELECT id FROM funds WHERE registration_number = ?",
+                        (registration_number,),
+                    ).fetchall()
+                    fund_id = matches[0][0] if len(matches) == 1 else None
+                    db.execute(
+                        """INSERT INTO fund_website_profiles (
+                               registration_number, fund_subunit, fund_name, ins_code,
+                               source_site, scraper_type, first_date, last_date,
+                               days, composition_days, fund_id
+                           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                           ON CONFLICT(registration_number, fund_subunit) DO UPDATE SET
+                               fund_name=excluded.fund_name,
+                               ins_code=excluded.ins_code,
+                               source_site=excluded.source_site,
+                               scraper_type=excluded.scraper_type,
+                               first_date=excluded.first_date,
+                               last_date=excluded.last_date,
+                               days=excluded.days,
+                               composition_days=excluded.composition_days,
+                               fund_id=excluded.fund_id""",
+                        (
+                            registration_number, subunit, row.get("fund_name"),
+                            row.get("ins_code"), row.get("source_site"),
+                            row.get("scraper_type"), row.get("first_date"),
+                            row.get("last_date"), row.get("days"),
+                            row.get("composition_days"), fund_id,
+                        ),
+                    )
+                    saved += 1
+
+            received += len(rows)
+            pages += 1
+            meta = payload.get("meta") or {}
+            has_more = bool(meta.get("has_more"))
+            if not has_more:
+                break
+            next_offset = meta.get("next_offset")
+            if not isinstance(next_offset, int) or next_offset <= offset:
+                raise ValueError("مقدار next_offset در پاسخ معتبر نیست.")
+            offset = next_offset
+
+        status = "partial" if has_more else "success"
+        with connect() as db:
+            db.execute(
+                """UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP,
+                   status=?, rows_received=? WHERE id=?""",
+                (status, received, sync_id),
+            )
+        return {
+            "endpoint": endpoint, "status": status, "rows": received,
+            "saved": saved, "pages": pages,
+        }
+    except Exception as exc:
+        with connect() as db:
+            db.execute(
+                """UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP,
+                   status='failed', rows_received=?, error_message=? WHERE id=?""",
+                (received, str(exc)[:1000], sync_id),
+            )
+        return {"endpoint": endpoint, "status": "failed", "error": str(exc)}
+
+
+# دریافت NAV روزانه برای پروفایل‌های شناسایی‌شده
+def sync_fund_website_nav(start_date, end_date, page_size=100, max_pages=1):
+    """تاریخچه NAV وب‌سایت صندوق‌ها را در بازه محدود ذخیره می‌کند."""
+    from datetime import date
+
+    date.fromisoformat(start_date)
+    date.fromisoformat(end_date)
+    if start_date > end_date:
+        raise ValueError("تاریخ شروع نباید بعد از تاریخ پایان باشد.")
+    if not 1 <= page_size <= 5000 or not 1 <= max_pages <= 100:
+        raise ValueError("اندازه صفحه یا تعداد صفحات نامعتبر است.")
+
+    endpoint = "/api/v2/fund-websites/nav"
+    columns = (
+        "issuance_nav, redemption_nav, statistical_nav, ordinary_unit_nav, "
+        "super_issuance_nav, super_redemption_nav, super_statistical_nav, "
+        "net_asset, net_asset_ordinary, net_asset_super, units_total, "
+        "units_ordinary, units_super, units_subscribed_day, units_redeemed_day, "
+        "units_subscribed_ordinary_day, units_redeemed_ordinary_day, "
+        "units_subscribed_super_day, units_redeemed_super_day, investor_count, "
+        "leverage_ratio, annualized_return_ordinary, annualized_return_super, "
+        "annualized_return_fund"
+    )
+    initialize()
+    with connect() as db:
+        sync_id = db.execute(
+            "INSERT INTO api_sync_log (endpoint, status) VALUES (?, 'running')",
+            (endpoint,),
+        ).lastrowid
+
+    received = saved = unmatched = pages = 0
+    has_more = False
+    try:
+        offset = 0
+        while pages < max_pages:
+            params = {
+                "start_date": start_date, "end_date": end_date,
+                "limit": page_size, "offset": offset,
+            }
+            payload = get_json(endpoint, params=params)
+            if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
+                raise ValueError("ساختار پاسخ NAV وب‌سایت صندوق‌ها معتبر نیست.")
+
+            rows = payload["data"]
+            with connect() as db:
+                _save_raw(db, endpoint, params, payload)
+                for row in rows:
+                    registration_number = row.get("registration_number")
+                    nav_date = row.get("date")
+                    if registration_number is None or not nav_date:
+                        unmatched += 1
+                        continue
+                    subunit = row.get("fund_subunit") or "none"
+                    profile = db.execute(
+                        """SELECT id FROM fund_website_profiles
+                           WHERE registration_number=? AND fund_subunit=?""",
+                        (registration_number, subunit),
+                    ).fetchone()
+                    if not profile:
+                        unmatched += 1
+                        continue
+
+                    values = [profile[0], nav_date] + [
+                        row.get(column.strip()) for column in columns.split(",")
+                    ]
+                    marks = ", ".join("?" for _ in values)
+                    updates = ", ".join(
+                        f"{column.strip()}=excluded.{column.strip()}"
+                        for column in columns.split(",")
+                    )
+                    db.execute(
+                        f"INSERT INTO fund_nav (profile_id, nav_date, {columns}) "
+                        f"VALUES ({marks}) ON CONFLICT(profile_id, nav_date) "
+                        f"DO UPDATE SET {updates}",
+                        values,
+                    )
+                    saved += 1
+
+            received += len(rows)
+            pages += 1
+            meta = payload.get("meta") or {}
+            has_more = bool(meta.get("has_more"))
+            if not has_more:
+                break
+            next_offset = meta.get("next_offset")
+            if not isinstance(next_offset, int) or next_offset <= offset:
+                raise ValueError("مقدار next_offset در پاسخ معتبر نیست.")
+            offset = next_offset
+
+        status = "partial" if has_more or unmatched else "success"
+        with connect() as db:
+            db.execute(
+                """UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP,
+                   status=?, rows_received=? WHERE id=?""",
+                (status, received, sync_id),
+            )
+        return {
+            "endpoint": endpoint, "status": status, "rows": received,
+            "saved": saved, "unmatched": unmatched, "pages": pages,
+        }
+    except Exception as exc:
+        with connect() as db:
+            db.execute(
+                """UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP,
+                   status='failed', rows_received=?, error_message=? WHERE id=?""",
+                (received, str(exc)[:1000], sync_id),
+            )
+        return {"endpoint": endpoint, "status": "failed", "error": str(exc)}
