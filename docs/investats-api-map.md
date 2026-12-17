@@ -321,3 +321,49 @@ python scripts/sync_fund_portfolio.py --kind turnover --start-date 2026-01-01 --
 ```
 
 این مسیرها با پاسخ‌های ساختگی تست می‌شوند. OpenAPI هزینه اعتباری آن‌ها را مشخص نمی‌کند و تا زمان تأیید HTTPS و هزینه درخواست‌ها، هیچ دریافت زنده‌ای انجام نمی‌شود. مسیر `/api/v2/codal/holdings/portfolio` مربوط به شرکت‌های هلدینگ است و عمداً در این جداول صندوق‌ها ذخیره نمی‌شود.
+
+
+## داده‌های تخصصی صندوق‌های اهرمی، طلا، نقره و درآمد ثابت
+
+این مسیرها به جداول تخصصی دیتابیس متصل شده‌اند:
+
+- `/api/v2/funds/price-bubble`: حباب قیمت نسبت به NAV در جدول `fund_price_bubbles`.
+- `/api/v2/funds/gold-bubble`: حباب سکه و شمش، وزن آن‌ها و حباب کل در `fund_metal_bubbles` با نوع `gold`.
+- `/api/v2/funds/silver-bubble`: حباب شمش نقره و وزن آن در همان جدول با نوع `silver`.
+- `/api/v2/funds/leverage`: قیمت، حباب و نسبت اهرمی اسمی، ذاتی و واقعی در `fund_leverage`.
+- `/api/v2/funds/leveraged-units`: NAV و تعداد واحدهای عادی و اهرمی در `fund_leveraged_units`.
+- `/api/v2/funds/issuance-capacity`: واحدهای صادرشده، ظرفیت باقی‌مانده و درصد ظرفیت در `fund_issuance_capacity`.
+- `/api/v2/funds/fixed-income-reserve`: نسبت ذخیره صندوق درآمد ثابت در `fund_fixed_income_reserve`.
+- `/api/v2/funds/metal-weights`: وزن سکه، شمش و نقره در آخرین پرتفوی کدال در `fund_metal_weights`.
+
+### نکات مهم نگاشت
+
+- حباب قیمت از فیلد API با نام `bubble` به ستون `bubble_pct` منتقل می‌شود.
+- داده طلا و نقره در یک جدول ذخیره می‌شود، اما `metal_type` آن‌ها را جدا نگه می‌دارد. کلید یکتا شامل صندوق، تاریخ و نوع فلز است.
+- `metal-weights` گزارش آخرین پرتفوی کدال است و در پاسخ آن تاریخ گزارش وجود ندارد. بنابراین به‌عنوان snapshot در جدول جدا ذخیره و زمان دریافت ثبت می‌شود.
+- مسیرهای `/live` فعلاً فراخوانی نمی‌شوند. این مرحله فقط داده‌های تاریخ‌دار و snapshot آخرین پرتفوی را دریافت می‌کند.
+- مسیرهای `gold-bubble` و `silver-bubble` از حباب خود فلز و حباب قیمت واحد صندوق تفکیک می‌کنند. حباب کل و حباب ذاتی از فیلدهای خود API ذخیره می‌شوند و دوباره محاسبه نمی‌شوند.
+- همه شناسه‌های درخواست‌شده از فهرست صندوق‌های همگام‌شده می‌آیند. ردیف فاقد شناسه معتبر یا تاریخ لازم ذخیره نمی‌شود.
+- پاسخ خام هر صفحه و وضعیت اجرا در جداول ثبت رویداد ذخیره می‌شوند.
+
+### اجرای دستور
+
+برای نمونه، دریافت داده اهرمی:
+
+```bash
+python scripts/sync_fund_special_data.py --kind leverage --start-date 2026-01-01 --end-date 2026-12-31
+```
+
+برای حباب صندوق‌های طلا:
+
+```bash
+python scripts/sync_fund_special_data.py --kind gold_bubble --start-date 2026-01-01 --end-date 2026-12-31
+```
+
+برای snapshot وزن فلزات در آخرین پرتفوی:
+
+```bash
+python scripts/sync_fund_special_data.py --kind metal_weights
+```
+
+هزینه اعتباری این مسیرها در OpenAPI اعلام نشده است. اجرای واقعی فقط پس از تأیید HTTPS، روش احراز هویت و هزینه endpointها مجاز است.
