@@ -116,12 +116,11 @@ def _save_assets(db, rows):
 
 
 def _sync_endpoint(name, endpoint, page_size, max_pages, asset_types=None):
-    started = None
     received = 0
     pages = 0
     has_more = False
     params_base = {"limit": page_size}
-    if asset_types:
+    if name == "assets" and asset_types:
         params_base["asset_type"] = asset_types
 
     with connect() as db:
