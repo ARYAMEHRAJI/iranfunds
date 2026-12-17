@@ -515,3 +515,166 @@ def sync_fund_website_nav(start_date, end_date, page_size=100, max_pages=1):
                 (received, str(exc)[:1000], sync_id),
             )
         return {"endpoint": endpoint, "status": "failed", "error": str(exc)}
+
+
+# دریافت ترکیب کلی و جزئی دارایی‌های صندوق‌ها
+def sync_fund_website_composition(
+    kind, start_date, end_date, page_size=100, max_pages=1,
+    composition_types=None,
+):
+    """ترکیب دارایی یا صنایع صندوق‌ها را در بازه محدود ذخیره می‌کند."""
+    from datetime import date
+
+    date.fromisoformat(start_date)
+    date.fromisoformat(end_date)
+    if start_date > end_date:
+        raise ValueError("تاریخ شروع نباید بعد از تاریخ پایان باشد.")
+    if kind not in ("asset", "detailed"):
+        raise ValueError("نوع داده باید asset یا detailed باشد.")
+    if not 1 <= page_size <= 5000 or not 1 <= max_pages <= 100:
+        raise ValueError("اندازه صفحه یا تعداد صفحات نامعتبر است.")
+    if composition_types and any(x not in ("asset", "industry") for x in composition_types):
+        raise ValueError("نوع ترکیب فقط asset یا industry است.")
+
+    endpoint = (
+        "/api/v2/fund-websites/asset-composition"
+        if kind == "asset" else "/api/v2/fund-websites/composition"
+    )
+    asset_fields = {
+        "portfolio_top_five_amount": "portfolio_top_five_amount",
+        "portfolio_top_five_percentage": "portfolio_top_five_percentage",
+        "portfolio_other_stock_amount": "portfolio_other_stock_amount",
+        "portfolio_other_stock_percentage": "portfolio_other_stock_percentage",
+        "portfolio_stock_amount": "portfolio_stock_amount",
+        "portfolio_stock_percentage": "portfolio_stock_percentage",
+        "portfolio_commodity_amount": "portfolio_commodity_amount",
+        "portfolio_commodity_percentage": "portfolio_commodity_percentage",
+        "portfolio_bond_amount": "portfolio_bond_amount",
+        "portfolio_bond_percentage": "portfolio_bond_percentage",
+        "portfolio_deposit_amount": "portfolio_deposit_amount",
+        "portfolio_deposit_percentage": "portfolio_deposit_percentage",
+        "portfolio_cash_amount": "portfolio_cash_amount",
+        "portfolio_cash_percentage": "portfolio_cash_percentage",
+        "portfolio_other_amount": "portfolio_other_amount",
+        "portfolio_other_percentage": "portfolio_other_percentage",
+        "portfolio_fundUnit_amount": "portfolio_fund_unit_amount",
+        "portfolio_fundUnit_percentage": "portfolio_fund_unit_percentage",
+        "sum_percentage": "sum_percentage",
+    }
+
+    initialize()
+    with connect() as db:
+        sync_id = db.execute(
+            "INSERT INTO api_sync_log (endpoint, status) VALUES (?, 'running')",
+            (endpoint,),
+        ).lastrowid
+
+    received = saved = unmatched = pages = 0
+    has_more = False
+    try:
+        offset = 0
+        while pages < max_pages:
+            params = {
+                "start_date": start_date, "end_date": end_date,
+                "limit": page_size, "offset": offset,
+            }
+            if kind == "detailed" and composition_types:
+                params["composition_type"] = composition_types
+
+            payload = get_json(endpoint, params=params)
+            if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
+                raise ValueError("ساختار پاسخ ترکیب دارایی صندوق‌ها معتبر نیست.")
+
+            rows = payload["data"]
+            with connect() as db:
+                _save_raw(db, endpoint, params, payload)
+                for row in rows:
+                    registration_number = row.get("registration_number")
+                    report_date = row.get("date")
+                    subunit = row.get("fund_subunit") or "none"
+                    profile = db.execute(
+                        """SELECT id FROM fund_website_profiles
+                           WHERE registration_number=? AND fund_subunit=?""",
+                        (registration_number, subunit),
+                    ).fetchone()
+                    if registration_number is None or not report_date or not profile:
+                        unmatched += 1
+                        continue
+
+                    if kind == "asset":
+                        names = list(asset_fields)
+                        values = [profile[0], report_date] + [
+                            row.get(name) for name in names
+                        ]
+                        columns = [asset_fields[name] for name in names]
+                        marks = ", ".join("?" for _ in values)
+                        updates = ", ".join(
+                            f"{name}=excluded.{name}" for name in columns
+                        )
+                        db.execute(
+                            f"INSERT INTO fund_website_asset_composition "
+                            f"(profile_id, report_date, {', '.join(columns)}) "
+                            f"VALUES ({marks}) ON CONFLICT(profile_id, report_date) "
+                            f"DO UPDATE SET {updates}",
+                            values,
+                        )
+                    else:
+                        composition_type = row.get("composition_type")
+                        item_name = row.get("item_name")
+                        if not composition_type or not item_name:
+                            unmatched += 1
+                            continue
+                        db.execute(
+                            """INSERT INTO fund_website_composition (
+                                   profile_id, report_date, composition_type,
+                                   item_name, item_percentage, item_amount
+                               ) VALUES (?, ?, ?, ?, ?, ?)
+                               ON CONFLICT(
+                                   profile_id, report_date, composition_type, item_name
+                               ) DO UPDATE SET
+                                   item_percentage=excluded.item_percentage,
+                                   item_amount=excluded.item_amount""",
+                            (
+                                profile[0], report_date, composition_type, item_name,
+                                row.get("item_percentage"), row.get("item_amount"),
+                            ),
+                        )
+                    saved += 1
+
+            received += len(rows)
+            pages += 1
+            meta = payload.get("meta") or {}
+            has_more = bool(meta.get("has_more"))
+            if not has_more:
+                break
+            next_offset = meta.get("next_offset")
+            if not isinstance(next_offset, int) or next_offset <= offset:
+                raise ValueError("مقدار next_offset در پاسخ معتبر نیست.")
+            offset = next_offset
+
+        status = "partial" if has_more or unmatched else "success"
+        with connect() as db:
+            db.execute(
+                """UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP,
+                   status=?, rows_received=? WHERE id=?""",
+                (status, received, sync_id),
+            )
+        return {
+            "endpoint": endpoint, "status": status, "rows": received,
+            "saved": saved, "unmatched": unmatched, "pages": pages,
+        }
+    except Exception as exc:
+        with connect() as db:
+            db.execute(
+                """UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP,
+                   status='failed', rows_received=?, error_message=? WHERE id=?""",
+                (received, str(exc)[:1000], sync_id),
+            )
+        return {"endpoint": endpoint, "status": "failed", "error": str(exc)}
+
+
+def sync_fund_website_asset_composition(start_date, end_date, page_size=100, max_pages=1):
+    """ترکیب کلی دارایی‌های صندوق‌ها را ذخیره می‌کند."""
+    return sync_fund_website_composition(
+        "asset", start_date, end_date, page_size, max_pages
+    )
