@@ -239,7 +239,18 @@ def sync_fund_history(kind, start_date, end_date, page_size=100, max_pages=1):
     fields = "redemption_nav, units, aum, aum_usd, nav_return, net_fund_flow"
     initialize()
     with connect() as db:
-        sync_id = db.execute("INSERT INTO api_sync_log (endpoint, status) VALUES (?, 'running')", (endpoint,)).lastrowid
+        previous = db.execute(
+            """SELECT 1 FROM api_sync_coverage
+               WHERE endpoint=? AND start_date=? AND end_date=?""",
+            (endpoint, start_date, end_date),
+        ).fetchone()
+        if previous:
+            return {"endpoint": endpoint, "status": "skipped",
+                    "reason": "این بازه قبلاً کامل دریافت شده است."}
+        sync_id = db.execute(
+            "INSERT INTO api_sync_log (endpoint, status) VALUES (?, 'running')",
+            (endpoint,),
+        ).lastrowid
     received = saved = unmatched = pages = 0
     has_more = False
     try:
@@ -281,6 +292,12 @@ def sync_fund_history(kind, start_date, end_date, page_size=100, max_pages=1):
         with connect() as db:
             db.execute("UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP, status=?, rows_received=? WHERE id=?",
                        (status, received, sync_id))
+            if status == "success":
+                db.execute(
+                    """INSERT OR IGNORE INTO api_sync_coverage
+                       (endpoint, start_date, end_date) VALUES (?, ?, ?)""",
+                    (endpoint, start_date, end_date),
+                )
         return {"endpoint": endpoint, "status": status, "rows": received,
                 "saved": saved, "unmatched": unmatched, "pages": pages}
     except Exception as exc:
