@@ -162,7 +162,6 @@ CREATE TABLE IF NOT EXISTS fund_portfolio_trades (
     fund_id INTEGER NOT NULL REFERENCES funds(id) ON DELETE CASCADE,
     report_date TEXT NOT NULL,
     publish_date TEXT,
-    side TEXT,
     holding_key TEXT NOT NULL,
     holding TEXT,
     holding_symbol TEXT,
@@ -175,7 +174,7 @@ CREATE TABLE IF NOT EXISTS fund_portfolio_trades (
     net_purchase REAL,
     quantity REAL,
     weight REAL,
-    UNIQUE(fund_id, report_date, side, holding_key)
+    UNIQUE(fund_id, report_date, holding_key)
 );
 
 CREATE TABLE IF NOT EXISTS fund_portfolio_turnover (
@@ -282,10 +281,11 @@ CREATE TABLE IF NOT EXISTS fund_fof_category_weights (
     fund_id INTEGER NOT NULL REFERENCES funds(id) ON DELETE CASCADE,
     report_month TEXT NOT NULL,
     category_id INTEGER,
+    category_key TEXT NOT NULL,
     category_name TEXT,
     value REAL,
     weight REAL,
-    PRIMARY KEY(fund_id, report_month, category_id)
+    PRIMARY KEY(fund_id, report_month, category_key)
 );
 
 CREATE TABLE IF NOT EXISTS fund_metal_weights (
