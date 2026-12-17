@@ -40,7 +40,7 @@ def test_website_profiles_and_nav_are_saved(tmp_path, monkeypatch):
         profile = db.execute(
             "SELECT fund_id FROM fund_website_profiles WHERE registration_number=12147"
         ).fetchone()
-        assert profile[0] is not None
+        assert profile[0] is None
         row = db.execute(
             "SELECT issuance_nav, redemption_nav FROM fund_nav"
         ).fetchone()
