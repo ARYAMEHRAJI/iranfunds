@@ -71,3 +71,20 @@
 `python scripts/sync_fund_website_composition.py --kind detailed --start-date 2026-01-01 --end-date 2026-01-31 --composition-type industry`
 
 برای دریافت هر دو نوع جزئی، گزینه را دوبار وارد کنید: `--composition-type asset --composition-type industry`. اجرای پیش‌فرض فقط یک صفحه ۱۰۰ ردیفی دریافت می‌کند. ابتدا باید پروفایل‌های وب‌سایت صندوق‌ها را با دستور مرحله قبل دریافت کرده باشید. ردیف‌های بدون پروفایل شناخته‌شده ذخیره نمی‌شوند و در خروجی با عنوان `unmatched` مشخص می‌شوند.
+
+
+### دریافت آلفا، بتا و تخصیص دارایی
+
+پس از دریافت فهرست صندوق‌ها، اطلاعات ریسک بازار را دریافت کنید:
+
+`python scripts/sync_fund_metrics.py --kind alpha_beta --start-date 2026-01-01 --end-date 2026-01-31`
+
+برای صندوق‌های بخشی و مقایسه با شاخص صنعت:
+
+`python scripts/sync_fund_metrics.py --kind sector_beta --start-date 2026-01-01 --end-date 2026-01-31`
+
+برای ترکیب روزانه دارایی صندوق‌ها:
+
+`python scripts/sync_fund_metrics.py --kind asset_allocation --start-date 2026-01-01 --end-date 2026-01-31`
+
+هر اجرا به‌صورت پیش‌فرض یک صفحه ۱۰۰ ردیفی دریافت می‌کند. آلفا و بتای بازار با نوع معیار `market` و آلفا و بتای صنعتی با نوع معیار `industry` جدا ذخیره می‌شوند. ردیف‌هایی که شناسه آن‌ها در جدول صندوق‌ها پیدا نشود، ذخیره نمی‌شوند و با وضعیت `partial` گزارش می‌شوند. این دستورات هنوز فقط با داده ساختگی آزمایش شده‌اند و برای اجرای زنده باید HTTPS و هزینه اعتبار endpointها تأیید شود.
