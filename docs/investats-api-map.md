@@ -154,12 +154,11 @@ Gold/silver bubbles, leverage, leveraged units, issuance capacity, fixed-income 
 
 ## Current implementation status
 
-- Database schema: 28 tables committed on `setup/iranfunds-foundation`.
-- Endpoint map: this document, based on the supplied OpenAPI file.
-- Live API connection: not yet verified.
-- Actual response-to-table validation: pending.
-- Automated database tests: present in the repository but not yet executed in a verified environment.
-- No claim is made that any API data has been downloaded or that any API credits have been consumed.
+- ساختار دیتابیس: ۳۰ جدول در شاخه `setup/iranfunds-foundation`.
+- نقشه endpointها: بر اساس فایل OpenAPI ارائه‌شده.
+- اتصال زنده API و تطبیق با پاسخ واقعی: هنوز تأیید نشده است.
+- آزمون‌های خودکار: در GitHub Actions اجرا شده‌اند. آخرین اجرای موفق، ۴ آزمون از ۴ آزمون را گذرانده است.
+- هنوز هیچ داده‌ای به‌صورت زنده از API دریافت نشده و هیچ اعتباری مصرف نشده است.
 
 
 ## Reference-data sync implementation
@@ -176,3 +175,27 @@ The initial bounded loader is available at `scripts/sync_reference_data.py` and 
 ### Category identity warning
 
 The OpenAPI example for `/api/v2/funds/categories` shows two different category names sharing the same `category_id`. Since the current schema treats `category_id` as a primary key, the loader refuses to silently overwrite a conflicting name and records that endpoint as failed. This discrepancy must be checked against a real response with the provider before changing the category key design.
+
+
+## دریافت تاریخچه صندوق‌ها
+
+دو مسیر تاریخی به برنامه اضافه شده‌اند:
+
+- `/api/v2/funds/aum`: اطلاعات روزانه ارزش دارایی‌ها، تعداد واحدها، NAV ابطال، بازده NAV و جریان خالص صندوق.
+- `/api/v2/funds/returns`: بازده یک‌روزه تا یک‌ساله و بازده از آغاز فعالیت.
+
+هر دو مسیر در OpenAPI دارای پارامترهای `start_date`، `end_date`، `limit` و `offset` و پاسخ صفحه‌بندی‌شده با `data` و `meta` هستند. تاریخ شروع و پایان در برنامه اجباری شده‌اند تا درخواست ناخواسته کل تاریخچه رخ ندهد.
+
+### اجرای ساده
+
+```bash
+python scripts/sync_fund_history.py --kind aum --start-date 2026-01-01 --end-date 2026-01-31
+python scripts/sync_fund_history.py --kind returns --start-date 2026-01-01 --end-date 2026-01-31
+```
+
+- در اجرای پیش‌فرض فقط یک صفحه ۱۰۰ ردیفی دریافت می‌شود.
+- پاسخ خام هر صفحه در `api_raw_data` ذخیره می‌شود.
+- رکوردهای تاریخچه با کلید صندوق و تاریخ ذخیره یا به‌روزرسانی می‌شوند، پس اجرای دوباره رکورد تکراری نمی‌سازد.
+- اگر شناسه صندوق در جدول `funds` وجود نداشته باشد، آن ردیف ذخیره نمی‌شود و تعداد آن در خروجی با عنوان `unmatched` نمایش داده می‌شود.
+- این دریافت باید بعد از تکمیل فهرست صندوق‌ها انجام شود.
+- هزینه اعتباری این دو endpoint در OpenAPI مشخص نشده است. پیش از اتصال واقعی باید از ارائه‌دهنده استعلام شود.
