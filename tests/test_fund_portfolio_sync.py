@@ -22,8 +22,10 @@ def setup_database(tmp_path, monkeypatch):
 def test_portfolio_snapshot_is_saved_and_updated(tmp_path, monkeypatch):
     database = setup_database(tmp_path, monkeypatch)
     value = {"weight": 25}
+    calls = []
 
     def fake_get_json(endpoint, params=None):
+        calls.append(params)
         assert endpoint == "/api/v2/funds/portfolio"
         assert params["investats_id"] == ["fund:1"]
         return {
@@ -49,13 +51,17 @@ def test_portfolio_snapshot_is_saved_and_updated(tmp_path, monkeypatch):
         "portfolio", "2026-11-01", "2026-11-30"
     )
 
-    assert first["saved"] == second["saved"] == 1
+    assert first["saved"] == 1
+    assert second["status"] == "skipped"
+    assert len(calls) == 1
     with database.connect() as db:
         row = db.execute(
             "SELECT holding_key, quantity, weight FROM fund_portfolio"
         ).fetchone()
-        assert row == ("tse:123", 115, 30)
+        assert row == ("tse:123", 115, 25)
         assert db.execute("SELECT COUNT(*) FROM fund_portfolio").fetchone()[0] == 1
+        assert db.execute("SELECT COUNT(*) FROM api_raw_data").fetchone()[0] == 1
+        assert db.execute("SELECT COUNT(*) FROM api_sync_coverage").fetchone()[0] == 1
 
 
 def test_portfolio_turnover_and_unmatched_fund(tmp_path, monkeypatch):
@@ -113,3 +119,83 @@ def test_portfolio_without_holding_identity_is_not_saved(tmp_path, monkeypatch):
     assert result["status"] == "partial"
     assert result["saved"] == 0
     assert result["unmatched"] == 1
+
+
+
+def test_turnover_completed_range_is_not_requested_twice(tmp_path, monkeypatch):
+    database = setup_database(tmp_path, monkeypatch)
+    calls = []
+
+    def fake_get_json(endpoint, params=None):
+        calls.append(params)
+        return {
+            "data": [{
+                "date": "2026-11-21", "investats_id": "fund:1",
+                "purchases": 1000, "sales": 700, "net_purchases": 300,
+                "holdings": 20, "holdings_bought": 5, "holdings_sold": 3,
+                "portfolio_value": 10000, "turnover_pct": 10,
+                "gross_turnover_pct": 17,
+            }],
+            "meta": {"has_more": False},
+        }
+
+    monkeypatch.setattr(sync, "get_json", fake_get_json)
+    first = sync.sync_fund_portfolio_data(
+        "turnover", "2026-11-01", "2026-11-30"
+    )
+    second = sync.sync_fund_portfolio_data(
+        "turnover", "2026-11-01", "2026-11-30"
+    )
+
+    assert first["status"] == "success"
+    assert second["status"] == "skipped"
+    assert len(calls) == 1
+
+
+def test_portfolio_partial_range_can_be_retried(tmp_path, monkeypatch):
+    database = setup_database(tmp_path, monkeypatch)
+    calls = []
+
+    def fake_get_json(endpoint, params=None):
+        calls.append(params)
+        return {
+            "data": [],
+            "meta": {"has_more": True, "next_offset": params["offset"] + 100},
+        }
+
+    monkeypatch.setattr(sync, "get_json", fake_get_json)
+    for _ in range(2):
+        result = sync.sync_fund_portfolio_data(
+            "portfolio", "2026-11-01", "2026-11-30", max_pages=1
+        )
+        assert result["status"] == "partial"
+
+    assert len(calls) == 2
+    with database.connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM api_sync_coverage").fetchone()[0] == 0
+
+
+def test_turnover_unmatched_range_is_not_marked_complete(tmp_path, monkeypatch):
+    database = setup_database(tmp_path, monkeypatch)
+    calls = []
+
+    def fake_get_json(endpoint, params=None):
+        calls.append(params)
+        return {
+            "data": [{
+                "date": "2026-11-21", "investats_id": "fund:missing",
+                "purchases": 100,
+            }],
+            "meta": {"has_more": False},
+        }
+
+    monkeypatch.setattr(sync, "get_json", fake_get_json)
+    for _ in range(2):
+        result = sync.sync_fund_portfolio_data(
+            "turnover", "2026-11-01", "2026-11-30"
+        )
+        assert result["status"] == "partial"
+
+    assert len(calls) == 2
+    with database.connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM api_sync_coverage").fetchone()[0] == 0
