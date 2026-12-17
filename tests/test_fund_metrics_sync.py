@@ -1,5 +1,6 @@
 """آزمون‌های بدون اینترنت برای ریسک و تخصیص دارایی صندوق‌ها."""
 from iranfunds import sync
+import pytest
 
 
 def add_fund(database):
@@ -80,3 +81,95 @@ def test_fund_metrics_reports_unknown_fund(tmp_path, monkeypatch):
     assert result["status"] == "partial"
     assert result["saved"] == 0
     assert result["unmatched"] == 1
+
+
+
+@pytest.mark.parametrize("kind", ["alpha_beta", "sector_beta", "asset_allocation"])
+def test_completed_fund_metrics_range_is_not_requested_twice(
+    tmp_path, monkeypatch, kind
+):
+    import iranfunds.database as database
+
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
+    database.initialize()
+    add_fund(database)
+    calls = []
+
+    def fake_get_json(endpoint, params=None):
+        calls.append(endpoint)
+        row = {"date": "2026-12-08", "investats_id": "fund:1"}
+        if kind == "asset_allocation":
+            row.update({"stock_pct": 60, "bond_pct": 10})
+        else:
+            row.update({"alpha_pct": 10, "beta": 1.1})
+        return {"data": [row], "meta": {"has_more": False}}
+
+    monkeypatch.setattr(sync, "get_json", fake_get_json)
+    first = sync.sync_fund_metrics(kind, "2026-12-01", "2026-12-31")
+    second = sync.sync_fund_metrics(kind, "2026-12-01", "2026-12-31")
+
+    assert first["status"] == "success"
+    assert second["status"] == "skipped"
+    assert len(calls) == 1
+    with database.connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM api_sync_coverage").fetchone()[0] == 1
+
+
+@pytest.mark.parametrize("kind", ["alpha_beta", "sector_beta", "asset_allocation"])
+def test_incomplete_fund_metrics_range_can_be_retried(
+    tmp_path, monkeypatch, kind
+):
+    import iranfunds.database as database
+
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
+    database.initialize()
+    add_fund(database)
+    calls = []
+
+    def fake_get_json(endpoint, params=None):
+        calls.append(endpoint)
+        return {"data": [], "meta": {"has_more": True, "next_offset": 100}}
+
+    monkeypatch.setattr(sync, "get_json", fake_get_json)
+    first = sync.sync_fund_metrics(
+        kind, "2026-12-01", "2026-12-31", max_pages=1
+    )
+    second = sync.sync_fund_metrics(
+        kind, "2026-12-01", "2026-12-31", max_pages=1
+    )
+
+    assert first["status"] == "partial"
+    assert second["status"] == "partial"
+    assert len(calls) == 2
+    with database.connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM api_sync_coverage").fetchone()[0] == 0
+
+
+def test_unmatched_fund_metrics_range_is_not_marked_complete(tmp_path, monkeypatch):
+    import iranfunds.database as database
+
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
+    database.initialize()
+    add_fund(database)
+    calls = []
+
+    def fake_get_json(endpoint, params=None):
+        calls.append(endpoint)
+        return {"data": [{
+            "date": "2026-12-08", "investats_id": "fund:unknown",
+            "alpha_pct": 1, "beta": 1,
+        }], "meta": {"has_more": False}}
+
+    monkeypatch.setattr(sync, "get_json", fake_get_json)
+    first = sync.sync_fund_metrics(
+        "alpha_beta", "2026-12-01", "2026-12-31"
+    )
+    second = sync.sync_fund_metrics(
+        "alpha_beta", "2026-12-01", "2026-12-31"
+    )
+
+    assert first["status"] == "partial"
+    assert second["status"] == "partial"
+    assert len(calls) == 2
+    with database.connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM api_sync_coverage").fetchone()[0] == 0
