@@ -851,7 +851,7 @@ def sync_fund_flow_data(kind, start_date, end_date, page_size=100, max_pages=1):
         return {"endpoint": endpoint, "status": "failed", "error": error}
 
     received = saved = unmatched = pages = 0
-    has_more = False
+    incomplete = False
     try:
         # شناسه‌ها در بسته‌های کوچک ارسال می‌شوند تا URL و درخواست بیش از حد بزرگ نشود.
         for start in range(0, len(asset_ids), 50):
@@ -935,8 +935,10 @@ def sync_fund_flow_data(kind, start_date, end_date, page_size=100, max_pages=1):
                 if not isinstance(next_offset, int) or next_offset <= offset:
                     raise ValueError("مقدار next_offset در پاسخ معتبر نیست.")
                 offset = next_offset
+            if has_more:
+                incomplete = True
 
-        status = "partial" if has_more or unmatched else "success"
+        status = "partial" if incomplete or unmatched else "success"
         with connect() as db:
             db.execute(
                 """UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP,
