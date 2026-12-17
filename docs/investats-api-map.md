@@ -103,7 +103,7 @@ The current 30-table schema is a specification-based mapping. Live payload valid
 3. **Sector beta response is specified.** `SectorBetaItem` contains `date`, `investats_id`, `alpha_pct`, `beta`, `industry`, and `industry_id`. It is alpha/beta versus the industry index. Store it separately from market-benchmark alpha/beta, using `benchmark_type='industry'`.
 4. **Live endpoints are snapshots.** Do not append every intraday observation to daily-history tables without a timestamped live-observation design.
 5. **Metal bubble shape differs by commodity.** Validate the exact gold and silver response fields and the meaning of the existing `metal_type` column with real payloads.
-6. **Fund website profile mapping is not guaranteed.** Registration number and subunit identify website records. A verified mapping to `investats_id`/fund ID is required before joining website NAV to registry records.
+6. **Fund website profile mapping is not automatic.** Registration number and subunit identify website records. A verified mapping to `investats_id`/fund ID is required before joining website NAV or composition to registry records.
 7. **Portfolio trade semantics.** The API has a `side` query parameter, but the listed TradeItem response includes purchased and sold quantities/values. Determine whether `side` filters records or changes payload shape before implementing parsing.
 8. **Raw payload retention.** Store each successful page response in `api_raw_data` before transforming it. Record endpoint, normalized query parameters, row count, status and known credit usage in `api_sync_log`.
 
@@ -157,7 +157,7 @@ Gold/silver bubbles, leverage, leveraged units, issuance capacity, fixed-income 
 - ساختار دیتابیس: ۳۰ جدول در شاخه `setup/iranfunds-foundation`.
 - نقشه endpointها: بر اساس فایل OpenAPI ارائه‌شده.
 - اتصال زنده API و تطبیق با پاسخ واقعی: هنوز تأیید نشده است.
-- آزمون‌های خودکار: در GitHub Actions اجرا شده‌اند. آخرین اجرای موفق، ۴ آزمون از ۴ آزمون را گذرانده است.
+- آزمون‌های خودکار: در GitHub Actions اجرا می‌شوند. تعداد نهایی آزمون‌ها پس از افزودن ترکیب دارایی و صنایع باید از اجرای CI بررسی شود.
 - هنوز هیچ داده‌ای به‌صورت زنده از API دریافت نشده و هیچ اعتباری مصرف نشده است.
 
 
@@ -218,3 +218,30 @@ python scripts/sync_fund_history.py --kind returns --start-date 2026-01-01 --end
   `python scripts/sync_fund_website_data.py --kind nav --start-date 2026-01-01 --end-date 2026-01-31`
 
 این پیاده‌سازی فقط با پاسخ‌های ساختگی تست می‌شود تا زمان تأیید HTTPS و هزینه اعتباری توسط ارائه‌دهنده، هیچ درخواست زنده‌ای ارسال نشود.
+
+
+## دریافت ترکیب دارایی و صنایع از وب‌سایت صندوق‌ها
+
+دو endpoint زیر در برنامه پیاده‌سازی شده‌اند:
+
+- `/api/v2/fund-websites/asset-composition`: ترکیب روزانه سهام، کالا و طلا، اوراق، سپرده، وجه نقد، سایر دارایی‌ها و واحد صندوق‌های دیگر. خروجی در جدول `fund_website_asset_composition` ذخیره می‌شود.
+- `/api/v2/fund-websites/composition`: ردیف‌های جزئی ترکیب با نوع `asset` یا `industry`، نام قلم، درصد و مبلغ. خروجی در جدول `fund_website_composition` ذخیره می‌شود.
+
+هر دو جدول از قبل در schema وجود داشتند. کلید یکتای ترکیب کلی `profile_id + report_date` و کلید یکتای ترکیب جزئی `profile_id + report_date + composition_type + item_name` است. در نتیجه اجرای دوباره، داده تکراری ایجاد نمی‌کند و مقدار موجود را به‌روزرسانی می‌کند.
+
+- تاریخ شروع و پایان در برنامه اجباری است.
+- صفحه‌بندی محدود است و مقدار پیش‌فرض فقط ۱۰۰ ردیف در یک صفحه است.
+- نوع ترکیب جزئی را می‌توان با `composition_type=asset` یا `composition_type=industry` محدود کرد.
+- پروفایل صندوق با شماره ثبت و زیرواحد پیدا می‌شود. هیچ اتصال حدسی به جدول اصلی صندوق‌ها انجام نمی‌شود.
+- پاسخ خام هر صفحه در `api_raw_data` ذخیره و نتیجه اجرا در `api_sync_log` ثبت می‌شود.
+- ردیف‌های بدون پروفایل یا کلیدهای ضروری در خروجی با `unmatched` گزارش می‌شوند.
+
+### اجرای دستورها
+
+```bash
+python scripts/sync_fund_website_composition.py --kind asset --start-date 2026-01-01 --end-date 2026-01-31
+python scripts/sync_fund_website_composition.py --kind detailed --start-date 2026-01-01 --end-date 2026-01-31
+python scripts/sync_fund_website_composition.py --kind detailed --start-date 2026-01-01 --end-date 2026-01-31 --composition-type industry
+```
+
+این کد با پاسخ‌های ساختگی تست می‌شود. هنوز اتصال زنده انجام نشده و هزینه اعتباری endpointها باید از ارائه‌دهنده تأیید شود.
