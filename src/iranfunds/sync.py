@@ -804,3 +804,154 @@ def sync_fund_metrics(kind, start_date, end_date, page_size=100, max_pages=1):
                 (received, str(exc)[:1000], sync_id),
             )
         return {"endpoint": endpoint, "status": "failed", "error": str(exc)}
+
+
+
+# دریافت جریان پول حقیقی و ترکیب سرمایه‌گذاران صندوق‌ها
+def sync_fund_flow_data(kind, start_date, end_date, page_size=100, max_pages=1):
+    """جریان پول حقیقی یا ترکیب سرمایه‌گذاران را در بازه محدود ذخیره می‌کند."""
+    from datetime import date
+
+    date.fromisoformat(start_date)
+    date.fromisoformat(end_date)
+    if start_date > end_date:
+        raise ValueError("تاریخ شروع نباید بعد از تاریخ پایان باشد.")
+    if kind not in ("cash_flow", "investor_mix"):
+        raise ValueError("نوع داده باید cash_flow یا investor_mix باشد.")
+    if not 1 <= page_size <= 5000 or not 1 <= max_pages <= 100:
+        raise ValueError("اندازه صفحه یا تعداد صفحات نامعتبر است.")
+
+    endpoint = (
+        "/api/v2/cash-flow/assets"
+        if kind == "cash_flow" else "/api/v2/funds/investor-mix"
+    )
+    initialize()
+    with connect() as db:
+        # فقط شناسه‌هایی درخواست می‌شوند که هم صندوق و هم دارایی مرجع آن‌ها موجود است.
+        asset_ids = [
+            row[0] for row in db.execute(
+                """SELECT f.investats_id FROM funds f
+                   JOIN assets a ON a.investats_id = f.investats_id
+                   ORDER BY f.investats_id"""
+            ).fetchall()
+        ]
+        sync_id = db.execute(
+            "INSERT INTO api_sync_log (endpoint, status) VALUES (?, 'running')",
+            (endpoint,),
+        ).lastrowid
+
+    if not asset_ids:
+        error = "هیچ صندوقی با دارایی متناظر در جدول assets پیدا نشد."
+        with connect() as db:
+            db.execute(
+                """UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP,
+                   status='failed', error_message=? WHERE id=?""",
+                (error, sync_id),
+            )
+        return {"endpoint": endpoint, "status": "failed", "error": error}
+
+    received = saved = unmatched = pages = 0
+    has_more = False
+    try:
+        # شناسه‌ها در بسته‌های کوچک ارسال می‌شوند تا URL و درخواست بیش از حد بزرگ نشود.
+        for start in range(0, len(asset_ids), 50):
+            batch = asset_ids[start:start + 50]
+            offset = 0
+            batch_pages = 0
+            while batch_pages < max_pages:
+                params = {
+                    "investats_id": batch,
+                    "start_date": start_date,
+                    "end_date": end_date,
+                    "limit": page_size,
+                    "offset": offset,
+                }
+                payload = get_json(endpoint, params=params)
+                if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
+                    raise ValueError("ساختار پاسخ جریان نقدینگی یا ترکیب سرمایه‌گذاران معتبر نیست.")
+
+                rows = payload["data"]
+                with connect() as db:
+                    _save_raw(db, endpoint, params, payload)
+                    for row in rows:
+                        asset_id = row.get("investats_id")
+                        day = row.get("date")
+                        if asset_id not in batch or not day:
+                            unmatched += 1
+                            continue
+
+                        fund = db.execute(
+                            "SELECT id FROM funds WHERE investats_id=?",
+                            (asset_id,),
+                        ).fetchone()
+                        if not fund:
+                            unmatched += 1
+                            continue
+
+                        if kind == "cash_flow":
+                            db.execute(
+                                """INSERT INTO asset_cash_flows (
+                                       asset_id, flow_date, buy_per_capita,
+                                       sell_per_capita, individual_cash_flow,
+                                       individual_buy_value, individual_sell_value
+                                   ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                                   ON CONFLICT(asset_id, flow_date) DO UPDATE SET
+                                       buy_per_capita=excluded.buy_per_capita,
+                                       sell_per_capita=excluded.sell_per_capita,
+                                       individual_cash_flow=excluded.individual_cash_flow,
+                                       individual_buy_value=excluded.individual_buy_value,
+                                       individual_sell_value=excluded.individual_sell_value""",
+                                (
+                                    asset_id, day, row.get("buy_per_capita"),
+                                    row.get("sell_per_capita"),
+                                    row.get("individual_cash_flow"),
+                                    row.get("individual_buy_value"),
+                                    row.get("individual_sell_value"),
+                                ),
+                            )
+                        else:
+                            db.execute(
+                                """INSERT INTO fund_investor_mix (
+                                       fund_id, report_date, institutional_pct, individual_pct
+                                   ) VALUES (?, ?, ?, ?)
+                                   ON CONFLICT(fund_id, report_date) DO UPDATE SET
+                                       institutional_pct=excluded.institutional_pct,
+                                       individual_pct=excluded.individual_pct""",
+                                (
+                                    fund[0], day, row.get("institutional_pct"),
+                                    row.get("individual_pct"),
+                                ),
+                            )
+                        saved += 1
+
+                received += len(rows)
+                pages += 1
+                batch_pages += 1
+                meta = payload.get("meta") or {}
+                has_more = bool(meta.get("has_more"))
+                if not has_more:
+                    break
+                next_offset = meta.get("next_offset")
+                if not isinstance(next_offset, int) or next_offset <= offset:
+                    raise ValueError("مقدار next_offset در پاسخ معتبر نیست.")
+                offset = next_offset
+
+        status = "partial" if has_more or unmatched else "success"
+        with connect() as db:
+            db.execute(
+                """UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP,
+                   status=?, rows_received=? WHERE id=?""",
+                (status, received, sync_id),
+            )
+        return {
+            "endpoint": endpoint, "status": status, "rows": received,
+            "saved": saved, "unmatched": unmatched, "pages": pages,
+        }
+    except Exception as exc:
+        with connect() as db:
+            db.execute(
+                """UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP,
+                   status='failed', rows_received=?, error_message=? WHERE id=?""",
+                (received, str(exc)[:1000], sync_id),
+            )
+        return {"endpoint": endpoint, "status": "failed", "error": str(exc)}
