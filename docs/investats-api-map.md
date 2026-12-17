@@ -160,3 +160,19 @@ Gold/silver bubbles, leverage, leveraged units, issuance capacity, fixed-income 
 - Actual response-to-table validation: pending.
 - Automated database tests: present in the repository but not yet executed in a verified environment.
 - No claim is made that any API data has been downloaded or that any API credits have been consumed.
+
+
+## Reference-data sync implementation
+
+The initial bounded loader is available at `scripts/sync_reference_data.py` and implemented in `src/iranfunds/sync.py`.
+
+- Default run: one page of 100 rows for each of categories, funds and assets.
+- Maximum page size: 5,000. Maximum configured pages per endpoint: 100.
+- Each successful page is preserved in `api_raw_data`; each endpoint attempt is recorded in `api_sync_log`.
+- A result is marked `partial` when more pages exist than the configured cap allows.
+- Asset-type filters are sent only to `/api/v2/assets`.
+- No credentials or live API calls are needed by the mocked synchronization tests.
+
+### Category identity warning
+
+The OpenAPI example for `/api/v2/funds/categories` shows two different category names sharing the same `category_id`. Since the current schema treats `category_id` as a primary key, the loader refuses to silently overwrite a conflicting name and records that endpoint as failed. This discrepancy must be checked against a real response with the provider before changing the category key design.
