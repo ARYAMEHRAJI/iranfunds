@@ -1,4 +1,4 @@
-"""Bounded synchronization of Investats reference data into SQLite."""
+"""دریافت محدود اطلاعات پایه و تاریخی Investats و ذخیره آن در SQLite."""
 import json
 
 from .api import get_json
@@ -191,10 +191,9 @@ def _sync_endpoint(name, endpoint, page_size, max_pages, asset_types=None):
 
 
 def sync_reference_data(page_size=100, max_pages=1, asset_types=None):
-    """Sync one or more bounded pages of categories, funds and assets.
+    """دریافت تعداد محدودی صفحه از دسته‌ها، صندوق‌ها و دارایی‌ها.
 
-    Defaults to one page per endpoint. Set asset_types to a list such as
-    ["fund", "stock"] to narrow the asset directory request.
+    به‌صورت پیش‌فرض از هر مسیر فقط یک صفحه دریافت می‌شود.
     """
     if not 1 <= page_size <= 5000:
         raise ValueError("page_size must be between 1 and 5000")
