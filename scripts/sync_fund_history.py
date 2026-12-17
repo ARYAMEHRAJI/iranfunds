@@ -10,7 +10,7 @@ from iranfunds.sync import sync_fund_history
 
 def main():
     parser = argparse.ArgumentParser(description="همگام‌سازی تاریخچه صندوق‌ها")
-    parser.add_argument("--kind", choices=["aum", "returns"], required=True)
+    parser.add_argument("--kind", choices=["aum"], required=True)
     parser.add_argument("--start-date", required=True, help="تاریخ شروع به شکل YYYY-MM-DD")
     parser.add_argument("--end-date", required=True, help="تاریخ پایان به شکل YYYY-MM-DD")
     parser.add_argument("--page-size", type=int, default=100)
