@@ -1,6 +1,18 @@
 -- IranFunds SQLite schema mapped to Investats API v2.
 PRAGMA foreign_keys = ON;
 
+-- General Investats asset directory. Includes funds and non-fund instruments.
+CREATE TABLE IF NOT EXISTS assets (
+    investats_id TEXT PRIMARY KEY,
+    source TEXT,
+    asset_type TEXT,
+    symbol TEXT,
+    name TEXT NOT NULL,
+    last_seen_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_assets_symbol ON assets(symbol);
+CREATE INDEX IF NOT EXISTS idx_assets_type ON assets(asset_type);
+
 CREATE TABLE IF NOT EXISTS fund_categories (
     category_id INTEGER PRIMARY KEY,
     name TEXT NOT NULL UNIQUE,
@@ -204,6 +216,21 @@ CREATE TABLE IF NOT EXISTS fund_cash_flows (
     PRIMARY KEY(fund_id, flow_date)
 );
 
+-- Daily individual-investor cash flow for any asset in the Investats directory.
+CREATE TABLE IF NOT EXISTS asset_cash_flows (
+    asset_id TEXT NOT NULL REFERENCES assets(investats_id) ON DELETE CASCADE,
+    flow_date TEXT NOT NULL,
+    buy_per_capita REAL,
+    sell_per_capita REAL,
+    individual_cash_flow REAL,
+    individual_buy_value REAL,
+    individual_sell_value REAL,
+    PRIMARY KEY(asset_id, flow_date)
+);
+CREATE INDEX IF NOT EXISTS idx_asset_cash_flows_date ON asset_cash_flows(flow_date);
+
+-- Fund-only convenience table retained for compatibility.
+-- New ingestion should write the general asset_cash_flows table.
 CREATE TABLE IF NOT EXISTS fund_investor_mix (
     fund_id INTEGER NOT NULL REFERENCES funds(id) ON DELETE CASCADE,
     report_date TEXT NOT NULL,
