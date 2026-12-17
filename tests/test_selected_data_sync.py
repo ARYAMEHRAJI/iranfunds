@@ -1,0 +1,65 @@
+"""آزمون‌های بدون اینترنت برای داده‌های تکمیلی."""
+from iranfunds import sync
+
+
+def add_fund(db_module):
+    with db_module.connect() as db:
+        db.execute("INSERT INTO funds (investats_id, name) VALUES ('fund:1', 'آزمایشی')")
+        db.execute("""INSERT INTO assets (investats_id, asset_type, name)
+                      VALUES ('fund:1', 'fund', 'آزمایشی')""")
+
+
+def test_metadata_is_saved(tmp_path, monkeypatch):
+    import iranfunds.database as database
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
+    database.initialize()
+    add_fund(database)
+
+    def fake(endpoint, params=None):
+        assert endpoint == "/api/v2/funds/metadata"
+        return {"data": [{"investats_id": "fund:1", "custodian": "متولی",
+                          "guarantor": "ضامن"}], "meta": {"has_more": False}}
+
+    monkeypatch.setattr(sync, "get_json", fake)
+    result = sync.sync_selected_data("metadata")
+    assert result["saved"] == 1
+    with database.connect() as db:
+        row = db.execute("SELECT custodian, guarantor FROM fund_metadata").fetchone()
+        assert row == ("متولی", "ضامن")
+
+
+def test_returns_are_saved_and_updated(tmp_path, monkeypatch):
+    import iranfunds.database as database
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
+    database.initialize()
+    add_fund(database)
+
+    def fake(endpoint, params=None):
+        assert endpoint == "/api/v2/returns"
+        return {"data": [{"investats_id": "fund:1", "date": "2026-12-10",
+                          "close": 120, "return_1d": 2.5}],
+                "meta": {"has_more": False}}
+
+    monkeypatch.setattr(sync, "get_json", fake)
+    result = sync.sync_selected_data("returns", "2026-12-01", "2026-12-31")
+    assert result["saved"] == 1
+    with database.connect() as db:
+        row = db.execute("SELECT close, return_1d FROM asset_returns").fetchone()
+        assert row == (120, 2.5)
+
+
+def test_trading_days_are_saved(tmp_path, monkeypatch):
+    import iranfunds.database as database
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
+    database.initialize()
+
+    def fake(endpoint, params=None):
+        assert endpoint == "/api/v2/trading-days"
+        return {"data": [{"date": "2026-12-10"}, {"date": "2026-12-11"}],
+                "meta": {"has_more": False}}
+
+    monkeypatch.setattr(sync, "get_json", fake)
+    result = sync.sync_selected_data("trading_days", "2026-12-01", "2026-12-31")
+    assert result["saved"] == 2
+    with database.connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM trading_days").fetchone()[0] == 2
