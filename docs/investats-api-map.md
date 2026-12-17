@@ -1,0 +1,154 @@
+# Investats API v2 — Endpoint Map
+
+This document maps the endpoints in the supplied OpenAPI 3.1 specification to the current IranFunds SQLite schema.
+
+## Scope and evidence
+
+- Source: the user-provided `openAPI.txt` (Investats API v2, version 1.0.0).
+- The specification contains 110 paths and 243 component schemas.
+- This is a specification-based mapping, not a live API verification. No endpoint response has yet been successfully fetched by IranFunds.
+- The OpenAPI document does not declare a server URL, authentication scheme, global security requirement, per-endpoint credit cost, or the account-usage endpoint mentioned separately by the provider.
+- The API provider must confirm the HTTPS base URL, authentication header names, usage endpoint, and credit cost before bulk ingestion.
+
+## Identity rules
+
+1. Use `investats_id` as the stable fund/asset key wherever the endpoint provides it. Do not join by ticker alone.
+2. Fund website endpoints identify a profile using `registration_number + fund_subunit`. Normalize a null `fund_subunit` to the documented internal sentinel `none`. Map that profile to `funds.id` only when the relationship is verified.
+3. Keep Gregorian ISO dates as the canonical stored date. Jalali date fields are display/source fields and should not become a second independent record.
+4. Monthly Codal portfolio endpoints are not daily time series. Store the report date and publication date separately.
+5. The Codal holding-company endpoint is not a fund portfolio endpoint. Do not ingest it into `fund_portfolio`.
+6. The daily trailing-return endpoint publishes rolling return windows. It is not a substitute for a daily NAV price series.
+7. `funds/aum.net_fund_flow` and `cash-flow/assets.individual_cash_flow` are different measures and must not be conflated.
+
+## Endpoint-to-table map
+
+### Core fund directory
+
+| Endpoint | Response fields (main) | Target table | Use |
+|---|---|---|---|
+| `GET /api/v2/funds/categories` | `category_id, name, funds` | `fund_categories` | Category reference data |
+| `GET /api/v2/funds` | `investats_id, symbol, name, category, category_id, manager, aum, registration_number` | `funds` | Main fund directory and latest snapshot fields |
+| `GET /api/v2/funds/metadata` | `investats_id, symbol, name, registration_number, category, category_id, initiation_date, manager, manager_registration_number, custodian, guarantor, auditor, website, fund_type_id, codal_symbol, aum` | `funds` + `fund_metadata` | Extended metadata, described by OpenAPI as exchange-traded-fund metadata |
+
+### Website NAV and composition
+
+| Endpoint | Response fields (main) | Target table | Use |
+|---|---|---|---|
+| `GET /api/v2/fund-websites/funds` | `registration_number, fund_subunit, fund_name, ins_code, source_site, scraper_type, first_date, last_date, days, composition_days` | `fund_website_profiles` | Discover coverage and profile identity |
+| `GET /api/v2/fund-websites/nav` | `date, registration_number, fund_subunit, issuance_nav, redemption_nav, statistical_nav, ordinary_unit_nav, super_*_nav, net_asset*, units*, investor_count, leverage_ratio, annualized_return_*` | `fund_nav` via `fund_website_profiles` | Daily NAV history, units, investors and annualized returns |
+| `GET /api/v2/fund-websites/asset-composition` | `date, registration_number, fund_subunit, portfolio_*_amount, portfolio_*_percentage, sum_percentage` | `fund_website_asset_composition` | Daily asset-class composition |
+| `GET /api/v2/fund-websites/composition` | `date, registration_number, fund_subunit, composition_type, item_name, item_percentage, item_amount` | `fund_website_composition` | Detailed composition rows by item |
+
+Coverage from `fund-websites/funds` must be checked before historical downloads. `first_date`, `last_date`, `days`, and `composition_days` describe source coverage. Do not assume every fund has complete NAV or composition history.
+
+### Performance, size and risk
+
+| Endpoint | Response fields (main) | Target table | Use |
+|---|---|---|---|
+| `GET /api/v2/funds/aum` | `date, investats_id, redemption_nav, units, aum, aum_usd, nav_return, net_fund_flow` | `fund_aum` | Daily fund size and net fund flow history |
+| `GET /api/v2/funds/returns` | `date, investats_id, return_1d, return_7d, return_30d, return_90d, return_180d, return_365d, return_since_inception` | `fund_returns` | Published trailing returns |
+| `GET /api/v2/funds/alpha-beta` | `date, investats_id, alpha_pct, beta` | `fund_risk_metrics` | Fund alpha and beta history |
+| `GET /api/v2/funds/sector-beta` | industry/fund identifiers and sector alpha/beta | `fund_risk_metrics` only after key review | Sector-fund benchmark metrics; inspect response identity and benchmark semantics before ingestion |
+
+### Portfolio and holdings
+
+| Endpoint | Response fields (main) | Target table | Use |
+|---|---|---|---|
+| `GET /api/v2/funds/asset-allocation` | `date, investats_id, stock_pct, bond_pct, deposit_pct, cash_pct, other_pct, top5_pct` | `fund_asset_allocations` | Daily high-level allocation |
+| `GET /api/v2/funds/portfolio` | `date, investats_id, publish_date, holding, holding_symbol, holding_investats_id, holding_group, previous_quantity, purchased_quantity, purchase_cost, sold_quantity, sale_proceeds, quantity, market_price, cost, market_value, weight` | `fund_portfolio` | Monthly holdings snapshot and position changes |
+| `GET /api/v2/funds/portfolio-trades` | `date, investats_id, publish_date, holding, holding_symbol, holding_investats_id, holding_group, purchased_quantity, purchase_cost, sold_quantity, sale_proceeds, net_purchase, quantity, weight` | `fund_portfolio_trades` | Monthly security-level purchases and sales |
+| `GET /api/v2/funds/portfolio-turnover` | `date, investats_id, publish_date, purchases, sales, net_purchases, holdings, holdings_bought, holdings_sold, portfolio_value, turnover_pct, gross_turnover_pct` | `fund_portfolio_turnover` | Monthly turnover and activity |
+| `GET /api/v2/funds/fof-category-weights` | `month, investats_id, category, category_id, value, weight` | `fund_fof_category_weights` | Monthly category exposure of fund-of-funds |
+| `GET /api/v2/funds/metal-weights` | `investats_id, gold_coin_pct, gold_bar_pct, silver_pct` | `fund_metal_weights` | Latest metal mix from the latest Codal portfolio |
+| `GET /api/v2/funds/sector-industries` | `investats_id, industry_id, industry` | `fund_sector_industries` | Industry tracked by sector funds |
+
+**Important exclusion:** `GET /api/v2/codal/holdings/portfolio` is a holding-company Codal portfolio, not an investment-fund portfolio. Its rows must not be inserted into `fund_portfolio`. Its companion `/api/v2/codal/holdings/coverage` is coverage metadata for holding companies and is outside the current fund database scope.
+
+### Flows, investors and specialist fund metrics
+
+| Endpoint | Response fields (main) | Target table | Use |
+|---|---|---|---|
+| `GET /api/v2/cash-flow/assets` | `date, investats_id, symbol, buy_per_capita, sell_per_capita, individual_cash_flow, individual_buy_value, individual_sell_value` | `fund_cash_flows` only for confirmed fund IDs; otherwise separate asset-flow table needed | Daily individual investor flow per asset |
+| `GET /api/v2/cash-flow/assets/live` | Intraday asset flow fields | Not yet mapped to a durable daily table | Live snapshot only; avoid mixing intraday updates with daily history |
+| `GET /api/v2/funds/investor-mix` | `date, investats_id, institutional_pct, individual_pct` | `fund_investor_mix` | Daily unit ownership split |
+| `GET /api/v2/funds/price-bubble` and `/live` | `date, investats_id, bubble` | `fund_price_bubbles` | ETF price premium/discount versus NAV |
+| `GET /api/v2/funds/gold-bubble` and `/live` | `date, investats_id, close, redemption_nav, gold_coin_bubble, gold_bar_bubble, coin_weight_pct, bar_weight_pct, price_bubble, inherent_bubble, total_bubble` | `fund_metal_bubbles` | Gold-fund bubble breakdown |
+| `GET /api/v2/funds/silver-bubble` and `/live` | `date, investats_id, close, redemption_nav, silver_bar_bubble, silver_weight_pct, price_bubble, inherent_bubble, total_bubble` | `fund_metal_bubbles` | Silver-fund bubble breakdown |
+| `GET /api/v2/funds/leverage` and `/live` | `date, investats_id, close, bubble, nominal_leverage_ratio, inherent_leverage_ratio, actual_leverage_ratio` | `fund_leverage` | Leveraged-fund ratios |
+| `GET /api/v2/funds/leveraged-units` | `date, investats_id, base_* and leveraged_* NAV, units and net assets` | `fund_leveraged_units` | Separate base and leveraged unit classes |
+| `GET /api/v2/funds/issuance-capacity` | `date, investats_id, invested_units, remained_units, issuance_capacity_pct` | `fund_issuance_capacity` | Remaining issuance capacity |
+| `GET /api/v2/funds/fixed-income-reserve` | `date, investats_id, reserve` | `fund_fixed_income_reserve` | Fixed-income fund reserve |
+
+The daily category and industry cash-flow endpoints (`/api/v2/cash-flow/fund-categories`, `/live`, `/api/v2/cash-flow/industries`, `/live`) are not fund-level records. They are excluded from the current fund tables unless a later feature explicitly needs category/industry aggregates.
+
+### Calendar
+
+| Endpoint | Response fields (main) | Target table | Use |
+|---|---|---|---|
+| `GET /api/v2/trading-days` | `date, date_jalali` | `trading_days` | Trading calendar for date alignment and missing-day checks |
+
+## Current schema gaps and follow-up decisions
+
+The current 28-table schema is a first mapping, not yet validated against live payloads. These items must be resolved before writing the ingestion layer:
+
+1. **Asset cash flow is broader than funds.** `cash-flow/assets` returns assets. The current `fund_cash_flows` table references `funds.id`, so it can store only rows confidently mapped to a fund. If the feature needs all asset classes, add a general `assets` dimension and `asset_cash_flows` table rather than forcing non-funds into `funds`.
+2. **Sector beta needs a key review.** Confirm the exact response fields and whether the record is keyed by fund, industry, or both before using `fund_risk_metrics`.
+3. **Live endpoints are snapshots.** Do not append every intraday observation to daily-history tables without a timestamped live-observation design.
+4. **Metal bubble shape differs by commodity.** Validate the exact gold and silver response fields and the meaning of the existing `metal_type` column with real payloads.
+5. **Fund website profile mapping is not guaranteed.** Registration number and subunit identify website records. A verified mapping to `investats_id`/fund ID is required before joining website NAV to registry records.
+6. **Portfolio trade semantics.** The API has a `side` query parameter, but the listed TradeItem response includes purchased and sold quantities/values. Determine whether `side` filters records or changes payload shape before implementing parsing.
+7. **Raw payload retention.** Store each successful page response in `api_raw_data` before transforming it. Record endpoint, normalized query parameters, row count, status and known credit usage in `api_sync_log`.
+
+## Recommended ingestion order
+
+### Phase 0 — connection and cost validation
+- Obtain a confirmed HTTPS base URL and exact authentication header contract.
+- Confirm the provider's account usage endpoint and verify that it does not consume credits.
+- Obtain the credit cost for each endpoint or a reliable method to measure it.
+- Do not send credentials to the currently supplied plain-HTTP URL.
+
+### Phase 1 — small reference sync
+1. `/api/v2/funds/categories`
+2. `/api/v2/funds`
+3. `/api/v2/funds/metadata`
+4. `/api/v2/fund-websites/funds`
+5. `/api/v2/trading-days`
+
+Use small page sizes first. Save raw responses and compare actual JSON fields with the database columns.
+
+### Phase 2 — essential comparison data
+1. `/api/v2/funds/returns`
+2. `/api/v2/funds/aum`
+3. `/api/v2/fund-websites/nav`
+4. `/api/v2/funds/alpha-beta`
+5. `/api/v2/funds/asset-allocation`
+6. `/api/v2/funds/price-bubble`
+
+### Phase 3 — portfolio and investor analysis
+1. `/api/v2/funds/portfolio`
+2. `/api/v2/funds/portfolio-trades`
+3. `/api/v2/funds/portfolio-turnover`
+4. `/api/v2/funds/investor-mix`
+5. `/api/v2/cash-flow/assets` after fund-only mapping is verified
+
+### Phase 4 — category-specific features
+Gold/silver bubbles, leverage, leveraged units, issuance capacity, fixed-income reserve, fund-of-funds weights, metal weights, sector industries, and website composition endpoints.
+
+## Pagination and credit safeguards
+
+- OpenAPI documents a default `limit=500`, maximum `limit=5000`, and `offset` pagination for the listed endpoints. Confirm each operation's parameters before using a generic client.
+- Use bounded pagination and stop when the response metadata says there are no more rows. Do not assume every endpoint has identical response metadata.
+- No automatic unbounded retry loop. Retry only transient failures with a small fixed limit.
+- Backfill historical ranges in controlled date windows. Use incremental date ranges for later updates.
+- Do not fetch both a full history and the same latest snapshot unnecessarily.
+- Keep live endpoints separate from historical ingestion.
+- Track credit use per endpoint when the provider exposes it. The OpenAPI specification itself does not state endpoint credit prices.
+
+## Current implementation status
+
+- Database schema: 28 tables committed on `setup/iranfunds-foundation`.
+- Endpoint map: this document, based on the supplied OpenAPI file.
+- Live API connection: not yet verified.
+- Actual response-to-table validation: pending.
+- Automated database tests: present in the repository but not yet executed in a verified environment.
+- No claim is made that any API data has been downloaded or that any API credits have been consumed.
