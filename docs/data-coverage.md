@@ -20,17 +20,12 @@
    - ذخیره: `fund_categories`
    - اجرا: همراه دریافت اطلاعات پایه.
 
-4. **بازدهی تاریخی دارایی‌ها**
-   - مسیر: `/api/v2/returns`
-   - ذخیره: `asset_returns`
-   - اجرا: `python scripts/sync_selected_data.py --kind returns --start-date 2026-01-01 --end-date 2026-01-31`
+4. **بازدهی تاریخی و زنده دارایی‌ها**
+   - مسیرها: `/api/v2/returns` و `/api/v2/returns/live`
+   - ذخیره: `asset_returns` و `asset_returns_live`
+   - اجرا: `python scripts/sync_selected_data.py --kind returns --start-date 2026-01-01 --end-date 2026-01-31` و `python scripts/sync_selected_data.py --kind returns_live`
 
-5. **بازدهی زنده دارایی‌ها**
-   - مسیر: `/api/v2/returns/live`
-   - ذخیره: `asset_returns_live`
-   - اجرا: `python scripts/sync_selected_data.py --kind returns_live`
-
-6. **آلفا و بتای صندوق‌ها**
+5. **آلفا و بتای صندوق‌ها**
    - مسیرها: `/api/v2/funds/alpha-beta` و `/api/v2/funds/sector-beta`
    - ذخیره: `fund_risk_metrics`
    - اجرا: `python scripts/sync_fund_metrics.py --kind alpha_beta --start-date 2026-01-01 --end-date 2026-01-31` و برای بتای بخشی `--kind sector_beta`.
@@ -82,7 +77,7 @@
 
 ## نکات مهم
 
-- فهرست بالا ۱۵ ردیف دارد، چون بازدهی تاریخی و زنده جدا شده‌اند. در فهرست اولیه، این دو یک گروه محسوب می‌شدند.
+- این سند همان ۱۴ گروه داده انتخاب‌شده را پوشش می‌دهد. بازدهی تاریخی و زنده در یک گروه آمده‌اند، اما جداگانه ذخیره می‌شوند.
 - دریافت داده‌های تاریخی و زنده در مسیرهای جدا انجام می‌شود. داده زنده آخرین وضعیت را به‌روزرسانی می‌کند و آرشیو لحظه‌به‌لحظه نمی‌سازد.
 - دریافت NAV از منبع وب‌سایت صندوق‌هاست. تا وقتی نگاشت شماره ثبت و زیرواحد به شناسه Investats تأیید نشود، نباید NAV را به صندوق اشتباه نسبت داد.
 - همه دریافت‌ها فقط از Investats API طراحی شده‌اند. هیچ منبع جایگزین یا وب‌اسکرپینگی استفاده نمی‌شود.
