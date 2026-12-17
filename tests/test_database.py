@@ -11,7 +11,7 @@ def test_database_schema_creates_tables(tmp_path, monkeypatch):
             "SELECT name FROM sqlite_master WHERE type='table'"
         )}
         assert {
-            "funds", "fund_categories", "fund_metadata", "fund_website_profiles",
+            "assets", "asset_cash_flows", "funds", "fund_categories", "fund_metadata", "fund_website_profiles",
             "fund_nav", "fund_aum", "fund_returns", "fund_risk_metrics",
             "fund_asset_allocations", "fund_portfolio", "fund_portfolio_trades",
             "fund_portfolio_turnover", "fund_cash_flows", "fund_investor_mix",
@@ -22,6 +22,12 @@ def test_database_schema_creates_tables(tmp_path, monkeypatch):
             "fund_website_asset_composition", "fund_website_composition",
             "trading_days", "api_raw_data", "api_sync_log",
         } <= names
+
+        asset_columns = {row[1] for row in db.execute("PRAGMA table_info(assets)")}
+        assert {"investats_id", "asset_type", "symbol", "name"} <= asset_columns
+
+        flow_columns = {row[1] for row in db.execute("PRAGMA table_info(asset_cash_flows)")}
+        assert {"asset_id", "flow_date", "individual_cash_flow"} <= flow_columns
 
         nav_columns = {row[1] for row in db.execute("PRAGMA table_info(fund_nav)")}
         assert {"issuance_nav", "redemption_nav", "statistical_nav"} <= nav_columns
