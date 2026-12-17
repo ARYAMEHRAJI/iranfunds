@@ -26,8 +26,8 @@ This document maps the endpoints in the supplied OpenAPI 3.1 specification to th
 
 | Endpoint | Response fields (main) | Target table | Use |
 |---|---|---|---|
-| `GET /api/v2/assets` | `investats_id, source, asset_type, symbol, name` | **No dedicated table yet** | Master directory of funds, stocks, bonds, indices, FX/gold, crypto and other assets |
-| `GET /api/v2/assets/{investats_id}` | `investats_id, source, asset_type, symbol, name` | **No dedicated table yet** | Lookup one asset by stable ID |
+| `GET /api/v2/assets` | `investats_id, source, asset_type, symbol, name` | `assets` | Master directory of funds, stocks, bonds, indices, FX/gold, crypto and other assets |
+| `GET /api/v2/assets/{investats_id}` | `investats_id, source, asset_type, symbol, name` | `assets` | Lookup and refresh one asset by stable ID |
 
 The asset directory is important for joining portfolio holdings and asset cash flows. The current schema has no general `assets` table. Before implementing cross-asset portfolio analytics or storing all asset cash flows, add an asset dimension keyed by `investats_id` and a separate asset-flow fact table. Do not force non-fund assets into `funds`.
 
@@ -75,7 +75,7 @@ Coverage from `fund-websites/funds` must be checked before historical downloads.
 
 | Endpoint | Response fields (main) | Target table | Use |
 |---|---|---|---|
-| `GET /api/v2/cash-flow/assets` | `date, investats_id, symbol, buy_per_capita, sell_per_capita, individual_cash_flow, individual_buy_value, individual_sell_value` | `fund_cash_flows` only for confirmed fund IDs; otherwise separate asset-flow table needed | Daily individual investor flow per asset |
+| `GET /api/v2/cash-flow/assets` | `date, investats_id, symbol, buy_per_capita, sell_per_capita, individual_cash_flow, individual_buy_value, individual_sell_value` | `asset_cash_flows` | Daily individual investor flow for any asset in the asset directory |
 | `GET /api/v2/cash-flow/assets/live` | Intraday asset flow fields | Not yet mapped to a durable daily table | Live snapshot only; avoid mixing intraday updates with daily history |
 | `GET /api/v2/funds/investor-mix` | `date, investats_id, institutional_pct, individual_pct` | `fund_investor_mix` | Daily unit ownership split |
 | `GET /api/v2/funds/price-bubble` and `/live` | `date, investats_id, bubble` | `fund_price_bubbles` | ETF price premium/discount versus NAV |
@@ -98,8 +98,8 @@ The daily category and industry cash-flow endpoints (`/api/v2/cash-flow/fund-cat
 
 The current 28-table schema is a first mapping, not yet validated against live payloads. These items must be resolved before writing the ingestion layer:
 
-1. **General asset dimension is missing.** `/assets` and `/assets/{investats_id}` provide a stable directory across asset types. The current schema has no `assets` table. Add one before building robust holding-to-asset joins or storing flows for non-fund assets.
-2. **Asset cash flow is broader than funds.** `cash-flow/assets` returns assets. The current `fund_cash_flows` table references `funds.id`, so it can store only rows confidently mapped to a fund. Prefer a general `asset_cash_flows` table linked to `assets.investats_id`; retain `fund_cash_flows` only if a fund-specific convenience layer is demonstrably needed.
+1. **Fund-to-asset identity mapping needs validation.** Both directory records and fund records expose Investats identifiers, but actual response samples must confirm matching formats before relying on cross-table joins. `fund_portfolio.holding_investats_id` can join directly to `assets.investats_id` after the directory is populated.
+2. **Asset cash flow is broader than funds.** The new `asset_cash_flows` table references `assets.investats_id`, so it can hold flows for stocks, funds and other listed assets. The older `fund_cash_flows` table remains for compatibility and should not receive duplicate copies from the new ingestion process.
 3. **Sector beta response is specified.** `SectorBetaItem` contains `date`, `investats_id`, `alpha_pct`, `beta`, `industry`, and `industry_id`. It is alpha/beta versus the industry index. Store it separately from market-benchmark alpha/beta, using `benchmark_type='industry'`.
 4. **Live endpoints are snapshots.** Do not append every intraday observation to daily-history tables without a timestamped live-observation design.
 5. **Metal bubble shape differs by commodity.** Validate the exact gold and silver response fields and the meaning of the existing `metal_type` column with real payloads.
