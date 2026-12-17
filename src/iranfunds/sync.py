@@ -1135,6 +1135,15 @@ def sync_market_data(kind, start_date=None, end_date=None, page_size=500, max_pa
     endpoint = endpoints[kind]
     initialize()
     with connect() as db:
+        if historical:
+            previous = db.execute(
+                """SELECT 1 FROM api_sync_coverage
+                   WHERE endpoint=? AND start_date=? AND end_date=?""",
+                (endpoint, start_date, end_date),
+            ).fetchone()
+            if previous:
+                return {"endpoint": endpoint, "status": "skipped",
+                        "reason": "این بازه قبلاً کامل دریافت شده است."}
         sync_id = db.execute(
             "INSERT INTO api_sync_log (endpoint, status) VALUES (?, 'running')",
             (endpoint,),
@@ -1286,6 +1295,12 @@ def sync_market_data(kind, start_date=None, end_date=None, page_size=500, max_pa
                    status=?, rows_received=? WHERE id=?""",
                 (status, received, sync_id),
             )
+            if historical and status == "success":
+                db.execute(
+                    """INSERT OR IGNORE INTO api_sync_coverage
+                       (endpoint, start_date, end_date) VALUES (?, ?, ?)""",
+                    (endpoint, start_date, end_date),
+                )
         return {"endpoint": endpoint, "status": status, "rows": received,
                 "saved": saved, "unmatched": unmatched, "pages": pages}
     except Exception as exc:
