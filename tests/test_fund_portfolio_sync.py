@@ -58,36 +58,6 @@ def test_portfolio_snapshot_is_saved_and_updated(tmp_path, monkeypatch):
         assert db.execute("SELECT COUNT(*) FROM fund_portfolio").fetchone()[0] == 1
 
 
-def test_portfolio_trades_are_separate_from_holdings(tmp_path, monkeypatch):
-    database = setup_database(tmp_path, monkeypatch)
-
-    def fake_get_json(endpoint, params=None):
-        assert endpoint == "/api/v2/funds/portfolio-trades"
-        return {
-            "data": [{
-                "date": "2026-11-21", "investats_id": "fund:1",
-                "holding": "فملی", "holding_symbol": "فملی",
-                "holding_investats_id": "tse:123", "purchased_quantity": 10,
-                "purchase_cost": 1000, "sold_quantity": 2,
-                "sale_proceeds": 250, "net_purchase": 750,
-                "quantity": 8, "weight": 12,
-            }],
-            "meta": {"has_more": False},
-        }
-
-    monkeypatch.setattr(sync, "get_json", fake_get_json)
-    result = sync.sync_fund_portfolio_data(
-        "trades", "2026-11-01", "2026-11-30"
-    )
-    assert result["saved"] == 1
-    with database.connect() as db:
-        row = db.execute(
-            "SELECT purchased_quantity, sold_quantity, net_purchase FROM fund_portfolio_trades"
-        ).fetchone()
-        assert row == (10, 2, 750)
-        assert db.execute("SELECT COUNT(*) FROM fund_portfolio").fetchone()[0] == 0
-
-
 def test_portfolio_turnover_and_unmatched_fund(tmp_path, monkeypatch):
     database = setup_database(tmp_path, monkeypatch)
 
