@@ -66,3 +66,21 @@ def test_live_cash_flow_is_saved(tmp_path, monkeypatch):
     assert result["saved"] == 1
     with database.connect() as db:
         assert db.execute("SELECT individual_cash_flow FROM asset_cash_flows_live").fetchone()[0] == 500
+
+
+def test_live_ohlcv_does_not_send_interval(tmp_path, monkeypatch):
+    import iranfunds.database as database
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
+    database.initialize()
+    add_fund(database)
+
+    def fake(endpoint, params=None):
+        assert endpoint == "/api/v2/ohlcv/live"
+        assert "interval" not in params
+        return {"data": [{"investats_id": "fund:1", "date": "2026-12-10",
+                          "volume_value": 900, "updated_at": "2026-12-10T10:00:00Z"}],
+                "meta": {"has_more": False}}
+
+    monkeypatch.setattr(sync, "get_json", fake)
+    result = sync.sync_market_data("ohlcv_live")
+    assert result["saved"] == 1
