@@ -63,3 +63,19 @@ def test_trading_days_are_saved(tmp_path, monkeypatch):
     assert result["saved"] == 2
     with database.connect() as db:
         assert db.execute("SELECT COUNT(*) FROM trading_days").fetchone()[0] == 2
+
+
+def test_returns_report_partial_when_page_limit_is_reached(tmp_path, monkeypatch):
+    import iranfunds.database as database
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
+    database.initialize()
+    add_fund(database)
+    with database.connect() as db:
+        db.execute("INSERT INTO assets (investats_id, asset_type, name) VALUES ('fund:1', 'fund', 'آزمایشی')")
+
+    def fake(endpoint, params=None):
+        return {"data": [], "meta": {"has_more": True, "next_offset": 500}}
+
+    monkeypatch.setattr(sync, "get_json", fake)
+    result = sync.sync_selected_data("returns", "2026-12-01", "2026-12-31", max_pages=1)
+    assert result["status"] == "partial"
