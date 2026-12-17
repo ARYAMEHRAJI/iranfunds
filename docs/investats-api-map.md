@@ -157,7 +157,7 @@ Gold/silver bubbles, leverage, leveraged units, issuance capacity, fixed-income 
 - ساختار دیتابیس: ۳۰ جدول در شاخه `setup/iranfunds-foundation`.
 - نقشه endpointها: بر اساس فایل OpenAPI ارائه‌شده.
 - اتصال زنده API و تطبیق با پاسخ واقعی: هنوز تأیید نشده است.
-- آزمون‌های خودکار: در GitHub Actions اجرا می‌شوند. تعداد نهایی آزمون‌ها پس از افزودن ترکیب دارایی و صنایع باید از اجرای CI بررسی شود.
+- آزمون‌های خودکار: در GitHub Actions اجرا می‌شوند. نتیجه نهایی هر مرحله در تاریخچه Actions ثبت می‌شود.
 - هنوز هیچ داده‌ای به‌صورت زنده از API دریافت نشده و هیچ اعتباری مصرف نشده است.
 
 
@@ -245,3 +245,26 @@ python scripts/sync_fund_website_composition.py --kind detailed --start-date 202
 ```
 
 این کد با پاسخ‌های ساختگی تست می‌شود. هنوز اتصال زنده انجام نشده و هزینه اعتباری endpointها باید از ارائه‌دهنده تأیید شود.
+
+
+## دریافت ریسک و تخصیص دارایی صندوق‌ها
+
+سه مسیر به برنامه اضافه شده‌اند:
+
+- `/api/v2/funds/alpha-beta`: آلفای جنسن و بتای صندوق نسبت به شاخص بازار. داده در `fund_risk_metrics` با `benchmark_type='market'` ذخیره می‌شود.
+- `/api/v2/funds/sector-beta`: آلفا و بتای صندوق بخشی نسبت به شاخص صنعت مربوط. داده در همان جدول ولی با `benchmark_type='industry'` و همراه `industry_id` و نام صنعت ذخیره می‌شود.
+- `/api/v2/funds/asset-allocation`: درصد سهام، اوراق، سپرده، وجه نقد، سایر دارایی‌ها و وزن پنج دارایی بزرگ. داده در `fund_asset_allocations` ذخیره می‌شود.
+
+هر سه مسیر تاریخچه روزانه هستند و در پیاده‌سازی، تاریخ شروع و پایان اجباری شده است. کلید یکتای داده ریسک `fund_id + metric_date + benchmark_type` و کلید یکتای تخصیص دارایی `fund_id + report_date` است. اجرای مجدد همان رکورد را به‌روزرسانی می‌کند.
+
+شناسه `investats_id` هر ردیف باید در جدول `funds` موجود باشد. ردیف‌های بدون صندوق متناظر ذخیره نمی‌شوند و در خروجی با `unmatched` گزارش می‌شوند. هر پاسخ خام قبل از تبدیل در `api_raw_data` ذخیره می‌شود و وضعیت همگام‌سازی در `api_sync_log` ثبت می‌شود.
+
+### اجرای دستورها
+
+```bash
+python scripts/sync_fund_metrics.py --kind alpha_beta --start-date 2026-01-01 --end-date 2026-01-31
+python scripts/sync_fund_metrics.py --kind sector_beta --start-date 2026-01-01 --end-date 2026-01-31
+python scripts/sync_fund_metrics.py --kind asset_allocation --start-date 2026-01-01 --end-date 2026-01-31
+```
+
+این سه مسیر با پاسخ‌های ساختگی تست می‌شوند. OpenAPI هزینه اعتباری هر endpoint را مشخص نمی‌کند و تا زمان تأیید HTTPS و هزینه درخواست‌ها، هیچ دریافت زنده‌ای انجام نمی‌شود.
