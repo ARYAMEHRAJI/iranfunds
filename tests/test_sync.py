@@ -25,17 +25,19 @@ def test_reference_sync_saves_rows_and_raw_payload(tmp_path, monkeypatch):
         },
         "/api/v2/assets": {
             "data": [{
-                "investats_id": "tse:200",
+                "investats_id": "fund:100",
                 "source": "tse",
-                "asset_type": "stock",
-                "symbol": "فولاد",
-                "name": "فولاد مبارکه",
+                "asset_type": "fund",
+                "symbol": "نماد",
+                "name": "صندوق آزمایشی",
             }],
             "meta": {"has_more": False, "next_offset": None},
         },
     }
 
     def fake_get_json(endpoint, params=None):
+        if endpoint == "/api/v2/assets":
+            assert params["investats_id"] == ["fund:100"]
         return responses[endpoint]
 
     monkeypatch.setattr(sync, "get_json", fake_get_json)
@@ -61,6 +63,9 @@ def test_reference_sync_stops_at_page_limit(tmp_path, monkeypatch):
         calls.append((endpoint, params["offset"]))
         if endpoint == "/api/v2/funds/categories":
             return {"data": [], "meta": {"has_more": True, "next_offset": 10}}
+        if endpoint == "/api/v2/funds":
+            return {"data": [{"investats_id": "fund:100", "name": "صندوق"}],
+                    "meta": {"has_more": False, "next_offset": None}}
         return {"data": [], "meta": {"has_more": False, "next_offset": None}}
 
     monkeypatch.setattr(sync, "get_json", fake_get_json)
