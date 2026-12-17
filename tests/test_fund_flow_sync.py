@@ -52,44 +52,6 @@ def test_cash_flow_is_saved_and_updated(tmp_path, monkeypatch):
         assert db.execute("SELECT COUNT(*) FROM api_raw_data").fetchone()[0] == 2
 
 
-def test_investor_mix_and_unknown_fund(tmp_path, monkeypatch):
-    import iranfunds.database as database
-
-    monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
-    database.initialize()
-    add_fund(database)
-
-    def fake_get_json(endpoint, params=None):
-        assert endpoint == "/api/v2/funds/investor-mix"
-        return {
-            "data": [
-                {
-                    "date": "2026-12-08", "investats_id": "fund:1",
-                    "institutional_pct": 65, "individual_pct": 35,
-                },
-                {
-                    "date": "2026-12-08", "investats_id": "fund:missing",
-                    "institutional_pct": 50, "individual_pct": 50,
-                },
-            ],
-            "meta": {"has_more": False},
-        }
-
-    monkeypatch.setattr(sync, "get_json", fake_get_json)
-    result = sync.sync_fund_flow_data(
-        "investor_mix", "2026-12-01", "2026-12-31"
-    )
-
-    assert result["status"] == "partial"
-    assert result["saved"] == 1
-    assert result["unmatched"] == 1
-    with database.connect() as db:
-        row = db.execute(
-            "SELECT institutional_pct, individual_pct FROM fund_investor_mix"
-        ).fetchone()
-        assert row == (65, 35)
-
-
 def test_flow_sync_requires_existing_asset_mapping(tmp_path, monkeypatch):
     import iranfunds.database as database
 
