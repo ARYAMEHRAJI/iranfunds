@@ -1,127 +1,89 @@
 # IranFunds
 
-سامانه ساده تحلیل، مقایسه و رتبه‌بندی صندوق‌های سرمایه‌گذاری ایران و پیشنهاد سبد.
+سامانه تحلیل، مقایسه و رتبه‌بندی صندوق‌های سرمایه‌گذاری ایران و پیشنهاد سبد.
 
-## دو بخش اصلی
+## بخش‌های اصلی
 - مقایسه صندوق‌ها
 - معرفی صندوق‌ها و امتیازدهی سبد
-
-## دریافت داده‌های تکمیلی\n\nبرای دریافت متادیتای ETF، بازدهی عمومی و تقویم معاملاتی از اسکریپت `scripts/sync_selected_data.py` استفاده کنید. برای بازدهی و تقویم، بازه تاریخی اجباری است.\n\n## دریافت حباب، ارزش معاملات و جریان نقدینگی زنده\n\nاز `scripts/sync_market_data.py` برای دریافت حباب عمومی، طلا و نقره، ارزش معاملات روزانه و آخرین تصویر جریان پول استفاده کنید. برای داده‌های تاریخی، تاریخ شروع و پایان الزامی است.\n\n## مستندات فنی
-- [محدوده رسمی داده‌های انتخاب‌شده](docs/selected-data-scope.md)
-- [نقشه اتصال API اینوستاتس به دیتابیس](docs/investats-api-map.md)
-- [طراحی دیتابیس](docs/database-design.md)
 
 ## راه‌اندازی
 1. Python 3.10 یا بالاتر نصب کنید.
 2. وابستگی‌ها را نصب کنید: `pip install -r requirements.txt`
 3. فایل `.env.example` را به `.env` کپی کنید.
 4. اطلاعات اتصال Investats را فقط در فایل محلی `.env` قرار دهید.
-5. برای ساخت جداول دیتابیس و دریافت محدود اطلاعات پایه اجرا کنید:
-   `python scripts/sync_reference_data.py`
+5. برای ساخت دیتابیس و دریافت محدود اطلاعات پایه اجرا کنید:
 
-برای دریافت حداکثر چند صفحه محدود، می‌توانید مقدارها را مشخص کنید:
-`python scripts/sync_reference_data.py --page-size 100 --max-pages 2`
+```bash
+python scripts/sync_reference_data.py
+```
 
-برای محدود کردن دایرکتوری دارایی‌ها به چند نوع مشخص:
-`python scripts/sync_reference_data.py --asset-type fund --asset-type stock`
+## دریافت داده‌های انتخاب‌شده
 
-### دریافت تاریخچه AUM و بازدهی
+تمام دریافت‌ها فقط از Investats API انجام می‌شوند. اجرای هر دستور محدود است و به‌صورت پیش‌فرض یک صفحه می‌گیرد.
 
-پس از دریافت فهرست صندوق‌ها، می‌توانید تاریخچه را در یک بازه مشخص دریافت کنید. هر بار فقط یک صفحه ۱۰۰ ردیفی دریافت می‌شود:
+### اطلاعات پایه و دسته‌ها
+```bash
+python scripts/sync_reference_data.py --page-size 100 --max-pages 1
+```
 
-- تاریخچه ارزش دارایی‌ها: `python scripts/sync_fund_history.py --kind aum --start-date 2026-01-01 --end-date 2026-01-31`
-- تاریخچه بازدهی: `python scripts/sync_fund_history.py --kind returns --start-date 2026-01-01 --end-date 2026-01-31`
+### تاریخچه NAV وب‌سایت صندوق‌ها
+```bash
+python scripts/sync_fund_website_data.py --kind profiles
+python scripts/sync_fund_website_data.py --kind nav --start-date 2026-01-01 --end-date 2026-01-31
+```
 
-برای دریافت صفحه‌های بیشتر، مقدار `--max-pages` را با احتیاط افزایش دهید. رکوردهایی که شناسه صندوق آن‌ها در جدول صندوق‌ها پیدا نشود، ذخیره نمی‌شوند و در نتیجه با وضعیت ناقص گزارش می‌شوند.
+### تاریخچه AUM
+```bash
+python scripts/sync_fund_history.py --kind aum --start-date 2026-01-01 --end-date 2026-01-31
+```
+
+### متادیتای ETF، بازدهی دارایی‌ها و تقویم
+```bash
+python scripts/sync_selected_data.py --kind metadata
+python scripts/sync_selected_data.py --kind returns --start-date 2026-01-01 --end-date 2026-01-31
+python scripts/sync_selected_data.py --kind returns_live
+python scripts/sync_selected_data.py --kind trading_days --start-date 2026-01-01 --end-date 2026-01-31
+```
+
+### آلفا، بتا و وزن کلاس دارایی
+```bash
+python scripts/sync_fund_metrics.py --kind alpha_beta --start-date 2026-01-01 --end-date 2026-01-31
+python scripts/sync_fund_metrics.py --kind sector_beta --start-date 2026-01-01 --end-date 2026-01-31
+python scripts/sync_fund_metrics.py --kind asset_allocation --start-date 2026-01-01 --end-date 2026-01-31
+```
+
+### پرتفوی و گردش پرتفوی
+```bash
+python scripts/sync_fund_portfolio.py --kind portfolio --start-date 2026-01-01 --end-date 2026-12-31
+python scripts/sync_fund_portfolio.py --kind turnover --start-date 2026-01-01 --end-date 2026-12-31
+```
+
+### جریان نقدینگی حقیقی
+```bash
+python scripts/sync_fund_flow_data.py --start-date 2026-01-01 --end-date 2026-01-31
+```
+
+### حباب صندوق‌ها و ارزش معاملات
+```bash
+python scripts/sync_market_data.py --kind price_bubble --start-date 2026-01-01 --end-date 2026-01-31
+python scripts/sync_market_data.py --kind gold_bubble --start-date 2026-01-01 --end-date 2026-01-31
+python scripts/sync_market_data.py --kind silver_bubble --start-date 2026-01-01 --end-date 2026-01-31
+python scripts/sync_market_data.py --kind ohlcv --start-date 2026-01-01 --end-date 2026-01-31
+```
+
+برای دریافت آخرین تصویر زنده حباب و ارزش معاملات، از گزینه‌های `price_bubble_live`، `gold_bubble_live`، `silver_bubble_live` و `ohlcv_live` استفاده کنید.
 
 ## نکات مهم
 - فایل `.env` و کلیدهای API نباید در GitHub بارگذاری شوند.
-- همگام‌سازی اولیه به‌صورت پیش‌فرض فقط یک صفحه ۱۰۰ ردیفی از هر endpoint می‌گیرد. صفحه‌بندی سقف مشخص دارد و خودکار و نامحدود نیست.
-- هر صفحه موفق قبل از پردازش در `api_raw_data` ذخیره و نتیجه هر endpoint در `api_sync_log` ثبت می‌شود.
-- قبل از اتصال واقعی، باید HTTPS، ساختار پاسخ Endpointها و اعتبار مصرفی هر درخواست از ارائه‌دهنده تأیید شود.
-- داده‌ها در SQLite محلی ذخیره خواهند شد تا برای تحلیل دوباره از API دریافت نشوند.
+- بازه تاریخی را محدود انتخاب کنید و تعداد صفحه‌ها را بی‌دلیل افزایش ندهید.
+- پاسخ خام هر صفحه در `api_raw_data` و نتیجه اجرا در `api_sync_log` ثبت می‌شود.
+- داده‌های زنده به‌صورت آخرین وضعیت ذخیره می‌شوند، نه تاریخچه کامل تغییرات درون‌روزی.
+- پوشش NAV وب‌سایت برای همه صندوق‌ها یکسان نیست. پروفایل NAV با شماره ثبت و زیرواحد شناسایی می‌شود و اتصال آن به شناسه اصلی صندوق نیازمند تأیید است.
+- این نسخه بر اساس OpenAPI و پاسخ‌های ساختگی تست شده است. هنوز دریافت زنده موفقی از Investats انجام نشده است.
+- پیش از دریافت واقعی باید آدرس HTTPS، روش احراز هویت، هزینه هر endpoint و مسیر استعلام اعتبار از ارائه‌دهنده تأیید شوند.
+- تغییر schema برای دیتابیس تازه است. اگر دیتابیس قدیمی ساخته‌اید، پیش از جایگزینی آن از فایل خود نسخه پشتیبان بگیرید.
 
-
-### دریافت پوشش و NAV وب‌سایت صندوق‌ها
-
-ابتدا فهرست صندوق‌هایی را که وب‌سایت آن‌ها داده دارد دریافت کنید:
-
-`python scripts/sync_fund_website_data.py --kind profiles`
-
-سپس NAV را فقط برای یک بازه تاریخی مشخص دریافت کنید:
-
-`python scripts/sync_fund_website_data.py --kind nav --start-date 2026-01-01 --end-date 2026-01-31`
-
-هر اجرا به‌صورت پیش‌فرض فقط یک صفحه ۱۰۰ ردیفی می‌گیرد. برای ادامه صفحه‌ها، `--max-pages` را آگاهانه افزایش دهید. پروفایل‌ها با ترکیب شماره ثبت و زیرواحد شناسایی می‌شوند. پروفایل‌ها فعلاً به‌صورت خودکار به جدول صندوق‌ها وصل نمی‌شوند، چون شماره ثبت به‌تنهایی برای اثبات یکسان بودن صندوق و زیرواحد کافی نیست. NAV با شناسه مستقل پروفایل ذخیره می‌شود. ردیف NAV بدون پروفایل شناخته‌شده ذخیره نمی‌شود و در خروجی با عنوان `unmatched` گزارش می‌شود.
-
-**توجه:** این کد بر اساس OpenAPI و پاسخ‌های نمونه نوشته و با داده ساختگی آزمایش شده است. اتصال زنده تا تأیید HTTPS و هزینه اعتبار endpointها انجام نشده است.
-
-
-### دریافت ترکیب دارایی و صنایع صندوق‌ها
-
-برای دریافت ترکیب کلی دارایی‌ها در یک بازه مشخص:
-
-`python scripts/sync_fund_website_composition.py --kind asset --start-date 2026-01-01 --end-date 2026-01-31`
-
-برای دریافت جزئیات ترکیب دارایی یا صنایع:
-
-`python scripts/sync_fund_website_composition.py --kind detailed --start-date 2026-01-01 --end-date 2026-01-31`
-
-برای محدود کردن نوع ترکیب جزئی به صنایع:
-
-`python scripts/sync_fund_website_composition.py --kind detailed --start-date 2026-01-01 --end-date 2026-01-31 --composition-type industry`
-
-برای دریافت هر دو نوع جزئی، گزینه را دوبار وارد کنید: `--composition-type asset --composition-type industry`. اجرای پیش‌فرض فقط یک صفحه ۱۰۰ ردیفی دریافت می‌کند. ابتدا باید پروفایل‌های وب‌سایت صندوق‌ها را با دستور مرحله قبل دریافت کرده باشید. ردیف‌های بدون پروفایل شناخته‌شده ذخیره نمی‌شوند و در خروجی با عنوان `unmatched` مشخص می‌شوند.
-
-
-### دریافت آلفا، بتا و تخصیص دارایی
-
-پس از دریافت فهرست صندوق‌ها، اطلاعات ریسک بازار را دریافت کنید:
-
-`python scripts/sync_fund_metrics.py --kind alpha_beta --start-date 2026-01-01 --end-date 2026-01-31`
-
-برای صندوق‌های بخشی و مقایسه با شاخص صنعت:
-
-`python scripts/sync_fund_metrics.py --kind sector_beta --start-date 2026-01-01 --end-date 2026-01-31`
-
-برای ترکیب روزانه دارایی صندوق‌ها:
-
-`python scripts/sync_fund_metrics.py --kind asset_allocation --start-date 2026-01-01 --end-date 2026-01-31`
-
-هر اجرا به‌صورت پیش‌فرض یک صفحه ۱۰۰ ردیفی دریافت می‌کند. آلفا و بتای بازار با نوع معیار `market` و آلفا و بتای صنعتی با نوع معیار `industry` جدا ذخیره می‌شوند. ردیف‌هایی که شناسه آن‌ها در جدول صندوق‌ها پیدا نشود، ذخیره نمی‌شوند و با وضعیت `partial` گزارش می‌شوند. این دستورات هنوز فقط با داده ساختگی آزمایش شده‌اند و برای اجرای زنده باید HTTPS و هزینه اعتبار endpointها تأیید شود.
-
-
-### دریافت جریان پول حقیقی و ترکیب سرمایه‌گذاران
-
-برای دریافت جریان روزانه پول حقیقی صندوق‌ها:
-
-`python scripts/sync_fund_flow_data.py --kind cash_flow --start-date 2026-01-01 --end-date 2026-01-31`
-
-برای دریافت درصد مالکیت واحدهای صندوق توسط سرمایه‌گذاران حقوقی و حقیقی:
-
-`python scripts/sync_fund_flow_data.py --kind investor_mix --start-date 2026-01-01 --end-date 2026-01-31`
-
-این دو دستور فقط صندوق‌هایی را درخواست می‌کنند که شناسه آن‌ها هم در فهرست صندوق‌ها و هم در دایرکتوری دارایی‌ها موجود باشد. شناسه‌ها در بسته‌های ۵۰تایی ارسال می‌شوند و صفحه‌بندی محدود است. جریان پول در جدول `asset_cash_flows` و ترکیب سرمایه‌گذاران در `fund_investor_mix` ذخیره می‌شود. اجرای مجدد، رکورد همان روز را به‌روزرسانی می‌کند.
-
-مسیر زنده جریان پول فعلاً فراخوانی نمی‌شود تا مصرف اعتبار و نیاز واقعی آن مشخص شود. این پیاده‌سازی با پاسخ‌های ساختگی تست می‌شود و هنوز اتصال زنده Investats انجام نشده است.
-
-
-### دریافت پرتفوی و معاملات ماهانه صندوق‌ها
-
-برای دریافت موجودی دارایی‌های هر صندوق:
-
-`python scripts/sync_fund_portfolio.py --kind portfolio --start-date 2026-01-01 --end-date 2026-12-31`
-
-برای دریافت خرید و فروش هر قلم:
-
-`python scripts/sync_fund_portfolio.py --kind trades --start-date 2026-01-01 --end-date 2026-12-31`
-
-برای دریافت گردش کلی پرتفوی:
-
-`python scripts/sync_fund_portfolio.py --kind turnover --start-date 2026-01-01 --end-date 2026-12-31`
-
-اطلاعات موجودی در `fund_portfolio`، معاملات در `fund_portfolio_trades` و گردش در `fund_portfolio_turnover` ذخیره می‌شود. هر سه دستور تاریخ شروع و پایان اجباری دارند، شناسه صندوق‌ها را در بسته‌های ۵۰تایی ارسال می‌کنند و به‌صورت پیش‌فرض فقط یک صفحه ۱۰۰ ردیفی برای هر بسته می‌گیرند. برای ادامه صفحه‌ها، `--max-pages` را با احتیاط افزایش دهید.
-
-اقلام پرتفوی با شناسه دارایی، نماد یا نام قلم شناسایی می‌شوند. اقلام فاقد هویت ذخیره نمی‌شوند. تاریخ گزارش و تاریخ انتشار جدا هستند و اجرای دوباره، داده همان صندوق و تاریخ را به‌روزرسانی می‌کند.
-
-**توجه:** این کد بر اساس OpenAPI و پاسخ‌های نمونه نوشته و با داده ساختگی آزمایش می‌شود. مسیر پرتفوی شرکت‌های هلدینگ با مسیر پرتفوی صندوق‌ها متفاوت است. اتصال زنده تا تأیید HTTPS و هزینه اعتبار endpointها انجام نمی‌شود.
+## مستندات
+- [محدوده ۱۴ داده انتخاب‌شده](docs/selected-data-scope.md)
+- [نقشه مسیرهای API](docs/investats-api-map.md)
+- [طراحی دیتابیس](docs/database-design.md)
