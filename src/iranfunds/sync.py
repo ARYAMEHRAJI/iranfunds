@@ -1188,3 +1188,248 @@ def sync_fund_portfolio_data(kind, start_date, end_date, page_size=100, max_page
                 (received, str(exc)[:1000], sync_id),
             )
         return {"endpoint": endpoint, "status": "failed", "error": str(exc)}
+
+
+# دریافت اطلاعات تخصصی صندوق‌های اهرمی، طلا، نقره و درآمد ثابت
+def sync_fund_special_data(kind, start_date=None, end_date=None, page_size=100, max_pages=1):
+    """اطلاعات تخصصی صندوق‌ها را با صفحه‌بندی محدود ذخیره می‌کند."""
+    from datetime import date
+
+    endpoints = {
+        "price_bubble": "/api/v2/funds/price-bubble",
+        "gold_bubble": "/api/v2/funds/gold-bubble",
+        "silver_bubble": "/api/v2/funds/silver-bubble",
+        "leverage": "/api/v2/funds/leverage",
+        "leveraged_units": "/api/v2/funds/leveraged-units",
+        "issuance_capacity": "/api/v2/funds/issuance-capacity",
+        "fixed_income_reserve": "/api/v2/funds/fixed-income-reserve",
+        "metal_weights": "/api/v2/funds/metal-weights",
+    }
+    if kind not in endpoints:
+        raise ValueError("نوع داده تخصصی نامعتبر است.")
+    if kind != "metal_weights":
+        date.fromisoformat(start_date)
+        date.fromisoformat(end_date)
+        if start_date > end_date:
+            raise ValueError("تاریخ شروع نباید بعد از تاریخ پایان باشد.")
+    if not 1 <= page_size <= 5000 or not 1 <= max_pages <= 100:
+        raise ValueError("اندازه صفحه یا تعداد صفحات نامعتبر است.")
+
+    endpoint = endpoints[kind]
+    initialize()
+    with connect() as db:
+        fund_ids = [
+            row[0] for row in db.execute(
+                "SELECT investats_id FROM funds ORDER BY investats_id"
+            ).fetchall()
+        ]
+        sync_id = db.execute(
+            "INSERT INTO api_sync_log (endpoint, status) VALUES (?, 'running')",
+            (endpoint,),
+        ).lastrowid
+
+    if not fund_ids:
+        error = "فهرست صندوق‌ها خالی است. ابتدا اطلاعات پایه را دریافت کنید."
+        with connect() as db:
+            db.execute(
+                """UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP,
+                   status='failed', error_message=? WHERE id=?""",
+                (error, sync_id),
+            )
+        return {"endpoint": endpoint, "status": "failed", "error": error}
+
+    received = saved = unmatched = pages = 0
+    incomplete = False
+    try:
+        # شناسه‌ها در بسته‌های ۵۰تایی ارسال می‌شوند.
+        for start in range(0, len(fund_ids), 50):
+            batch = fund_ids[start:start + 50]
+            offset = 0
+            batch_pages = 0
+            has_more = False
+            while batch_pages < max_pages:
+                params = {
+                    "investats_id": batch,
+                    "limit": page_size,
+                    "offset": offset,
+                }
+                if kind != "metal_weights":
+                    params.update({"start_date": start_date, "end_date": end_date})
+                payload = get_json(endpoint, params=params)
+                if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
+                    raise ValueError("ساختار پاسخ اطلاعات تخصصی صندوق‌ها معتبر نیست.")
+
+                rows = payload["data"]
+                with connect() as db:
+                    _save_raw(db, endpoint, params, payload)
+                    for row in rows:
+                        fund_key = row.get("investats_id")
+                        fund = db.execute(
+                            "SELECT id FROM funds WHERE investats_id=?",
+                            (fund_key,),
+                        ).fetchone()
+                        report_date = row.get("date")
+                        if fund_key not in batch or not fund:
+                            unmatched += 1
+                            continue
+                        if kind != "metal_weights" and not report_date:
+                            unmatched += 1
+                            continue
+
+                        if kind == "price_bubble":
+                            db.execute(
+                                """INSERT INTO fund_price_bubbles (fund_id, bubble_date, bubble_pct)
+                                   VALUES (?, ?, ?)
+                                   ON CONFLICT(fund_id, bubble_date) DO UPDATE SET
+                                   bubble_pct=excluded.bubble_pct""",
+                                (fund[0], report_date, row.get("bubble")),
+                            )
+                        elif kind in ("gold_bubble", "silver_bubble"):
+                            metal = "gold" if kind == "gold_bubble" else "silver"
+                            db.execute(
+                                """INSERT INTO fund_metal_bubbles (
+                                       fund_id, bubble_date, metal_type, close,
+                                       redemption_nav, coin_bubble, bar_bubble,
+                                       silver_bubble, coin_weight_pct, bar_weight_pct,
+                                       silver_weight_pct, price_bubble, inherent_bubble,
+                                       total_bubble
+                                   ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                   ON CONFLICT(fund_id, bubble_date, metal_type)
+                                   DO UPDATE SET close=excluded.close,
+                                       redemption_nav=excluded.redemption_nav,
+                                       coin_bubble=excluded.coin_bubble,
+                                       bar_bubble=excluded.bar_bubble,
+                                       silver_bubble=excluded.silver_bubble,
+                                       coin_weight_pct=excluded.coin_weight_pct,
+                                       bar_weight_pct=excluded.bar_weight_pct,
+                                       silver_weight_pct=excluded.silver_weight_pct,
+                                       price_bubble=excluded.price_bubble,
+                                       inherent_bubble=excluded.inherent_bubble,
+                                       total_bubble=excluded.total_bubble""",
+                                (
+                                    fund[0], report_date, metal, row.get("close"),
+                                    row.get("redemption_nav"), row.get("gold_coin_bubble"),
+                                    row.get("gold_bar_bubble"), row.get("silver_bar_bubble"),
+                                    row.get("coin_weight_pct"), row.get("bar_weight_pct"),
+                                    row.get("silver_weight_pct"), row.get("price_bubble"),
+                                    row.get("inherent_bubble"), row.get("total_bubble"),
+                                ),
+                            )
+                        elif kind == "leverage":
+                            db.execute(
+                                """INSERT INTO fund_leverage (
+                                       fund_id, report_date, close, bubble_pct,
+                                       nominal_leverage_ratio, inherent_leverage_ratio,
+                                       actual_leverage_ratio
+                                   ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                                   ON CONFLICT(fund_id, report_date) DO UPDATE SET
+                                       close=excluded.close, bubble_pct=excluded.bubble_pct,
+                                       nominal_leverage_ratio=excluded.nominal_leverage_ratio,
+                                       inherent_leverage_ratio=excluded.inherent_leverage_ratio,
+                                       actual_leverage_ratio=excluded.actual_leverage_ratio""",
+                                (
+                                    fund[0], report_date, row.get("close"), row.get("bubble"),
+                                    row.get("nominal_leverage_ratio"),
+                                    row.get("inherent_leverage_ratio"),
+                                    row.get("actual_leverage_ratio"),
+                                ),
+                            )
+                        elif kind == "leveraged_units":
+                            db.execute(
+                                """INSERT INTO fund_leveraged_units (
+                                       fund_id, report_date, base_redemption_nav, base_units,
+                                       base_net_assets, leveraged_redemption_nav,
+                                       leveraged_subscription_nav, leveraged_units,
+                                       leveraged_net_assets
+                                   ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                   ON CONFLICT(fund_id, report_date) DO UPDATE SET
+                                       base_redemption_nav=excluded.base_redemption_nav,
+                                       base_units=excluded.base_units,
+                                       base_net_assets=excluded.base_net_assets,
+                                       leveraged_redemption_nav=excluded.leveraged_redemption_nav,
+                                       leveraged_subscription_nav=excluded.leveraged_subscription_nav,
+                                       leveraged_units=excluded.leveraged_units,
+                                       leveraged_net_assets=excluded.leveraged_net_assets""",
+                                (
+                                    fund[0], report_date, row.get("base_redemption_nav"),
+                                    row.get("base_units"), row.get("base_net_assets"),
+                                    row.get("leveraged_redemption_nav"),
+                                    row.get("leveraged_subscription_nav"),
+                                    row.get("leveraged_units"), row.get("leveraged_net_assets"),
+                                ),
+                            )
+                        elif kind == "issuance_capacity":
+                            db.execute(
+                                """INSERT INTO fund_issuance_capacity (
+                                       fund_id, report_date, invested_units,
+                                       remained_units, issuance_capacity_pct
+                                   ) VALUES (?, ?, ?, ?, ?)
+                                   ON CONFLICT(fund_id, report_date) DO UPDATE SET
+                                       invested_units=excluded.invested_units,
+                                       remained_units=excluded.remained_units,
+                                       issuance_capacity_pct=excluded.issuance_capacity_pct""",
+                                (
+                                    fund[0], report_date, row.get("invested_units"),
+                                    row.get("remained_units"), row.get("issuance_capacity_pct"),
+                                ),
+                            )
+                        elif kind == "fixed_income_reserve":
+                            db.execute(
+                                """INSERT INTO fund_fixed_income_reserve (
+                                       fund_id, report_date, reserve
+                                   ) VALUES (?, ?, ?)
+                                   ON CONFLICT(fund_id, report_date) DO UPDATE SET
+                                       reserve=excluded.reserve""",
+                                (fund[0], report_date, row.get("reserve")),
+                            )
+                        else:
+                            db.execute(
+                                """INSERT INTO fund_metal_weights (
+                                       fund_id, gold_coin_pct, gold_bar_pct, silver_pct,
+                                       fetched_at
+                                   ) VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
+                                   ON CONFLICT(fund_id) DO UPDATE SET
+                                       gold_coin_pct=excluded.gold_coin_pct,
+                                       gold_bar_pct=excluded.gold_bar_pct,
+                                       silver_pct=excluded.silver_pct,
+                                       fetched_at=CURRENT_TIMESTAMP""",
+                                (
+                                    fund[0], row.get("gold_coin_pct"),
+                                    row.get("gold_bar_pct"), row.get("silver_pct"),
+                                ),
+                            )
+                        saved += 1
+
+                received += len(rows)
+                pages += 1
+                batch_pages += 1
+                meta = payload.get("meta") or {}
+                has_more = bool(meta.get("has_more"))
+                if not has_more:
+                    break
+                next_offset = meta.get("next_offset")
+                if not isinstance(next_offset, int) or next_offset <= offset:
+                    raise ValueError("مقدار next_offset در پاسخ معتبر نیست.")
+                offset = next_offset
+            if has_more:
+                incomplete = True
+
+        status = "partial" if incomplete or unmatched else "success"
+        with connect() as db:
+            db.execute(
+                """UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP,
+                   status=?, rows_received=? WHERE id=?""",
+                (status, received, sync_id),
+            )
+        return {
+            "endpoint": endpoint, "status": status, "rows": received,
+            "saved": saved, "unmatched": unmatched, "pages": pages,
+        }
+    except Exception as exc:
+        with connect() as db:
+            db.execute(
+                """UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP,
+                   status='failed', rows_received=?, error_message=? WHERE id=?""",
+                (received, str(exc)[:1000], sync_id),
+            )
+        return {"endpoint": endpoint, "status": "failed", "error": str(exc)}
