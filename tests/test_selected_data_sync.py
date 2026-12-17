@@ -70,9 +70,6 @@ def test_returns_report_partial_when_page_limit_is_reached(tmp_path, monkeypatch
     monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
     database.initialize()
     add_fund(database)
-    with database.connect() as db:
-        db.execute("INSERT INTO assets (investats_id, asset_type, name) VALUES ('fund:1', 'fund', 'آزمایشی')")
-
     def fake(endpoint, params=None):
         return {"data": [], "meta": {"has_more": True, "next_offset": 500}}
 
