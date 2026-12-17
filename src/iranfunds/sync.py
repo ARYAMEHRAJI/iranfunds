@@ -778,6 +778,14 @@ def sync_fund_portfolio_data(kind, start_date, end_date, page_size=100, max_page
     endpoint = endpoints[kind]
     initialize()
     with connect() as db:
+        previous = db.execute(
+            """SELECT 1 FROM api_sync_coverage
+               WHERE endpoint=? AND start_date=? AND end_date=?""",
+            (endpoint, start_date, end_date),
+        ).fetchone()
+        if previous:
+            return {"endpoint": endpoint, "status": "skipped",
+                    "reason": "این بازه قبلاً کامل دریافت شده است."}
         ids = [r[0] for r in db.execute("SELECT investats_id FROM funds ORDER BY investats_id").fetchall()]
         sync_id = db.execute("INSERT INTO api_sync_log (endpoint, status) VALUES (?, 'running')", (endpoint,)).lastrowid
     if not ids:
@@ -875,6 +883,12 @@ def sync_fund_portfolio_data(kind, start_date, end_date, page_size=100, max_page
         with connect() as db:
             db.execute("UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP, status=?, rows_received=? WHERE id=?",
                        (status, received, sync_id))
+            if status == "success":
+                db.execute(
+                    """INSERT OR IGNORE INTO api_sync_coverage
+                       (endpoint, start_date, end_date) VALUES (?, ?, ?)""",
+                    (endpoint, start_date, end_date),
+                )
         return {"endpoint": endpoint, "status": status, "rows": received,
                 "saved": saved, "unmatched": unmatched, "pages": pages}
     except Exception as exc:
