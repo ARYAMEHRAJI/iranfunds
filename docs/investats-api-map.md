@@ -29,7 +29,7 @@ This document maps the endpoints in the supplied OpenAPI 3.1 specification to th
 | `GET /api/v2/assets` | `investats_id, source, asset_type, symbol, name` | `assets` | Master directory of funds, stocks, bonds, indices, FX/gold, crypto and other assets |
 | `GET /api/v2/assets/{investats_id}` | `investats_id, source, asset_type, symbol, name` | `assets` | Lookup and refresh one asset by stable ID |
 
-The asset directory is important for joining portfolio holdings and asset cash flows. The current schema has no general `assets` table. Before implementing cross-asset portfolio analytics or storing all asset cash flows, add an asset dimension keyed by `investats_id` and a separate asset-flow fact table. Do not force non-fund assets into `funds`.
+The asset directory is stored in the general `assets` table and is used to join portfolio holdings and asset cash flows. Non-fund assets remain separate from the `funds` table.
 
 | Endpoint | Response fields (main) | Target table | Use |
 |---|---|---|---|
@@ -96,7 +96,7 @@ The daily category and industry cash-flow endpoints (`/api/v2/cash-flow/fund-cat
 
 ## Current schema gaps and follow-up decisions
 
-The current 28-table schema is a first mapping, not yet validated against live payloads. These items must be resolved before writing the ingestion layer:
+The current 30-table schema is a specification-based mapping. Live payload validation is still pending. The following items remain important:
 
 1. **Fund-to-asset identity mapping needs validation.** Both directory records and fund records expose Investats identifiers, but actual response samples must confirm matching formats before relying on cross-table joins. `fund_portfolio.holding_investats_id` can join directly to `assets.investats_id` after the directory is populated.
 2. **Asset cash flow is broader than funds.** The new `asset_cash_flows` table references `assets.investats_id`, so it can hold flows for stocks, funds and other listed assets. The older `fund_cash_flows` table remains for compatibility and should not receive duplicate copies from the new ingestion process.
@@ -199,3 +199,22 @@ python scripts/sync_fund_history.py --kind returns --start-date 2026-01-01 --end
 - اگر شناسه صندوق در جدول `funds` وجود نداشته باشد، آن ردیف ذخیره نمی‌شود و تعداد آن در خروجی با عنوان `unmatched` نمایش داده می‌شود.
 - این دریافت باید بعد از تکمیل فهرست صندوق‌ها انجام شود.
 - هزینه اعتباری این دو endpoint در OpenAPI مشخص نشده است. پیش از اتصال واقعی باید از ارائه‌دهنده استعلام شود.
+
+
+## پیاده‌سازی همگام‌سازی NAV وب‌سایت صندوق‌ها
+
+دو مرحله جداگانه در `src/iranfunds/sync.py` پیاده‌سازی شده‌اند:
+
+1. `sync_fund_website_profiles` از `/api/v2/fund-websites/funds` فهرست پروفایل‌ها و پوشش تاریخچه را با صفحه‌بندی محدود ذخیره می‌کند.
+2. `sync_fund_website_nav` از `/api/v2/fund-websites/nav` فقط در بازه تاریخ اجباری NAV را دریافت می‌کند و در `fund_nav` قرار می‌دهد.
+
+- کلید هویت پروفایل `registration_number + fund_subunit` است. مقدار خالی یا null زیرواحد به `none` تبدیل می‌شود.
+- اتصال پروفایل به صندوق فقط وقتی انجام می‌شود که شماره ثبت در جدول `funds` دقیقاً یک نتیجه داشته باشد. در غیر این صورت `fund_id` خالی می‌ماند.
+- NAV با `profile_id + nav_date` ذخیره می‌شود. اجرای مجدد، همان روز را به‌روزرسانی می‌کند و ردیف تکراری نمی‌سازد.
+- اگر پروفایل NAV در دیتابیس وجود نداشته باشد، ردیف ذخیره نمی‌شود و در خروجی `unmatched` شمرده می‌شود.
+- هر صفحه خام در `api_raw_data` نگهداری و وضعیت اجرا در `api_sync_log` ثبت می‌شود.
+- اجرای CLI:
+  `python scripts/sync_fund_website_data.py --kind profiles`
+  `python scripts/sync_fund_website_data.py --kind nav --start-date 2026-01-01 --end-date 2026-01-31`
+
+این پیاده‌سازی فقط با پاسخ‌های ساختگی تست می‌شود تا زمان تأیید HTTPS و هزینه اعتباری توسط ارائه‌دهنده، هیچ درخواست زنده‌ای ارسال نشود.
