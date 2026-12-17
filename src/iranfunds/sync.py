@@ -347,11 +347,8 @@ def sync_fund_website_profiles(page_size=100, max_pages=1):
                     if registration_number is None:
                         continue
                     subunit = row.get("fund_subunit") or "none"
-                    matches = db.execute(
-                        "SELECT id FROM funds WHERE registration_number = ?",
-                        (registration_number,),
-                    ).fetchall()
-                    fund_id = matches[0][0] if len(matches) == 1 else None
+                    # نگاشت به جدول صندوق‌ها تا تأیید شناسه‌ها انجام نمی‌شود.
+                    fund_id = None
                     db.execute(
                         """INSERT INTO fund_website_profiles (
                                registration_number, fund_subunit, fund_name, ins_code,
