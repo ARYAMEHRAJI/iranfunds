@@ -76,3 +76,23 @@ def test_returns_report_partial_when_page_limit_is_reached(tmp_path, monkeypatch
     monkeypatch.setattr(sync, "get_json", fake)
     result = sync.sync_selected_data("returns", "2026-12-01", "2026-12-31", max_pages=1)
     assert result["status"] == "partial"
+
+
+def test_live_returns_skip_assets_missing_from_reference_table(tmp_path, monkeypatch):
+    import iranfunds.database as database
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
+    database.initialize()
+    add_fund(database)
+
+    def fake(endpoint, params=None):
+        assert endpoint == "/api/v2/returns/live"
+        return {"data": [{
+            "investats_id": "fund:missing", "updated_at": "2026-12-17T10:00:00Z",
+            "close": 100, "return_1d": 1.0,
+        }], "meta": {"has_more": False}}
+
+    monkeypatch.setattr(sync, "get_json", fake)
+    result = sync.sync_selected_data("returns_live")
+    assert result["status"] == "partial"
+    assert result["saved"] == 0
+    assert result["unmatched"] == 1
