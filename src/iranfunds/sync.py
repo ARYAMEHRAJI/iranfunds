@@ -1188,3 +1188,185 @@ def sync_fund_portfolio_data(kind, start_date, end_date, page_size=100, max_page
                 (received, str(exc)[:1000], sync_id),
             )
         return {"endpoint": endpoint, "status": "failed", "error": str(exc)}
+
+
+# دریافت متادیتای کامل، بازدهی عمومی و تقویم معاملاتی
+def sync_selected_data(kind, start_date=None, end_date=None, page_size=500, max_pages=1):
+    """دریافت یکی از داده‌های انتخاب‌شده و ذخیره آن در SQLite."""
+    from datetime import date
+
+    allowed = ("metadata", "returns", "returns_live", "trading_days")
+    if kind not in allowed:
+        raise ValueError("نوع داده نامعتبر است.")
+    if not 1 <= page_size <= 5000 or not 1 <= max_pages <= 100:
+        raise ValueError("اندازه صفحه یا تعداد صفحات نامعتبر است.")
+    if kind in ("returns", "trading_days"):
+        if not start_date or not end_date:
+            raise ValueError("تاریخ شروع و پایان اجباری است.")
+        date.fromisoformat(start_date)
+        date.fromisoformat(end_date)
+        if start_date > end_date:
+            raise ValueError("تاریخ شروع نباید بعد از پایان باشد.")
+
+    endpoints = {
+        "metadata": "/api/v2/funds/metadata",
+        "returns": "/api/v2/returns",
+        "returns_live": "/api/v2/returns/live",
+        "trading_days": "/api/v2/trading-days",
+    }
+    endpoint = endpoints[kind]
+    initialize()
+
+    with connect() as db:
+        sync_id = db.execute(
+            "INSERT INTO api_sync_log (endpoint, status) VALUES (?, 'running')",
+            (endpoint,),
+        ).lastrowid
+
+    received = saved = unmatched = pages = 0
+    try:
+        with connect() as db:
+            ids = [row[0] for row in db.execute(
+                "SELECT investats_id FROM funds ORDER BY investats_id"
+            ).fetchall()]
+
+        # مسیرهای وابسته به صندوق فقط برای شناسه‌های شناخته‌شده فراخوانی می‌شوند.
+        batches = [ids[i:i + 50] for i in range(0, len(ids), 50)]
+        if kind in ("metadata", "returns", "returns_live") and not batches:
+            raise ValueError("ابتدا اطلاعات پایه صندوق‌ها را دریافت کنید.")
+        if kind == "trading_days":
+            batches = [[]]
+
+        for batch in batches:
+            offset = 0
+            batch_pages = 0
+            while batch_pages < max_pages:
+                params = {"limit": page_size, "offset": offset}
+                if batch:
+                    params["investats_id"] = batch
+                if start_date:
+                    params["start_date"] = start_date
+                if end_date:
+                    params["end_date"] = end_date
+
+                payload = get_json(endpoint, params=params)
+                if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
+                    raise ValueError(f"ساختار پاسخ {endpoint} معتبر نیست.")
+                rows = payload["data"]
+                meta = payload.get("meta") or {}
+
+                with connect() as db:
+                    _save_raw(db, endpoint, params, payload)
+                    for row in rows:
+                        asset_id = row.get("investats_id")
+                        day = row.get("date")
+                        if kind == "metadata":
+                            fund = db.execute(
+                                "SELECT id FROM funds WHERE investats_id = ?",
+                                (asset_id,),
+                            ).fetchone()
+                            if not fund:
+                                unmatched += 1
+                                continue
+                            db.execute(
+                                """INSERT INTO fund_metadata (
+                                       fund_id, initiation_date, manager_registration_number,
+                                       custodian, guarantor, auditor, website, fund_type_id, codal_symbol
+                                   ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                   ON CONFLICT(fund_id) DO UPDATE SET
+                                       initiation_date=excluded.initiation_date,
+                                       manager_registration_number=excluded.manager_registration_number,
+                                       custodian=excluded.custodian,
+                                       guarantor=excluded.guarantor,
+                                       auditor=excluded.auditor,
+                                       website=excluded.website,
+                                       fund_type_id=excluded.fund_type_id,
+                                       codal_symbol=excluded.codal_symbol""",
+                                (fund[0], row.get("initiation_date"),
+                                 row.get("manager_registration_number"), row.get("custodian"),
+                                 row.get("guarantor"), row.get("auditor"), row.get("website"),
+                                 row.get("fund_type_id"), row.get("codal_symbol")),
+                            )
+                        elif kind == "returns":
+                            asset = db.execute(
+                                "SELECT 1 FROM assets WHERE investats_id = ?", (asset_id,)
+                            ).fetchone()
+                            if not asset or not day:
+                                unmatched += 1
+                                continue
+                            db.execute(
+                                """INSERT INTO asset_returns (
+                                       asset_id, return_date, close, return_1d, return_7d,
+                                       return_30d, return_90d, return_180d, return_365d,
+                                       return_week, return_month, return_quarter,
+                                       return_six_month, return_year
+                                   ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                   ON CONFLICT(asset_id, return_date) DO UPDATE SET
+                                       close=excluded.close, return_1d=excluded.return_1d,
+                                       return_7d=excluded.return_7d, return_30d=excluded.return_30d,
+                                       return_90d=excluded.return_90d, return_180d=excluded.return_180d,
+                                       return_365d=excluded.return_365d, return_week=excluded.return_week,
+                                       return_month=excluded.return_month, return_quarter=excluded.return_quarter,
+                                       return_six_month=excluded.return_six_month, return_year=excluded.return_year""",
+                                (asset_id, day, row.get("close"), row.get("return_1d"),
+                                 row.get("return_7d"), row.get("return_30d"), row.get("return_90d"),
+                                 row.get("return_180d"), row.get("return_365d"), row.get("return_week"),
+                                 row.get("return_month"), row.get("return_quarter"),
+                                 row.get("return_six_month"), row.get("return_year")),
+                            )
+                        elif kind == "returns_live":
+                            if not asset_id:
+                                unmatched += 1
+                                continue
+                            db.execute(
+                                """INSERT INTO asset_returns_live (
+                                       asset_id, updated_at, close, return_1d, return_week,
+                                       return_month, return_quarter, return_six_month, return_year
+                                   ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                   ON CONFLICT(asset_id) DO UPDATE SET
+                                       updated_at=excluded.updated_at, close=excluded.close,
+                                       return_1d=excluded.return_1d, return_week=excluded.return_week,
+                                       return_month=excluded.return_month, return_quarter=excluded.return_quarter,
+                                       return_six_month=excluded.return_six_month, return_year=excluded.return_year""",
+                                (asset_id, row.get("updated_at"), row.get("close"),
+                                 row.get("return_1d"), row.get("return_week"), row.get("return_month"),
+                                 row.get("return_quarter"), row.get("return_six_month"), row.get("return_year")),
+                            )
+                        else:
+                            if not day:
+                                unmatched += 1
+                                continue
+                            db.execute(
+                                "INSERT OR IGNORE INTO trading_days (trade_date) VALUES (?)",
+                                (day,),
+                            )
+                        saved += 1
+
+                received += len(rows)
+                pages += 1
+                batch_pages += 1
+                has_more = bool(meta.get("has_more"))
+                if not has_more:
+                    break
+                next_offset = meta.get("next_offset")
+                if not isinstance(next_offset, int) or next_offset <= offset:
+                    raise ValueError(f"مقدار next_offset در {endpoint} معتبر نیست.")
+                offset = next_offset
+
+        status = "partial" if unmatched else "success"
+        with connect() as db:
+            db.execute(
+                """UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP,
+                   status=?, rows_received=? WHERE id=?""",
+                (status, received, sync_id),
+            )
+        return {"endpoint": endpoint, "status": status, "rows": received,
+                "saved": saved, "unmatched": unmatched, "pages": pages}
+    except Exception as exc:
+        with connect() as db:
+            db.execute(
+                """UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP,
+                   status='failed', rows_received=?, error_message=? WHERE id=?""",
+                (received, str(exc)[:1000], sync_id),
+            )
+        return {"endpoint": endpoint, "status": "failed", "error": str(exc)}
