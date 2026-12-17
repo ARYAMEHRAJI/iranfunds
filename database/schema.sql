@@ -60,7 +60,6 @@ CREATE TABLE IF NOT EXISTS fund_website_profiles (
     first_date TEXT,
     last_date TEXT,
     days INTEGER,
-    composition_days INTEGER,
     fund_id INTEGER REFERENCES funds(id),
     UNIQUE(registration_number, fund_subunit)
 );
