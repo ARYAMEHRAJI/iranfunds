@@ -108,18 +108,6 @@ CREATE TABLE IF NOT EXISTS fund_aum (
     PRIMARY KEY(fund_id, report_date)
 );
 
-CREATE TABLE IF NOT EXISTS fund_returns (
-    fund_id INTEGER NOT NULL REFERENCES funds(id) ON DELETE CASCADE,
-    return_date TEXT NOT NULL,
-    return_1d REAL,
-    return_7d REAL,
-    return_30d REAL,
-    return_90d REAL,
-    return_180d REAL,
-    return_365d REAL,
-    return_since_inception REAL,
-    PRIMARY KEY(fund_id, return_date)
-);
 
 CREATE TABLE IF NOT EXISTS fund_risk_metrics (
     fund_id INTEGER NOT NULL REFERENCES funds(id) ON DELETE CASCADE,
@@ -169,25 +157,6 @@ CREATE TABLE IF NOT EXISTS fund_portfolio (
 CREATE INDEX IF NOT EXISTS idx_fund_portfolio_date ON fund_portfolio(fund_id, report_date);
 CREATE INDEX IF NOT EXISTS idx_fund_portfolio_asset ON fund_portfolio(holding_investats_id);
 
-CREATE TABLE IF NOT EXISTS fund_portfolio_trades (
-    id INTEGER PRIMARY KEY,
-    fund_id INTEGER NOT NULL REFERENCES funds(id) ON DELETE CASCADE,
-    report_date TEXT NOT NULL,
-    publish_date TEXT,
-    holding_key TEXT NOT NULL,
-    holding TEXT,
-    holding_symbol TEXT,
-    holding_investats_id TEXT,
-    holding_group TEXT,
-    purchased_quantity REAL,
-    purchase_cost REAL,
-    sold_quantity REAL,
-    sale_proceeds REAL,
-    net_purchase REAL,
-    quantity REAL,
-    weight REAL,
-    UNIQUE(fund_id, report_date, holding_key)
-);
 
 CREATE TABLE IF NOT EXISTS fund_portfolio_turnover (
     fund_id INTEGER NOT NULL REFERENCES funds(id) ON DELETE CASCADE,
@@ -205,16 +174,6 @@ CREATE TABLE IF NOT EXISTS fund_portfolio_turnover (
     PRIMARY KEY(fund_id, report_date)
 );
 
-CREATE TABLE IF NOT EXISTS fund_cash_flows (
-    fund_id INTEGER NOT NULL REFERENCES funds(id) ON DELETE CASCADE,
-    flow_date TEXT NOT NULL,
-    buy_per_capita REAL,
-    sell_per_capita REAL,
-    individual_cash_flow REAL,
-    individual_buy_value REAL,
-    individual_sell_value REAL,
-    PRIMARY KEY(fund_id, flow_date)
-);
 
 -- Daily individual-investor cash flow for any asset in the Investats directory.
 CREATE TABLE IF NOT EXISTS asset_cash_flows (
@@ -230,14 +189,6 @@ CREATE TABLE IF NOT EXISTS asset_cash_flows (
 CREATE INDEX IF NOT EXISTS idx_asset_cash_flows_date ON asset_cash_flows(flow_date);
 
 -- Fund-only convenience table retained for compatibility.
--- New ingestion should write the general asset_cash_flows table.
-CREATE TABLE IF NOT EXISTS fund_investor_mix (
-    fund_id INTEGER NOT NULL REFERENCES funds(id) ON DELETE CASCADE,
-    report_date TEXT NOT NULL,
-    institutional_pct REAL,
-    individual_pct REAL,
-    PRIMARY KEY(fund_id, report_date)
-);
 
 CREATE TABLE IF NOT EXISTS fund_price_bubbles (
     fund_id INTEGER NOT NULL REFERENCES funds(id) ON DELETE CASCADE,
@@ -264,105 +215,14 @@ CREATE TABLE IF NOT EXISTS fund_metal_bubbles (
     PRIMARY KEY(fund_id, bubble_date, metal_type)
 );
 
-CREATE TABLE IF NOT EXISTS fund_leverage (
-    fund_id INTEGER NOT NULL REFERENCES funds(id) ON DELETE CASCADE,
-    report_date TEXT NOT NULL,
-    close REAL,
-    bubble_pct REAL,
-    nominal_leverage_ratio REAL,
-    inherent_leverage_ratio REAL,
-    actual_leverage_ratio REAL,
-    PRIMARY KEY(fund_id, report_date)
-);
 
-CREATE TABLE IF NOT EXISTS fund_leveraged_units (
-    fund_id INTEGER NOT NULL REFERENCES funds(id) ON DELETE CASCADE,
-    report_date TEXT NOT NULL,
-    base_redemption_nav REAL,
-    base_units REAL,
-    base_net_assets REAL,
-    leveraged_redemption_nav REAL,
-    leveraged_subscription_nav REAL,
-    leveraged_units REAL,
-    leveraged_net_assets REAL,
-    PRIMARY KEY(fund_id, report_date)
-);
 
-CREATE TABLE IF NOT EXISTS fund_issuance_capacity (
-    fund_id INTEGER NOT NULL REFERENCES funds(id) ON DELETE CASCADE,
-    report_date TEXT NOT NULL,
-    invested_units REAL,
-    remained_units REAL,
-    issuance_capacity_pct REAL,
-    PRIMARY KEY(fund_id, report_date)
-);
 
-CREATE TABLE IF NOT EXISTS fund_fixed_income_reserve (
-    fund_id INTEGER NOT NULL REFERENCES funds(id) ON DELETE CASCADE,
-    report_date TEXT NOT NULL,
-    reserve REAL,
-    PRIMARY KEY(fund_id, report_date)
-);
 
-CREATE TABLE IF NOT EXISTS fund_fof_category_weights (
-    fund_id INTEGER NOT NULL REFERENCES funds(id) ON DELETE CASCADE,
-    report_month TEXT NOT NULL,
-    category_id INTEGER,
-    category_key TEXT NOT NULL,
-    category_name TEXT,
-    value REAL,
-    weight REAL,
-    PRIMARY KEY(fund_id, report_month, category_key)
-);
 
-CREATE TABLE IF NOT EXISTS fund_metal_weights (
-    fund_id INTEGER PRIMARY KEY REFERENCES funds(id) ON DELETE CASCADE,
-    gold_coin_pct REAL,
-    gold_bar_pct REAL,
-    silver_pct REAL,
-    fetched_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
 
-CREATE TABLE IF NOT EXISTS fund_sector_industries (
-    fund_id INTEGER PRIMARY KEY REFERENCES funds(id) ON DELETE CASCADE,
-    industry_id INTEGER,
-    industry_name TEXT
-);
 
-CREATE TABLE IF NOT EXISTS fund_website_asset_composition (
-    profile_id INTEGER NOT NULL REFERENCES fund_website_profiles(id) ON DELETE CASCADE,
-    report_date TEXT NOT NULL,
-    portfolio_top_five_amount REAL,
-    portfolio_top_five_percentage REAL,
-    portfolio_other_stock_amount REAL,
-    portfolio_other_stock_percentage REAL,
-    portfolio_stock_amount REAL,
-    portfolio_stock_percentage REAL,
-    portfolio_commodity_amount REAL,
-    portfolio_commodity_percentage REAL,
-    portfolio_bond_amount REAL,
-    portfolio_bond_percentage REAL,
-    portfolio_deposit_amount REAL,
-    portfolio_deposit_percentage REAL,
-    portfolio_cash_amount REAL,
-    portfolio_cash_percentage REAL,
-    portfolio_other_amount REAL,
-    portfolio_other_percentage REAL,
-    portfolio_fund_unit_amount REAL,
-    portfolio_fund_unit_percentage REAL,
-    sum_percentage REAL,
-    PRIMARY KEY(profile_id, report_date)
-);
 
-CREATE TABLE IF NOT EXISTS fund_website_composition (
-    profile_id INTEGER NOT NULL REFERENCES fund_website_profiles(id) ON DELETE CASCADE,
-    report_date TEXT NOT NULL,
-    composition_type TEXT NOT NULL,
-    item_name TEXT NOT NULL,
-    item_percentage REAL,
-    item_amount REAL,
-    PRIMARY KEY(profile_id, report_date, composition_type, item_name)
-);
 
 CREATE TABLE IF NOT EXISTS trading_days (
     trade_date TEXT PRIMARY KEY
