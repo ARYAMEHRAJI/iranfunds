@@ -648,6 +648,12 @@ def sync_fund_metrics(kind, start_date, end_date, page_size=100, max_pages=1):
                    status=?, rows_received=? WHERE id=?""",
                 (status, received, sync_id),
             )
+            if status == "success":
+                db.execute(
+                    """INSERT OR IGNORE INTO api_sync_coverage
+                       (endpoint, start_date, end_date) VALUES (?, ?, ?)""",
+                    (endpoint, start_date, end_date),
+                )
         return {
             "endpoint": endpoint, "status": status, "rows": received,
             "saved": saved, "unmatched": unmatched, "pages": pages,
