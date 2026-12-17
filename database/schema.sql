@@ -248,6 +248,15 @@ CREATE TABLE IF NOT EXISTS api_sync_log (
     error_message TEXT
 );
 
+-- بازه‌هایی که با موفقیت و به‌طور کامل دریافت شده‌اند
+CREATE TABLE IF NOT EXISTS api_sync_coverage (
+    endpoint TEXT NOT NULL,
+    start_date TEXT NOT NULL,
+    end_date TEXT NOT NULL,
+    completed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY(endpoint, start_date, end_date)
+);
+
 
 -- بازدهی تاریخی دارایی‌ها
 CREATE TABLE IF NOT EXISTS asset_returns (
