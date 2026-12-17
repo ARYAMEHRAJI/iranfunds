@@ -1,5 +1,6 @@
 """آزمون‌های بدون اینترنت برای داده‌های بازار."""
 from iranfunds import sync
+import pytest
 
 
 def add_fund(database):
@@ -98,3 +99,104 @@ def test_bubble_reports_partial_when_page_limit_is_reached(tmp_path, monkeypatch
     monkeypatch.setattr(sync, "get_json", fake)
     result = sync.sync_market_data("price_bubble", "2026-12-01", "2026-12-31", max_pages=1)
     assert result["status"] == "partial"
+
+
+
+@pytest.mark.parametrize("kind", ["price_bubble", "gold_bubble", "silver_bubble", "ohlcv"])
+def test_historical_market_range_is_not_requested_twice(tmp_path, monkeypatch, kind):
+    import iranfunds.database as database
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
+    database.initialize()
+    add_fund(database)
+    calls = []
+
+    def fake(endpoint, params=None):
+        calls.append(endpoint)
+        return {"data": [{"investats_id": "fund:1", "date": "2026-12-10",
+                          "bubble": 1.2, "volume_value": 100}],
+                "meta": {"has_more": False}}
+
+    monkeypatch.setattr(sync, "get_json", fake)
+    first = sync.sync_market_data(kind, "2026-12-01", "2026-12-31")
+    second = sync.sync_market_data(kind, "2026-12-01", "2026-12-31")
+
+    assert first["status"] == "success"
+    assert second["status"] == "skipped"
+    assert len(calls) == 1
+    with database.connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM api_sync_coverage").fetchone()[0] == 1
+
+
+@pytest.mark.parametrize("kind", ["price_bubble", "gold_bubble", "silver_bubble", "ohlcv"])
+def test_partial_historical_market_range_can_be_retried(tmp_path, monkeypatch, kind):
+    import iranfunds.database as database
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
+    database.initialize()
+    add_fund(database)
+    calls = []
+
+    def fake(endpoint, params=None):
+        calls.append(endpoint)
+        return {"data": [], "meta": {"has_more": True, "next_offset": 500}}
+
+    monkeypatch.setattr(sync, "get_json", fake)
+    first = sync.sync_market_data(kind, "2026-12-01", "2026-12-31", max_pages=1)
+    second = sync.sync_market_data(kind, "2026-12-01", "2026-12-31", max_pages=1)
+
+    assert first["status"] == "partial"
+    assert second["status"] == "partial"
+    assert len(calls) == 2
+    with database.connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM api_sync_coverage").fetchone()[0] == 0
+
+
+def test_unmatched_historical_market_rows_are_not_covered(tmp_path, monkeypatch):
+    import iranfunds.database as database
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
+    database.initialize()
+    add_fund(database)
+    calls = []
+
+    def fake(endpoint, params=None):
+        calls.append(endpoint)
+        return {"data": [{"investats_id": "unknown:1", "date": "2026-12-10"}],
+                "meta": {"has_more": False}}
+
+    monkeypatch.setattr(sync, "get_json", fake)
+    first = sync.sync_market_data("price_bubble", "2026-12-01", "2026-12-31")
+    second = sync.sync_market_data("price_bubble", "2026-12-01", "2026-12-31")
+
+    assert first["status"] == "partial"
+    assert second["status"] == "partial"
+    assert len(calls) == 2
+    with database.connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM api_sync_coverage").fetchone()[0] == 0
+
+
+@pytest.mark.parametrize("kind", [
+    "price_bubble_live", "gold_bubble_live", "silver_bubble_live",
+    "ohlcv_live", "cash_flow_live",
+])
+def test_live_market_data_is_never_covered_or_skipped(tmp_path, monkeypatch, kind):
+    import iranfunds.database as database
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
+    database.initialize()
+    add_fund(database)
+    calls = []
+
+    def fake(endpoint, params=None):
+        calls.append(endpoint)
+        return {"data": [{"investats_id": "fund:1", "date": "2026-12-10",
+                          "bubble": 1.0, "volume_value": 100,
+                          "individual_cash_flow": 50}],
+                "meta": {"has_more": False}}
+
+    monkeypatch.setattr(sync, "get_json", fake)
+    first = sync.sync_market_data(kind)
+    second = sync.sync_market_data(kind)
+
+    assert first["status"] == "success"
+    assert second["status"] == "success"
+    assert len(calls) == 2
+    with database.connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM api_sync_coverage").fetchone()[0] == 0
