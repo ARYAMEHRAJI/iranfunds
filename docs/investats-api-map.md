@@ -321,3 +321,18 @@ python scripts/sync_fund_portfolio.py --kind turnover --start-date 2026-01-01 --
 ```
 
 این مسیرها با پاسخ‌های ساختگی تست می‌شوند. OpenAPI هزینه اعتباری آن‌ها را مشخص نمی‌کند و تا زمان تأیید HTTPS و هزینه درخواست‌ها، هیچ دریافت زنده‌ای انجام نمی‌شود. مسیر `/api/v2/codal/holdings/portfolio` مربوط به شرکت‌های هلدینگ است و عمداً در این جداول صندوق‌ها ذخیره نمی‌شود.
+
+
+## مسیرهای تکمیلی اضافه‌شده برای محدوده انتخابی
+
+- `/api/v2/funds/metadata` ← `fund_metadata`
+- `/api/v2/returns` ← `asset_returns`
+- `/api/v2/returns/live` ← `asset_returns_live`
+- `/api/v2/trading-days` ← `trading_days`
+- `/api/v2/funds/price-bubble` و مسیر زنده ← `fund_price_bubbles`
+- `/api/v2/funds/gold-bubble` و مسیر زنده ← `fund_metal_bubbles` با `metal_type=gold`
+- `/api/v2/funds/silver-bubble` و مسیر زنده ← `fund_metal_bubbles` با `metal_type=silver`
+- `/api/v2/ohlcv` و مسیر زنده ← `asset_ohlcv`
+- `/api/v2/cash-flow/assets/live` ← `asset_cash_flows_live`
+
+داده‌های زنده به‌صورت آخرین snapshot ذخیره می‌شوند، نه تاریخچه کامل تغییرات درون‌روزی. برای مسیرهای تاریخی، بازه تاریخ و صفحه‌بندی محدود استفاده می‌شود.
