@@ -84,3 +84,17 @@ def test_live_ohlcv_does_not_send_interval(tmp_path, monkeypatch):
     monkeypatch.setattr(sync, "get_json", fake)
     result = sync.sync_market_data("ohlcv_live")
     assert result["saved"] == 1
+
+
+def test_bubble_reports_partial_when_page_limit_is_reached(tmp_path, monkeypatch):
+    import iranfunds.database as database
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
+    database.initialize()
+    add_fund(database)
+
+    def fake(endpoint, params=None):
+        return {"data": [], "meta": {"has_more": True, "next_offset": 500}}
+
+    monkeypatch.setattr(sync, "get_json", fake)
+    result = sync.sync_market_data("price_bubble", "2026-12-01", "2026-12-31", max_pages=1)
+    assert result["status"] == "partial"
