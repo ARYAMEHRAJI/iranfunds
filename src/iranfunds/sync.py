@@ -317,7 +317,7 @@ def sync_fund_website_profiles(page_size=100, max_pages=1):
                                registration_number, fund_subunit, fund_name, ins_code,
                                source_site, scraper_type, first_date, last_date,
                                days, fund_id
-                           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                            ON CONFLICT(registration_number, fund_subunit) DO UPDATE SET
                                fund_name=excluded.fund_name,
                                ins_code=excluded.ins_code,
