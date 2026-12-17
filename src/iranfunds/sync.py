@@ -1224,6 +1224,7 @@ def sync_selected_data(kind, start_date=None, end_date=None, page_size=500, max_
         ).lastrowid
 
     received = saved = unmatched = pages = 0
+    partial = False
     try:
         with connect() as db:
             ids = [row[0] for row in db.execute(
@@ -1352,8 +1353,10 @@ def sync_selected_data(kind, start_date=None, end_date=None, page_size=500, max_
                 if not isinstance(next_offset, int) or next_offset <= offset:
                     raise ValueError(f"مقدار next_offset در {endpoint} معتبر نیست.")
                 offset = next_offset
+            if has_more:
+                partial = True
 
-        status = "partial" if unmatched else "success"
+        status = "partial" if unmatched or partial else "success"
         with connect() as db:
             db.execute(
                 """UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP,
@@ -1410,6 +1413,7 @@ def sync_market_data(kind, start_date=None, end_date=None, page_size=500, max_pa
         ).lastrowid
 
     received = saved = unmatched = pages = 0
+    partial = False
     try:
         with connect() as db:
             ids = [row[0] for row in db.execute(
@@ -1544,8 +1548,10 @@ def sync_market_data(kind, start_date=None, end_date=None, page_size=500, max_pa
                 if not isinstance(next_offset, int) or next_offset <= offset:
                     raise ValueError(f"مقدار next_offset در {endpoint} معتبر نیست.")
                 offset = next_offset
+            if has_more:
+                partial = True
 
-        status = "partial" if unmatched else "success"
+        status = "partial" if unmatched or partial else "success"
         with connect() as db:
             db.execute(
                 """UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP,
