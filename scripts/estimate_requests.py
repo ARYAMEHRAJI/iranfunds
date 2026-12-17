@@ -25,7 +25,9 @@ def main():
         matched = args.matched_fund_count
 
     items, total = estimate_requests(funds, matched, args.max_pages)
-    print("برآورد حداکثر درخواست‌ها (بدون اتصال به API)\n")
+    if funds == 0:
+        print("هشدار: تعداد صندوق‌ها صفر است. برای تخمین دقیق، تعدادها را دستی وارد کنید.\n")
+    print("برآورد حداکثر درخواست‌ها برای اجرای همه انواع داده (بدون اتصال به API)\n")
     print(f"تعداد صندوق‌ها: {funds}")
     print(f"صندوق‌های دارای دارایی متناظر: {matched}")
     print(f"حداکثر صفحه برای هر دسته: {args.max_pages}\n")
