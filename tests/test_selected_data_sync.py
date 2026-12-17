@@ -148,3 +148,32 @@ def test_returns_partial_range_can_be_retried(tmp_path, monkeypatch):
     assert len(calls) == 2
     with database.connect() as db:
         assert db.execute("SELECT COUNT(*) FROM api_sync_coverage").fetchone()[0] == 0
+
+
+
+def test_fund_metadata_refreshes_existing_row(tmp_path, monkeypatch):
+    import iranfunds.database as database
+
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
+    database.initialize()
+    add_fund(database)
+    custodian = {"name": "متولی اول"}
+    calls = []
+
+    def fake(endpoint, params=None):
+        calls.append(endpoint)
+        return {"data": [{
+            "investats_id": "fund:1", "custodian": custodian["name"],
+            "guarantor": "ضامن",
+        }], "meta": {"has_more": False}}
+
+    monkeypatch.setattr(sync, "get_json", fake)
+    sync.sync_selected_data("metadata")
+    custodian["name"] = "متولی دوم"
+    sync.sync_selected_data("metadata")
+
+    with database.connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM fund_metadata").fetchone()[0] == 1
+        assert db.execute("SELECT custodian FROM fund_metadata").fetchone()[0] == "متولی دوم"
+        assert db.execute("SELECT COUNT(*) FROM api_sync_coverage").fetchone()[0] == 0
+    assert len(calls) == 2
