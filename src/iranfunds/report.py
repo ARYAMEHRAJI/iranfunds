@@ -69,3 +69,20 @@ def get_sync_status(db_path="data/iranfunds.db"):
                 "error_message": error,
             }
     return list(latest.values())
+
+
+def check_database(db_path="data/iranfunds.db"):
+    """سلامت SQLite و ارتباط کلیدهای خارجی را بدون تغییر بررسی می‌کند."""
+    path = Path(db_path)
+    if not path.is_file():
+        raise FileNotFoundError("دیتابیس پیدا نشد. ابتدا دیتابیس را بسازید.")
+
+    with sqlite3.connect(f"file:{path.resolve()}?mode=ro", uri=True) as db:
+        integrity = db.execute("PRAGMA integrity_check").fetchone()[0]
+        foreign_keys = db.execute("PRAGMA foreign_key_check").fetchall()
+
+    return {
+        "integrity": integrity,
+        "foreign_key_errors": foreign_keys,
+        "is_healthy": integrity == "ok" and not foreign_keys,
+    }
