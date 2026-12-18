@@ -86,3 +86,79 @@ def check_database(db_path="data/iranfunds.db"):
         "foreign_key_errors": foreign_keys,
         "is_healthy": integrity == "ok" and not foreign_keys,
     }
+
+
+def check_data_quality(db_path="data/iranfunds.db"):
+    """فیلدهای خالی، کلیدهای تکراری و ارتباط‌های خراب را بررسی می‌کند."""
+    path = Path(db_path)
+    if not path.is_file():
+        raise FileNotFoundError("دیتابیس پیدا نشد. ابتدا دیتابیس را بسازید.")
+
+    required_text = {
+        "funds": ["investats_id", "name"],
+        "assets": ["investats_id", "name"],
+        "fund_categories": ["name"],
+    }
+    duplicate_keys = {
+        "funds": ["investats_id"],
+        "assets": ["investats_id"],
+        "fund_nav": ["profile_id", "nav_date"],
+        "asset_returns": ["asset_id", "return_date"],
+        "fund_portfolio": ["fund_id", "report_date", "holding_key"],
+    }
+
+    with sqlite3.connect(f"file:{path.resolve()}?mode=ro", uri=True) as db:
+        tables = {
+            row[0] for row in db.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            )
+        }
+        empty_fields = []
+        duplicates = []
+
+        for table, columns in required_text.items():
+            if table not in tables:
+                continue
+            available = {
+                row[1] for row in db.execute(f'PRAGMA table_info("{table}")')
+            }
+            for column in columns:
+                if column not in available:
+                    continue
+                count = db.execute(
+                    f'''SELECT COUNT(*) FROM "{table}"
+                        WHERE "{column}" IS NULL OR TRIM("{column}") = '' '''
+                ).fetchone()[0]
+                if count:
+                    empty_fields.append({
+                        "table": table, "column": column, "count": count
+                    })
+
+        for table, columns in duplicate_keys.items():
+            if table not in tables:
+                continue
+            available = {
+                row[1] for row in db.execute(f'PRAGMA table_info("{table}")')
+            }
+            if not all(column in available for column in columns):
+                continue
+            keys = ", ".join(f'"{column}"' for column in columns)
+            count = db.execute(
+                f'''SELECT COUNT(*) FROM (
+                        SELECT 1 FROM "{table}"
+                        GROUP BY {keys} HAVING COUNT(*) > 1
+                    )'''
+            ).fetchone()[0]
+            if count:
+                duplicates.append({
+                    "table": table, "columns": columns, "count": count
+                })
+
+        foreign_keys = db.execute("PRAGMA foreign_key_check").fetchall()
+
+    return {
+        "empty_fields": empty_fields,
+        "duplicates": duplicates,
+        "foreign_key_errors": foreign_keys,
+        "is_clean": not empty_fields and not duplicates and not foreign_keys,
+    }
