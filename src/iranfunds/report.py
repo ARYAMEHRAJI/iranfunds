@@ -1,0 +1,37 @@
+"""گزارش تعداد رکوردهای ذخیره‌شده در دیتابیس محلی."""
+
+import sqlite3
+from pathlib import Path
+
+TABLES = [
+    "assets", "fund_categories", "funds", "fund_metadata",
+    "fund_website_profiles", "fund_nav", "fund_aum", "fund_risk_metrics",
+    "fund_asset_allocations", "fund_portfolio", "fund_portfolio_turnover",
+    "asset_cash_flows", "fund_price_bubbles", "fund_metal_bubbles",
+    "trading_days", "api_raw_data", "api_sync_log", "api_sync_coverage",
+    "asset_returns", "asset_returns_live", "asset_ohlcv",
+    "asset_cash_flows_live",
+]
+
+
+def get_table_counts(db_path="data/iranfunds.db"):
+    """تعداد رکوردهای جدول‌ها را بدون تغییر دیتابیس برمی‌گرداند."""
+    path = Path(db_path)
+    if not path.is_file():
+        raise FileNotFoundError("دیتابیس پیدا نشد. ابتدا دیتابیس را بسازید.")
+
+    with sqlite3.connect(path) as db:
+        existing = {
+            row[0] for row in db.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            )
+        }
+        counts = {}
+        for table in TABLES:
+            if table in existing:
+                counts[table] = db.execute(
+                    f'SELECT COUNT(*) FROM "{table}"'
+                ).fetchone()[0]
+            else:
+                counts[table] = None
+    return counts
