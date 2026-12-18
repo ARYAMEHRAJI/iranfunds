@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from iranfunds.batch import build_sync_commands
+from iranfunds.batch import build_sync_commands, validate_sync_dates
 
 
 def main():
@@ -22,8 +22,10 @@ def main():
 
     if args.page_size < 1 or args.page_size > 5000:
         parser.error("page-size باید بین ۱ تا ۵۰۰۰ باشد.")
-    if args.start_date > args.end_date:
-        parser.error("تاریخ شروع نباید بعد از تاریخ پایان باشد.")
+    try:
+        validate_sync_dates(args.start_date, args.end_date)
+    except ValueError as error:
+        parser.error(str(error))
 
     commands = build_sync_commands(args.start_date, args.end_date, args.page_size)
     print("تعداد مراحل:", len(commands))
