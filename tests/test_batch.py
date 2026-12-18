@@ -3,7 +3,7 @@ from iranfunds.batch import build_sync_commands
 
 def test_batch_plan_contains_all_selected_sync_steps():
     commands = build_sync_commands("2026-01-01", "2026-01-31")
-    assert len(commands) == 21
+    assert len(commands) == 23
     assert commands[0][0] == "scripts/sync_reference_data.py"
     assert commands[1][2] == "profiles"
     assert commands[-1][2] == "cash_flow_live"
