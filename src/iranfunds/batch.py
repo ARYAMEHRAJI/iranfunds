@@ -1,4 +1,20 @@
-"""ساخت فهرست ساده فرمان‌های دریافت داده."""
+"""ساخت و اعتبارسنجی فرمان‌های دریافت داده."""
+
+from datetime import date
+
+
+def validate_sync_dates(start_date, end_date):
+    """تاریخ‌ها را بررسی می‌کند."""
+    try:
+        start = date.fromisoformat(start_date)
+        end = date.fromisoformat(end_date)
+    except ValueError as error:
+        raise ValueError("تاریخ باید معتبر و به شکل YYYY-MM-DD باشد.") from error
+    if start.isoformat() != start_date or end.isoformat() != end_date:
+        raise ValueError("تاریخ باید دقیقاً به شکل YYYY-MM-DD باشد.")
+    if start > end:
+        raise ValueError("تاریخ شروع نباید بعد از تاریخ پایان باشد.")
+
 
 def build_sync_commands(start_date, end_date, page_size=100):
     """فرمان‌ها را به ترتیب وابستگی داده‌ها آماده می‌کند."""
