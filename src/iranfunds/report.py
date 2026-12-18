@@ -35,3 +35,37 @@ def get_table_counts(db_path="data/iranfunds.db"):
             else:
                 counts[table] = None
     return counts
+
+
+def get_sync_status(db_path="data/iranfunds.db"):
+    """آخرین وضعیت هر مسیر دریافت را فقط از دیتابیس می‌خواند."""
+    path = Path(db_path)
+    if not path.is_file():
+        raise FileNotFoundError("دیتابیس پیدا نشد. ابتدا دیتابیس را بسازید.")
+
+    with sqlite3.connect(f"file:{path.resolve()}?mode=ro", uri=True) as db:
+        exists = db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='api_sync_log'"
+        ).fetchone()
+        if not exists:
+            return []
+
+        rows = db.execute(
+            """SELECT endpoint, started_at, finished_at, status,
+                      rows_received, error_message
+               FROM api_sync_log
+               ORDER BY started_at DESC, id DESC"""
+        ).fetchall()
+
+    latest = {}
+    for endpoint, started, finished, status, rows, error in rows:
+        if endpoint not in latest:
+            latest[endpoint] = {
+                "endpoint": endpoint,
+                "started_at": started,
+                "finished_at": finished,
+                "status": status,
+                "rows_received": rows,
+                "error_message": error,
+            }
+    return list(latest.values())
