@@ -288,5 +288,118 @@ with st.container():
             },
         )
 
+
+with st.container():
+    st.divider()
+    st.subheader("پیشنهاد سبد سرمایه‌گذاری")
+    st.caption("امتیازها بر اساس رتبه نسبی بازدهی صندوق‌ها در دوره‌های موجود محاسبه می‌شوند.")
+
+    with st.form("recommendation_form"):
+        risk_label = st.selectbox(
+            "سطح ریسک‌پذیری",
+            ["محافظه‌کار", "متوسط", "رشدگرا", "ریسک‌پذیر"],
+        )
+        amount = st.number_input(
+            "مبلغ سرمایه‌گذاری (ریال)",
+            min_value=0,
+            value=0,
+            step=10000000,
+        )
+        make_recommendation = st.form_submit_button("ساخت سبد پیشنهادی")
+
+    if make_recommendation:
+        # ریسک دسته‌بندی را به‌صورت ساده مشخص می‌کنیم.
+        categories_text = funds["category_name"].fillna("")
+        fund_risk = pd.Series(3, index=funds.index)
+        fund_risk[categories_text.str.contains("درآمد ثابت", regex=False)] = 1
+        fund_risk[categories_text.str.contains("مختلط", regex=False)] = 2
+        fund_risk[categories_text.str.contains("طلا|نقره|سپرده کالایی", regex=True)] = 3
+        fund_risk[categories_text.str.contains("سهام", regex=False)] = 4
+        fund_risk[categories_text.str.contains("اهرم", regex=False)] = 5
+
+        risk_limits = {
+            "محافظه‌کار": 1,
+            "متوسط": 3,
+            "رشدگرا": 4,
+            "ریسک‌پذیر": 5,
+        }
+        candidates = funds[fund_risk <= risk_limits[risk_label]].copy()
+
+        # بازدهی‌ها را رتبه‌بندی می‌کنیم تا مقیاس دوره‌ها روی هم اثر نگذارد.
+        horizons = {
+            "return_year": 0.40,
+            "return_six_month": 0.30,
+            "return_quarter": 0.20,
+            "return_month": 0.10,
+        }
+        score_total = pd.Series(0.0, index=candidates.index)
+        weight_total = pd.Series(0.0, index=candidates.index)
+
+        for column, weight in horizons.items():
+            values = pd.to_numeric(candidates[column], errors="coerce")
+            ranks = values.rank(pct=True) * 100
+            score_total = score_total + ranks.fillna(0) * weight
+            weight_total = weight_total + values.notna() * weight
+
+        candidates["score"] = score_total / weight_total.replace(0, float("nan"))
+        candidates = candidates.dropna(subset=["score"])
+        candidates = candidates.sort_values("score", ascending=False).head(5)
+
+        if candidates.empty:
+            st.warning("برای این سطح ریسک، داده بازدهی کافی جهت پیشنهاد وجود ندارد.")
+        else:
+            candidates["allocation_pct"] = 100 / len(candidates)
+            candidates["reason"] = "رتبه مناسب‌تر بازدهی در دوره‌های موجود و تناسب دسته‌بندی با سطح ریسک"
+
+            # مشخصات پیشنهاد و صندوق‌های آن را در جداول مرتبط ذخیره می‌کنیم.
+            with sqlite3.connect(DB_PATH) as db:
+                db.execute("PRAGMA foreign_keys = ON")
+                profile_id = db.execute(
+                    "INSERT INTO investor_profiles (risk_level, investment_amount) VALUES (?, ?)",
+                    (
+                        {
+                            "محافظه‌کار": "conservative",
+                            "متوسط": "moderate",
+                            "رشدگرا": "growth",
+                            "ریسک‌پذیر": "aggressive",
+                        }[risk_label],
+                        amount or None,
+                    ),
+                ).lastrowid
+                recommendation_id = db.execute(
+                    "INSERT INTO recommendations (profile_id) VALUES (?)",
+                    (profile_id,),
+                ).lastrowid
+
+                for rank, (_, row) in enumerate(candidates.iterrows(), start=1):
+                    db.execute(
+                        """INSERT INTO recommendation_items
+                           (recommendation_id, fund_id, rank, score, allocation_pct, reason)
+                           VALUES (?, ?, ?, ?, ?, ?)""",
+                        (
+                            recommendation_id, int(row["id"]), rank,
+                            float(row["score"]), float(row["allocation_pct"]),
+                            row["reason"],
+                        ),
+                    )
+
+            st.success(f"سبد پیشنهادی شماره {recommendation_id} ذخیره شد.")
+            st.dataframe(
+                candidates[
+                    ["symbol", "name", "category_name", "score", "allocation_pct", "reason"]
+                ],
+                use_container_width=True,
+                hide_index=True,
+                column_config={
+                    "symbol": "نماد",
+                    "name": "نام صندوق",
+                    "category_name": "دسته‌بندی",
+                    "score": st.column_config.NumberColumn("امتیاز", format="%.1f"),
+                    "allocation_pct": st.column_config.NumberColumn("سهم از سبد ٪", format="%.1f%%"),
+                    "reason": "دلیل انتخاب",
+                },
+            )
+            st.caption("این پیشنهاد بر پایه رتبه بازدهی و دسته‌بندی است و تضمین‌کننده بازده آینده نیست.")
+
 st.divider()
 st.caption("منبع اطلاعات: داده‌های ذخیره‌شده از Investats API در پایگاه داده ایران‌فاندز")
