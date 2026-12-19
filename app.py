@@ -1,6 +1,7 @@
 """ایران‌فاندز: پیشنهاد سبد، مقایسه و بررسی تک‌صندوق."""
 
 import sqlite3
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -9,6 +10,8 @@ import plotly.express as px
 import streamlit as st
 
 from iranfunds.recommendation import make_portfolio, score_breakdown
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 
 DB_PATH = Path("data/iranfunds.db")
 RISK_NAMES = ["محافظه‌کار", "متوسط", "رشدگرا", "ریسک‌پذیر"]
