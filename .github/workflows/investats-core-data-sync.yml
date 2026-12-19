@@ -7,7 +7,7 @@ on:
       - .github/workflows/investats-core-data-sync.yml
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   sync:
@@ -23,6 +23,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: app/iranfunds-dashboard
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -49,6 +50,19 @@ jobs:
       - name: Check credit usage after sync
         if: always()
         run: python scripts/check_api_usage.py
+
+      - name: Save database to application branch
+        if: always() && hashFiles('data/iranfunds.db') != ''
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/iranfunds.db
+          if git diff --cached --quiet; then
+            echo "Database has no changes."
+          else
+            git commit -m "Update synced Iran funds database"
+            git push origin HEAD:app/iranfunds-dashboard
+          fi
 
       - name: Upload SQLite database
         if: always() && hashFiles('data/iranfunds.db') != ''
