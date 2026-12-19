@@ -162,3 +162,49 @@ def check_data_quality(db_path="data/iranfunds.db"):
         "foreign_key_errors": foreign_keys,
         "is_clean": not empty_fields and not duplicates and not foreign_keys,
     }
+
+
+DATA_COVERAGE = {
+    "تاریخچه روزانه NAV": ["fund_nav"],
+    "مشخصات صندوق‌ها و دسته‌بندی‌ها": ["funds", "fund_categories"],
+    "بازدهی تاریخی و زنده": ["asset_returns", "asset_returns_live"],
+    "آلفا و بتا": ["fund_risk_metrics"],
+    "ارزش دارایی صندوق‌ها": ["fund_aum"],
+    "وزن کلاس‌های دارایی": ["fund_asset_allocations"],
+    "پرتفوی صندوق‌ها": ["fund_portfolio"],
+    "مشخصات صندوق‌های قابل معامله": ["fund_metadata"],
+    "روزهای معاملاتی": ["trading_days"],
+    "حباب صندوق‌ها، طلا و نقره": ["fund_price_bubbles", "fund_metal_bubbles"],
+    "گردش پرتفوی": ["fund_portfolio_turnover"],
+    "جریان نقدینگی تاریخی و زنده": ["asset_cash_flows", "asset_cash_flows_live"],
+    "ارزش معاملات": ["asset_ohlcv"],
+}
+
+
+def get_data_coverage(db_path="data/iranfunds.db"):
+    """وجود جدول‌ها و تعداد رکوردهای بخش‌های اصلی پروژه را گزارش می‌کند."""
+    path = Path(db_path)
+    if not path.is_file():
+        raise FileNotFoundError("دیتابیس پیدا نشد. ابتدا دیتابیس را بسازید.")
+
+    with sqlite3.connect(f"file:{path.resolve()}?mode=ro", uri=True) as db:
+        existing = {
+            row[0] for row in db.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            )
+        }
+        report = []
+        for label, tables in DATA_COVERAGE.items():
+            counts = {
+                table: (
+                    db.execute(f'SELECT COUNT(*) FROM "{table}"').fetchone()[0]
+                    if table in existing else None
+                )
+                for table in tables
+            }
+            report.append({
+                "section": label,
+                "tables": counts,
+                "is_available": all(value is not None for value in counts.values()),
+            })
+    return report
