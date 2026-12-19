@@ -1,0 +1,33 @@
+name: Investats Discover Cash Flow Routes
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/investats-discover-cash-flow-routes.yml
+
+permissions:
+  contents: read
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      INVESTATS_BASE_URL: http://5.61.25.227:37088
+    steps:
+      - name: دریافت کد شاخه برنامه
+        uses: actions/checkout@v4
+        with:
+          ref: app/iranfunds-dashboard
+
+      - name: نصب پایتون
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: نصب کتابخانه
+        run: pip install requests
+
+      - name: استخراج مسیرهای مستند
+        run: python scripts/discover_cash_flow_routes.py
