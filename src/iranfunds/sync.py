@@ -816,9 +816,11 @@ def sync_fund_portfolio_data(kind, start_date, end_date, page_size=100, max_page
         for start in range(0, len(ids), 50):
             batch, offset, batch_pages = ids[start:start + 50], 0, 0
             while batch_pages < max_pages:
-                params = {"investats_id": batch, "from": start_date,
-                          "to": end_date, "limit": page_size, "offset": offset}
+                params = {"investats_id": batch, "start_date": start_date,
+                          "end_date": end_date, "limit": page_size, "offset": offset}
                 payload = get_json(endpoint, params=params)
+                if pause_seconds > 0:
+                    time.sleep(pause_seconds)
                 if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
                     raise ValueError("ساختار پاسخ پرتفوی معتبر نیست.")
                 rows = payload["data"]
