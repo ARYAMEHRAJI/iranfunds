@@ -12,8 +12,8 @@ from iranfunds.api import get_json
 # شناسه صندوق آبنوس برای آزمایش محدود
 params = {
     "investats_id": ["tse:40912525017440979"],
-    "from": "2026-11-19",
-    "to": "2026-12-17",
+    "start_date": "2026-11-19",
+    "end_date": "2026-12-17",
     "limit": 1,
     "offset": 0,
 }
