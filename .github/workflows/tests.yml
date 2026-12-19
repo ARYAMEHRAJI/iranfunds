@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - setup/iranfunds-foundation
+      - app/iranfunds-dashboard
   pull_request:
     branches:
       - main
@@ -21,5 +22,7 @@ jobs:
           python-version: "3.11"
       - name: Install test runner
         run: python -m pip install --upgrade pip pytest requests python-dotenv
+      - name: Check dashboard syntax
+        run: python -m py_compile app.py
       - name: Run tests
         run: python -m pytest -q
