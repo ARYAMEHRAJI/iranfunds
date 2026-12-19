@@ -37,6 +37,9 @@ jobs:
       - name: Check credit usage before sync
         run: python scripts/check_api_usage.py
 
+      - name: Download base fund data
+        run: python scripts/sync_reference_data.py --page-size 100 --max-pages 10 --pause-seconds 15
+
       - name: Download core fund data
         run: python scripts/sync_core_data.py --start-date 2026-11-19 --end-date 2026-12-17 --page-size 500 --pause-seconds 15
 
