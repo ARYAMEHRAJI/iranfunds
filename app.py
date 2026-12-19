@@ -240,5 +240,53 @@ with tab_compare:
         comparison = funds[funds["id"].isin(selected_ids)].copy()
         show_table(comparison)
 
+    
+with st.container():
+    st.divider()
+    st.subheader("جزئیات پرتفوی صندوق")
+    fund_names = {
+        f"{row['name']} ({row['symbol'] or 'بدون نماد'})": row["id"]
+        for _, row in funds.iterrows()
+    }
+    chosen_fund = st.selectbox("انتخاب صندوق برای مشاهده پرتفوی", list(fund_names.keys()))
+    fund_id = fund_names[chosen_fund]
+
+    # اقلام آخرین پرتفوی را از پایگاه داده می‌خوانیم.
+    with sqlite3.connect(f"file:{DB_PATH.resolve()}?mode=ro", uri=True) as db:
+        portfolio = pd.read_sql_query(
+            """
+            SELECT holding, holding_symbol, holding_group,
+                   quantity, market_value, weight
+            FROM fund_portfolio
+            WHERE fund_id = ?
+              AND report_date = (
+                  SELECT MAX(report_date)
+                  FROM fund_portfolio
+                  WHERE fund_id = ?
+              )
+            ORDER BY weight DESC
+            """,
+            db,
+            params=(fund_id, fund_id),
+        )
+
+    if portfolio.empty:
+        st.info("هنوز اطلاعات پرتفوی این صندوق در پایگاه داده موجود نیست.")
+    else:
+        st.caption(f"{len(portfolio):,} قلم دارایی در آخرین گزارش")
+        st.dataframe(
+            portfolio,
+            use_container_width=True,
+            hide_index=True,
+            column_config={
+                "holding": "دارایی",
+                "holding_symbol": "نماد دارایی",
+                "holding_group": "گروه",
+                "quantity": st.column_config.NumberColumn("تعداد", format="%,.0f"),
+                "market_value": st.column_config.NumberColumn("ارزش بازار", format="%,.0f"),
+                "weight": st.column_config.NumberColumn("وزن ٪", format="%.2f%%"),
+            },
+        )
+
 st.divider()
 st.caption("منبع اطلاعات: داده‌های ذخیره‌شده از Investats API در پایگاه داده ایران‌فاندز")
