@@ -105,8 +105,9 @@ def fund_class(row):
     if any(x in name for x in ["سهام", "اهرم", "شاخصی", "بخشی"]):
         return "سهامی"
     stock = pd.to_numeric(row.get("stock_pct"), errors="coerce")
-    fixed = sum(pd.to_numeric(row.get(k), errors="coerce") for k in ["bond_pct", "deposit_pct"])
-    if pd.notna(fixed) and fixed >= 55:
+    fixed_values = [pd.to_numeric(row.get(k), errors="coerce") for k in ["bond_pct", "deposit_pct"]]
+    fixed = sum(value for value in fixed_values if pd.notna(value))
+    if fixed >= 55:
         return "درآمد ثابت"
     if pd.notna(stock) and stock >= 50:
         return "سهامی"
@@ -411,10 +412,43 @@ elif menu == "مقایسه صندوق‌ها":
                                title="مقایسه اندازه و جریان نقدینگی"), use_container_width=True)
 
         st.subheader("امتیاز چندمعیاره")
-        scored = score_funds(funds, history, "متوسط")
+        compare_risk = st.selectbox("سطح ریسک مبنای امتیازدهی",
+                                    ["محافظه‌کار", "متوسط", "رشدگرا", "ریسک‌پذیر"],
+                                    index=1, key="compare_risk")
+        scored = score_funds(funds, history, compare_risk)
         scores = data[["id", "symbol"]].merge(scored[["id", "امتیاز", "پوشش داده ٪"]], on="id")
         st.plotly_chart(px.bar(scores, x="symbol", y="امتیاز", text_auto=".1f",
                                title="امتیاز کلی هر صندوق از ۱۰۰"), use_container_width=True)
+
+        st.subheader("گردش پرتفوی و معاملات")
+        turnover = data[["symbol", "turnover_pct", "gross_turnover_pct"]].melt(
+            id_vars="symbol", var_name="معیار", value_name="درصد")
+        turnover["معیار"] = turnover["معیار"].map({
+            "turnover_pct": "گردش پرتفوی", "gross_turnover_pct": "گردش ناخالص"})
+        st.plotly_chart(px.bar(turnover, x="symbol", y="درصد", color="معیار",
+                               barmode="group", title="مقایسه گردش پرتفوی"),
+                        use_container_width=True)
+
+        st.subheader("جریان پول حقیقی")
+        flows = data[["symbol", "individual_cash_flow", "individual_buy_value",
+                      "individual_sell_value"]].melt(
+            id_vars="symbol", var_name="معیار", value_name="مقدار")
+        flows["معیار"] = flows["معیار"].map({
+            "individual_cash_flow": "جریان خالص حقیقی",
+            "individual_buy_value": "خرید حقیقی", "individual_sell_value": "فروش حقیقی"})
+        st.plotly_chart(px.bar(flows, x="symbol", y="مقدار", color="معیار",
+                               barmode="group", title="مقایسه جریان پول حقیقی"),
+                        use_container_width=True)
+
+        st.subheader("تنوع پرتفوی")
+        breadth = data[["symbol", "holding_count", "top5_pct", "portfolio_weight"]].melt(
+            id_vars="symbol", var_name="معیار", value_name="مقدار")
+        breadth["معیار"] = breadth["معیار"].map({
+            "holding_count": "تعداد دارایی", "top5_pct": "تمرکز پنج دارایی اول",
+            "portfolio_weight": "مجموع وزن پرتفوی"})
+        st.plotly_chart(px.bar(breadth, x="symbol", y="مقدار", color="معیار",
+                               barmode="group", title="مقایسه تنوع و تمرکز پرتفوی"),
+                        use_container_width=True)
     else:
         st.info("برای نمایش نمودارها، حداقل یک صندوق انتخاب کن.")
 
@@ -432,11 +466,29 @@ else:
     cols[2].metric("بازدهی یک‌ساله", f"{row['return_year']:.2f}٪" if pd.notna(row["return_year"]) else "ناموجود")
     cols[3].metric("بتا", f"{row['beta']:.2f}" if pd.notna(row["beta"]) else "ناموجود")
 
+    profile = st.selectbox("سطح ریسک برای محاسبه امتیاز این صندوق",
+                           ["محافظه‌کار", "متوسط", "رشدگرا", "ریسک‌پذیر"],
+                           index=1, key="single_fund_risk")
+    single_score = score_funds(funds, history, profile)
+    score_row = single_score[single_score["id"] == fund_id].iloc[0]
+    st.metric("امتیاز چندمعیاره", f"{score_row['امتیاز']:.1f} از ۱۰۰"
+              if pd.notna(score_row["امتیاز"]) else "داده کافی نیست")
+    st.caption(f"پوشش معیارهای امتیازدهی: {score_row['پوشش داده ٪']:.0f}٪")
+
     st.subheader("بازدهی در دوره‌های مختلف")
     returns = pd.DataFrame({"دوره": ["روزانه", "هفتگی", "ماهانه", "سه‌ماهه", "شش‌ماهه", "یک‌ساله"],
         "بازدهی ٪": [row["return_1d"], row["return_week"], row["return_month"],
         row["return_quarter"], row["return_six_month"], row["return_year"]]})
     show_bar(returns.dropna(), "دوره", "بازدهی ٪", "نمودار بازدهی صندوق")
+
+    price_history = selected_history = history[history["asset_id"] == row["investats_id"]].copy()
+    if not price_history.empty:
+        price_history["close"] = pd.to_numeric(price_history["close"], errors="coerce")
+        price_history = price_history.dropna(subset=["close"])
+        if not price_history.empty:
+            st.plotly_chart(px.line(price_history, x="return_date", y="close",
+                                    title="روند قیمت ثبت‌شده صندوق"),
+                            use_container_width=True)
 
     st.subheader("ترکیب دارایی")
     allocation = pd.DataFrame({"نوع دارایی": ["سهام", "اوراق", "سپرده", "وجه نقد", "سایر"],
