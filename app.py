@@ -495,7 +495,72 @@ with st.container():
                     "reason": "دلیل انتخاب",
                 },
             )
-            st.caption("این پیشنهاد بر پایه رتبه بازدهی و دسته‌بندی است و تضمین‌کننده بازده آینده نیست.")
+            st.subheader("جزئیات امتیاز هر صندوق")
+
+            # کاربر می‌تواند امتیاز هر صندوق را جداگانه بررسی کند.
+            selected_index = st.selectbox(
+                "صندوق مورد بررسی",
+                candidates.index.tolist(),
+                format_func=lambda i: f"{candidates.loc[i, 'symbol']} - {candidates.loc[i, 'name']}",
+                key="score_detail_fund",
+            )
+            selected = candidates.loc[selected_index]
+
+            factor_weights = {
+                "امتیاز بازدهی": 25,
+                "امتیاز نوسان": 15,
+                "امتیاز افت قیمت": 10,
+                "امتیاز آلفا": 10,
+                "تناسب بتا": 10,
+                "اندازه صندوق": 10,
+                "تناسب ترکیب دارایی": 10,
+                "وضعیت حباب": 5,
+                "تنوع پرتفوی": 5,
+            }
+
+            detail_rows = []
+            for factor, weight in factor_weights.items():
+                score = selected[factor]
+                if pd.notna(score):
+                    effective_weight = weight / selected["score_coverage"] * 100
+                    detail_rows.append({
+                        "معیار": factor,
+                        "وزن پایه ٪": weight,
+                        "امتیاز معیار": score,
+                        "وزن مؤثر ٪": effective_weight,
+                        "اثر در امتیاز نهایی": score * effective_weight / 100,
+                    })
+
+            st.metric("امتیاز نهایی صندوق", f"{selected['score']:.1f} از ۱۰۰")
+            st.metric("پوشش اطلاعات", f"{selected['score_coverage']:.0f} از ۱۰۰")
+            st.dataframe(
+                pd.DataFrame(detail_rows),
+                use_container_width=True,
+                hide_index=True,
+                column_config={
+                    "وزن پایه ٪": st.column_config.NumberColumn(format="%.0f%%"),
+                    "امتیاز معیار": st.column_config.NumberColumn(format="%.1f"),
+                    "وزن مؤثر ٪": st.column_config.NumberColumn(format="%.1f%%"),
+                    "اثر در امتیاز نهایی": st.column_config.NumberColumn(format="%.2f"),
+                },
+            )
+
+            with st.expander("روش محاسبه امتیازها"):
+                st.write(
+                    "امتیاز هر معیار از مقایسه صندوق با سایر گزینه‌های همین سطح ریسک به دست می‌آید. "
+                    "در معیارهای بازدهی، آلفا، اندازه و تناسب، مقدار بیشتر امتیاز بهتری می‌گیرد. "
+                    "در نوسان، حباب و تمرکز پرتفوی، مقدار کمتر بهتر است."
+                )
+                st.write(
+                    "وزن پایه معیارها به‌ترتیب عبارت است از بازدهی ۲۵، نوسان ۱۵، افت قیمت ۱۰، "
+                    "آلفا ۱۰، تناسب بتا ۱۰، اندازه صندوق ۱۰، ترکیب دارایی ۱۰، حباب ۵ و تنوع پرتفوی ۵ درصد."
+                )
+                st.write(
+                    "اگر داده یک معیار موجود نباشد، آن معیار از امتیاز همان صندوق کنار گذاشته می‌شود "
+                    "و وزن سایر معیارهای موجود متناسب با هم افزایش می‌یابد. حداقل پوشش لازم برای ورود به پیشنهاد ۵۰ درصد است."
+                )
+
+            st.caption("این امتیاز یک رتبه‌بندی مقایسه‌ای و آزمایشی است و تضمین‌کننده بازده آینده نیست.")
 
 st.divider()
 st.caption("منبع اطلاعات: داده‌های ذخیره‌شده از Investats API در پایگاه داده ایران‌فاندز")
