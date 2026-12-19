@@ -22,6 +22,12 @@ def load_funds():
             SELECT
                 f.id, f.investats_id, f.symbol, f.name, f.category_name,
                 f.manager, f.latest_aum,
+                meta.initiation_date, meta.custodian, meta.guarantor, meta.auditor,
+                turnover.turnover_pct, turnover.gross_turnover_pct,
+                turnover.purchases, turnover.sales, turnover.net_purchases,
+                portfolio.holding_count, portfolio.portfolio_weight,
+                metal.total_bubble AS metal_total_bubble,
+                flow.individual_cash_flow, flow.individual_buy_value, flow.individual_sell_value,
                 COALESCE(l.return_1d * 100, h.return_1d) AS return_1d,
                 COALESCE(l.return_week, h.return_week, h.return_7d) AS return_week,
                 COALESCE(l.return_month, h.return_month, h.return_30d) AS return_month,
@@ -44,6 +50,25 @@ def load_funds():
                 bubble.bubble_pct AS price_bubble_pct
             FROM funds f
             LEFT JOIN asset_returns_live l ON l.asset_id = f.investats_id
+            LEFT JOIN fund_metadata meta ON meta.fund_id = f.id
+            LEFT JOIN (
+                SELECT t.* FROM fund_portfolio_turnover t
+                JOIN (SELECT fund_id, MAX(report_date) AS last_date FROM fund_portfolio_turnover GROUP BY fund_id) x
+                ON x.fund_id = t.fund_id AND x.last_date = t.report_date
+            ) turnover ON turnover.fund_id = f.id
+            LEFT JOIN (
+                SELECT p.fund_id, COUNT(*) AS holding_count, SUM(p.weight) AS portfolio_weight
+                FROM fund_portfolio p
+                JOIN (SELECT fund_id, MAX(report_date) AS last_date FROM fund_portfolio GROUP BY fund_id) x
+                ON x.fund_id = p.fund_id AND x.last_date = p.report_date
+                GROUP BY p.fund_id
+            ) portfolio ON portfolio.fund_id = f.id
+            LEFT JOIN (
+                SELECT m.* FROM fund_metal_bubbles m
+                JOIN (SELECT fund_id, MAX(bubble_date) AS last_date FROM fund_metal_bubbles GROUP BY fund_id) x
+                ON x.fund_id = m.fund_id AND x.last_date = m.bubble_date
+            ) metal ON metal.fund_id = f.id
+            LEFT JOIN asset_cash_flows_live flow ON flow.asset_id = f.investats_id
             LEFT JOIN (
                 SELECT r.*
                 FROM asset_returns r
@@ -223,25 +248,133 @@ with tab_list:
 
 
 with tab_compare:
-    st.subheader("مقایسه بازدهی صندوق‌ها")
-    options = {
-        f"{row['name']} ({row['symbol'] or 'بدون نماد'})": row["id"]
-        for _, row in funds.iterrows()
-    }
-    selected_names = st.multiselect(
-        "دو تا چهار صندوق را انتخاب کنید",
-        list(options.keys()),
-        max_selections=4,
-    )
+    st.subheader("مقایسه جامع صندوق‌ها")
+    st.caption("یک تا چهار صندوق را انتخاب کنید. معیارها بر اساس تمام اطلاعات ثبت‌شده در پایگاه داده نمایش داده می‌شوند.")
+    options = {f"{r['name']} ({r['symbol'] or 'بدون نماد'})": r["id"] for _, r in funds.iterrows()}
+    selected = st.multiselect("انتخاب صندوق‌ها", list(options), max_selections=4, key="compare_funds")
 
-    if len(selected_names) < 2:
-        st.info("برای مقایسه، دست‌کم دو صندوق انتخاب کنید.")
+    if not selected:
+        st.info("برای شروع، حداقل یک صندوق انتخاب کنید.")
     else:
-        selected_ids = [options[name] for name in selected_names]
-        comparison = funds[funds["id"].isin(selected_ids)].copy()
-        show_table(comparison)
+        ids = [options[x] for x in selected]
+        data = funds[funds["id"].isin(ids)].copy()
 
-    
+        # تاریخچه قیمت را فقط برای محاسبه ریسک صندوق‌های انتخاب‌شده می‌خوانیم.
+        marks = ",".join("?" for _ in ids)
+        with sqlite3.connect(f"file:{DB_PATH.resolve()}?mode=ro", uri=True) as db:
+            history = pd.read_sql_query(
+                f"""SELECT asset_id, return_date, close, return_1d
+                    FROM asset_returns WHERE asset_id IN
+                    (SELECT investats_id FROM funds WHERE id IN ({marks}))
+                    ORDER BY asset_id, return_date""", db, params=ids)
+
+        volatility, drawdown = {}, {}
+        for _, fund in data.iterrows():
+            h = history[history["asset_id"] == fund["investats_id"]]
+            daily = pd.to_numeric(h["return_1d"], errors="coerce").dropna()
+            prices = pd.to_numeric(h["close"], errors="coerce").dropna()
+            volatility[fund["id"]] = daily.std() if len(daily) >= 5 else None
+            drawdown[fund["id"]] = ((prices / prices.cummax() - 1).min() * 100) if len(prices) >= 5 else None
+
+        # امتیاز هر صندوق با وزن‌های مدل چندمعیاره و در مقایسه با کل صندوق‌ها محاسبه می‌شود.
+        risk_label = st.selectbox("سطح ریسک برای محاسبه امتیاز", ["محافظه‌کار", "متوسط", "رشدگرا", "ریسک‌پذیر"], index=1)
+        beta_target = {"محافظه‌کار": 0.5, "متوسط": 0.8, "رشدگرا": 1.0, "ریسک‌پذیر": 1.2}[risk_label]
+        stock_target, fixed_target = {"محافظه‌کار": (10,80), "متوسط": (35,55), "رشدگرا": (65,25), "ریسک‌پذیر": (80,10)}[risk_label]
+        base = funds.set_index("id")
+        total = pd.Series(0.0, index=base.index)
+        weights = pd.Series(0.0, index=base.index)
+
+        def add_factor(values, weight, higher=True):
+            values = pd.to_numeric(values, errors="coerce")
+            ranked = values.rank(pct=True) * 100 if higher else values.rank(ascending=False, pct=True) * 100
+            total.loc[ranked.notna()] += ranked.dropna() * weight
+            weights.loc[ranked.notna()] += weight
+
+        ret_score = pd.Series(0.0, index=base.index)
+        ret_weight = pd.Series(0.0, index=base.index)
+        for key, weight in {"return_year":.35,"return_six_month":.30,"return_quarter":.20,"return_month":.15}.items():
+            ranked = pd.to_numeric(base[key], errors="coerce").rank(pct=True) * 100
+            ret_score.loc[ranked.notna()] += ranked.dropna() * weight
+            ret_weight.loc[ranked.notna()] += weight
+        add_factor(ret_score / ret_weight.replace(0, float("nan")), 25)
+
+        # برای امتیاز ریسک، تاریخچه همه صندوق‌ها از همان دیتابیس خوانده می‌شود.
+        all_ids = funds["investats_id"].dropna().unique().tolist()
+        all_marks = ",".join("?" for _ in all_ids)
+        with sqlite3.connect(f"file:{DB_PATH.resolve()}?mode=ro", uri=True) as db:
+            all_history = pd.read_sql_query(
+                f"SELECT asset_id, return_1d, close FROM asset_returns WHERE asset_id IN ({all_marks})",
+                db, params=all_ids)
+        all_vol, all_dd = {}, {}
+        for _, fund in funds.iterrows():
+            h = all_history[all_history["asset_id"] == fund["investats_id"]]
+            daily = pd.to_numeric(h["return_1d"], errors="coerce").dropna()
+            prices = pd.to_numeric(h["close"], errors="coerce").dropna()
+            all_vol[fund["id"]] = daily.std() if len(daily) >= 5 else None
+            all_dd[fund["id"]] = ((prices / prices.cummax() - 1).min() * 100) if len(prices) >= 5 else None
+        add_factor(pd.Series(all_vol), 15, False)
+        add_factor(pd.Series(all_dd), 10, False)
+        add_factor(base["alpha_pct"], 10)
+        beta = pd.to_numeric(base["beta"], errors="coerce").where(pd.to_numeric(base["beta"], errors="coerce").abs() <= 3)
+        add_factor((100 - (beta - beta_target).abs() * 50).clip(0,100), 10)
+        aum = pd.to_numeric(base["reported_aum"], errors="coerce")
+        add_factor(aum.clip(lower=0).apply(lambda x: __import__("math").log1p(x)), 10)
+        stock = pd.to_numeric(base["stock_pct"], errors="coerce")
+        fixed = pd.to_numeric(base["bond_pct"], errors="coerce") + pd.to_numeric(base["deposit_pct"], errors="coerce")
+        add_factor((100 - ((stock-stock_target).abs() + (fixed-fixed_target).abs())/2).clip(0,100), 10)
+        add_factor(pd.to_numeric(base["price_bubble_pct"], errors="coerce").abs(), 5, False)
+        add_factor(base["top5_pct"], 5, False)
+        base["امتیاز کل"] = total / weights.replace(0, float("nan"))
+        base["پوشش داده ٪"] = weights
+        base["نوسان تاریخی"] = pd.Series(all_vol)
+        base["بیشترین افت تاریخی ٪"] = pd.Series(all_dd)
+
+        # امتیاز هر صندوق زیر نام آن نمایش داده می‌شود.
+        cols = st.columns(len(ids))
+        for col, fund_id in zip(cols, ids):
+            row = data[data["id"] == fund_id].iloc[0]
+            score = base.loc[fund_id, "امتیاز کل"]
+            coverage = base.loc[fund_id, "پوشش داده ٪"]
+            with col:
+                st.metric(f"{row['symbol']} | امتیاز", f"{score:.1f} از ۱۰۰" if pd.notna(score) else "داده کافی نیست")
+                st.caption(f"پوشش معیارها: {coverage:.0f}٪")
+
+        data = data.set_index("symbol")
+        data.index = data.index.fillna(data["name"])
+        data["نوسان تاریخی"] = [base.loc[x, "نوسان تاریخی"] for x in data["id"]]
+        data["بیشترین افت تاریخی ٪"] = [base.loc[x, "بیشترین افت تاریخی ٪"] for x in data["id"]]
+        data["امتیاز کل"] = [base.loc[x, "امتیاز کل"] for x in data["id"]]
+        data["پوشش داده ٪"] = [base.loc[x, "پوشش داده ٪"] for x in data["id"]]
+
+        labels = {
+            "name":"نام صندوق", "category_name":"دسته‌بندی", "manager":"مدیر",
+            "initiation_date":"تاریخ آغاز فعالیت", "custodian":"متولی", "guarantor":"ضامن", "auditor":"حسابرس",
+            "return_1d":"بازدهی ۱ روزه ٪", "return_week":"بازدهی ۱ هفته ٪",
+            "return_month":"بازدهی ۱ ماهه ٪", "return_quarter":"بازدهی ۳ ماهه ٪",
+            "return_six_month":"بازدهی ۶ ماهه ٪", "return_year":"بازدهی ۱ ساله ٪",
+            "alpha_pct":"آلفا", "beta":"بتا", "sector_beta":"بتای صنعت",
+            "نوسان تاریخی":"نوسان تاریخی", "بیشترین افت تاریخی ٪":"بیشترین افت تاریخی ٪",
+            "reported_aum":"ارزش دارایی", "net_fund_flow":"جریان خالص پول",
+            "stock_pct":"سهام ٪", "bond_pct":"اوراق ٪", "deposit_pct":"سپرده ٪",
+            "cash_pct":"وجه نقد ٪", "other_pct":"سایر دارایی‌ها ٪", "top5_pct":"تمرکز پنج دارایی اول ٪",
+            "price_bubble_pct":"حباب قیمتی ٪", "metal_total_bubble":"حباب کل فلزات",
+            "turnover_pct":"گردش پرتفوی ٪", "gross_turnover_pct":"گردش ناخالص پرتفوی ٪",
+            "purchases":"خرید پرتفوی", "sales":"فروش پرتفوی", "net_purchases":"خالص خرید پرتفوی",
+            "holding_count":"تعداد دارایی‌های پرتفوی", "portfolio_weight":"مجموع وزن پرتفوی ٪",
+            "individual_cash_flow":"جریان پول حقیقی", "individual_buy_value":"ارزش خرید حقیقی",
+            "individual_sell_value":"ارزش فروش حقیقی", "latest_aum":"آخرین دارایی ثبت‌شده",
+            "امتیاز کل":"امتیاز کل از ۱۰۰", "پوشش داده ٪":"پوشش معیارها ٪",
+        }
+        rows = []
+        for key, label in labels.items():
+            if key in data.columns:
+                item = {"معیار": label}
+                for name, row in data.iterrows():
+                    item[name] = row[key] if pd.notna(row[key]) else "داده موجود نیست"
+                rows.append(item)
+        st.markdown("#### مقایسه تفکیکی اطلاعات")
+        st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+        st.caption("امتیازها رتبه نسبی در میان صندوق‌های موجود هستند. وزن‌ها مطابق مدل چندمعیاره پیشنهاد سبد است و امتیاز به سطح ریسک انتخاب‌شده وابسته است.")
 with st.container():
     st.divider()
     st.subheader("جزئیات پرتفوی صندوق")
