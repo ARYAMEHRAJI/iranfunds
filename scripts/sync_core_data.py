@@ -38,6 +38,7 @@ def main():
             raise SystemExit(result.returncode)
 
     # دریافت آلفا، بتا و ترکیب دارایی با یک درخواست محدود برای هر بخش
+    metrics_failed = False
     for kind in metrics:
         command = [
             sys.executable, "scripts/sync_fund_metrics.py",
@@ -51,7 +52,10 @@ def main():
         print(f"\nدریافت شاخص تحلیلی: {kind}", flush=True)
         result = subprocess.run(command, check=False)
         if result.returncode:
-            raise SystemExit(result.returncode)
+            metrics_failed = True
+
+    if metrics_failed:
+        raise SystemExit(1)
 
     print("\nدریافت داده‌های اصلی پایان یافت.", flush=True)
 
