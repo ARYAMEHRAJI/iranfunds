@@ -54,7 +54,19 @@ def main():
         if result.returncode:
             metrics_failed = True
 
-    if metrics_failed:
+    # دریافت تاریخچه ارزش خالص دارایی صندوق‌ها
+    command = [
+        sys.executable, "scripts/sync_fund_history.py",
+        "--kind", "aum",
+        "--start-date", args.start_date,
+        "--end-date", args.end_date,
+        "--page-size", str(args.page_size),
+        "--max-pages", "1",
+    ]
+    print("\nدریافت تاریخچه ارزش دارایی صندوق‌ها", flush=True)
+    aum_result = subprocess.run(command, check=False)
+
+    if metrics_failed or aum_result.returncode:
         raise SystemExit(1)
 
     print("\nدریافت داده‌های اصلی پایان یافت.", flush=True)
