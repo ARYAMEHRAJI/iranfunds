@@ -13,6 +13,7 @@ def main():
     parser = argparse.ArgumentParser(description="Sync Investats reference data to SQLite.")
     parser.add_argument("--page-size", type=int, default=100)
     parser.add_argument("--max-pages", type=int, default=1)
+    parser.add_argument("--pause-seconds", type=float, default=0)
     parser.add_argument(
         "--asset-type",
         action="append",
@@ -24,6 +25,7 @@ def main():
         page_size=args.page_size,
         max_pages=args.max_pages,
         asset_types=args.asset_types,
+        pause_seconds=args.pause_seconds,
     )
     print(json.dumps(result, ensure_ascii=False, indent=2))
     if any(item["status"] == "failed" for item in result):
