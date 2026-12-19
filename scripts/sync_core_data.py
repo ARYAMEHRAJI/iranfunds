@@ -1,10 +1,8 @@
 """دریافت مرحله‌ای داده‌های اصلی برای مقایسه صندوق‌ها."""
 
 import argparse
-import json
 import subprocess
 import sys
-from pathlib import Path
 
 
 def main():
@@ -31,7 +29,7 @@ def main():
         if start:
             command += ["--start-date", start, "--end-date", end]
 
-        print(f"\\nمرحله {number} از {len(kinds)}: {kind}", flush=True)
+        print(f"\nمرحله {number} از {len(kinds)}: {kind}", flush=True)
         result = subprocess.run(command, check=False)
         if result.returncode:
             raise SystemExit(result.returncode)
