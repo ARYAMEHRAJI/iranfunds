@@ -1,8 +1,12 @@
 """آزمایش محدود آخرین جریان پول حقیقی یک صندوق."""
 
 import json
+import sys
+from pathlib import Path
+
 import requests
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from iranfunds.api import get_json
 
 # شناسه صندوق آبنوس برای آزمایش یک‌ردیفی
