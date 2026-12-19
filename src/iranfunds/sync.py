@@ -252,7 +252,7 @@ def sync_fund_history(kind, start_date, end_date, page_size=100, max_pages=1):
     try:
         offset = 0
         while pages < max_pages:
-            params = {"start_date": start_date, "end_date": end_date,
+            params = {"from": start_date, "to": end_date,
                       "limit": page_size, "offset": offset}
             payload = get_json(endpoint, params=params)
             if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
@@ -437,7 +437,7 @@ def sync_fund_website_nav(start_date, end_date, page_size=100, max_pages=1):
         offset = 0
         while pages < max_pages:
             params = {
-                "start_date": start_date, "end_date": end_date,
+                "from": start_date, "to": end_date,
                 "limit": page_size, "offset": offset,
             }
             payload = get_json(endpoint, params=params)
@@ -701,8 +701,8 @@ def sync_fund_flow_data(kind, start_date, end_date, page_size=100, max_pages=1):
         for start in range(0, len(ids), 50):
             batch, offset, batch_pages = ids[start:start + 50], 0, 0
             while batch_pages < max_pages:
-                params = {"investats_id": batch, "start_date": start_date,
-                          "end_date": end_date, "limit": page_size, "offset": offset}
+                params = {"investats_id": batch, "from": start_date,
+                          "to": end_date, "limit": page_size, "offset": offset}
                 payload = get_json(endpoint, params=params)
                 if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
                     raise ValueError("ساختار پاسخ جریان نقدینگی معتبر نیست.")
@@ -1176,7 +1176,7 @@ def sync_market_data(kind, start_date=None, end_date=None, page_size=500, max_pa
             while batch_pages < max_pages:
                 params = {"investats_id": batch, "limit": page_size, "offset": offset}
                 if historical:
-                    params.update({"start_date": start_date, "end_date": end_date})
+                    params.update({"from": start_date, "to": end_date})
                 if kind == "ohlcv":
                     params["interval"] = "1d"
 
