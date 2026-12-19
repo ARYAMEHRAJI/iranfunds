@@ -269,28 +269,60 @@ if funds.empty:
     st.stop()
 
 history = load_history()
-menu = st.sidebar.radio("منوی اصلی", [
+menu = st.markdown("""
+<style>
+html, body, [class*="css"], [data-testid="stWidgetLabel"], input, textarea, button {
+    font-family: "Vazirmatn", sans-serif !important;
+    direction: rtl !important; text-align: right;
+}
+[data-testid="stAppViewContainer"], [data-testid="stMain"],
+[data-testid="stMainBlockContainer"] {direction:rtl !important;}
+[data-testid="stSidebar"] {display:none;}
+.block-container {max-width:1500px !important;}
+div[role="radiogroup"] {direction:rtl; gap:12px;}
+.js-plotly-plot, .plot-container {direction:ltr;}
+</style>
+""", unsafe_allow_html=True)
+menu = st.radio("بخش موردنظر", [
     "معرفی سبد سرمایه‌گذاری", "مقایسه صندوق‌ها", "مشاهده تک‌صندوق"
-])
-st.sidebar.caption(f"{len(funds):,} صندوق در پایگاه داده")
+], horizontal=True, label_visibility="collapsed")
+st.caption(f"📊 {len(funds):,} صندوق در پایگاه داده")
 
 if menu == "معرفی سبد سرمایه‌گذاری":
     st.title("ساخت سبد پیشنهادی هوشمند")
     st.write("به شش پرسش پاسخ بده تا ترکیب پیشنهادی با توجه به ریسک، افق زمانی و شرایط تورمی تنظیم شود.")
     with st.form("investor_questions"):
-        q1 = st.selectbox("۱. چه مدت می‌توانی سرمایه‌ات را سرمایه‌گذاری‌شده نگه داری؟",
-                          ["کمتر از ۶ ماه", "۶ تا ۱۲ ماه", "۱ تا ۳ سال", "بیش از ۳ سال"])
-        q2 = st.selectbox("۲. هدف اصلی سرمایه‌گذاری چیست؟",
-                          ["حفظ قدرت خرید", "رشد متعادل سرمایه", "بیشترین رشد بلندمدت"])
-        q3 = st.selectbox("۳. در صورت افت ارزش سبد، چه میزان کاهش را تحمل می‌کنی؟",
-                          ["حداکثر ۵ درصد", "۵ تا ۱۰ درصد", "۱۰ تا ۲۰ درصد", "بیش از ۲۰ درصد"])
-        q4 = st.selectbox("۴. چه زمانی ممکن است به بخش مهمی از پولت نیاز پیدا کنی؟",
-                          ["هر روز", "حداکثر یک ماه", "سه تا شش ماه", "بیش از شش ماه"])
-        q5 = st.selectbox("۵. برای پوشش تورم و کاهش ارزش پول، چقدر تمایل به دارایی‌های ضدتورمی داری؟",
-                          ["کم", "متوسط", "زیاد"])
-        q6 = st.selectbox("۶. تجربه‌ات در سرمایه‌گذاری چقدر است؟",
-                          ["تازه‌کار", "متوسط", "حرفه‌ای"])
-        amount = st.number_input("مبلغ کل سرمایه‌گذاری (ریال)", min_value=0, value=0, step=10000000)
+        st.markdown("#### ۱. افق زمانی سرمایه‌گذاری")
+        q1 = st.radio("چه مدت می‌توانی سرمایه‌ات را سرمایه‌گذاری‌شده نگه داری؟",
+                      ["کمتر از ۶ ماه", "۶ تا ۱۲ ماه", "۱ تا ۳ سال", "بیش از ۳ سال"],
+                      horizontal=True, key="q1", label_visibility="collapsed")
+        st.markdown("#### ۲. هدف اصلی سرمایه‌گذاری")
+        q2 = st.radio("هدفت چیست؟", ["حفظ قدرت خرید", "رشد متعادل سرمایه", "بیشترین رشد بلندمدت"],
+                      horizontal=True, key="q2", label_visibility="collapsed")
+        st.markdown("#### ۳. تحمل افت سرمایه")
+        q3 = st.radio("چه میزان کاهش ارزش را تحمل می‌کنی؟",
+                      ["حداکثر ۵ درصد", "۵ تا ۱۰ درصد", "۱۰ تا ۲۰ درصد", "بیش از ۲۰ درصد"],
+                      horizontal=True, key="q3", label_visibility="collapsed")
+        st.markdown("#### ۴. نیاز به نقدشوندگی")
+        q4 = st.radio("چه زمانی ممکن است به پولت نیاز پیدا کنی؟",
+                      ["هر روز", "حداکثر یک ماه", "سه تا شش ماه", "بیش از شش ماه"],
+                      horizontal=True, key="q4", label_visibility="collapsed")
+        st.markdown("#### ۵. تمایل به پوشش تورم")
+        q5 = st.radio("چقدر به دارایی‌های ضدتورمی تمایل داری؟",
+                      ["کم", "متوسط", "زیاد"], horizontal=True, key="q5",
+                      label_visibility="collapsed")
+        st.markdown("#### ۶. تجربه سرمایه‌گذاری")
+        q6 = st.radio("سطح تجربه‌ات چقدر است؟", ["تازه‌کار", "متوسط", "حرفه‌ای"],
+                      horizontal=True, key="q6", label_visibility="collapsed")
+        def format_amount():
+            raw = "".join(ch for ch in st.session_state.amount_input if ch.isdigit())
+            st.session_state.amount_input = f"{int(raw):,}".replace(",", "٬") if raw else ""
+        if "amount_input" not in st.session_state:
+            st.session_state.amount_input = ""
+        st.text_input("مبلغ سرمایه‌گذاری به تومان", key="amount_input",
+                      placeholder="مثلاً ۵۰٬۰۰۰٬۰۰۰", on_change=format_amount,
+                      help="مبلغ را به تومان وارد کن. جداکننده سه‌رقمی خودکار است.")
+        amount = int("".join(ch for ch in st.session_state.amount_input if ch.isdigit()) or "0")
         submitted = st.form_submit_button("تحلیل پاسخ‌ها و معرفی سبد")
 
     if submitted:
@@ -319,12 +351,14 @@ if menu == "معرفی سبد سرمایه‌گذاری":
             st.plotly_chart(px.bar(portfolio, x="symbol", y="امتیاز", color="نوع دارایی",
                                    text_auto=".1f", title="امتیاز صندوق‌های منتخب از ۱۰۰"),
                             use_container_width=True)
-            st.plotly_chart(px.bar(portfolio, x="symbol", y="سهم پیشنهادی ٪", color="نوع دارایی",
-                                   text_auto=".1f", title="وزن هر صندوق در سبد پیشنهادی"),
+            st.plotly_chart(px.pie(portfolio, names="symbol", values="سهم پیشنهادی ٪",
+                                   hole=0.58, title="وزن هر صندوق در سبد پیشنهادی"),
                             use_container_width=True)
             st.subheader("ترکیب هدف سبد")
             target_df = pd.DataFrame({"نوع دارایی": list(targets), "وزن هدف ٪": list(targets.values())})
-            show_bar(target_df, "نوع دارایی", "وزن هدف ٪", "توزیع هدف میان انواع دارایی")
+            st.plotly_chart(px.pie(target_df, names="نوع دارایی", values="وزن هدف ٪",
+                                   hole=0.58, title="توزیع دارایی‌ها در سبد پیشنهادی"),
+                            use_container_width=True)
             st.subheader("بررسی امتیاز معیارهای هر صندوق")
             chosen = st.selectbox("صندوق مورد بررسی", portfolio["id"].tolist(),
                                   format_func=lambda x: portfolio.loc[portfolio["id"] == x, "name"].iloc[0])
@@ -348,7 +382,7 @@ if menu == "معرفی سبد سرمایه‌گذاری":
                     db.execute("PRAGMA foreign_keys=ON")
                     profile_id = db.execute(
                         "INSERT INTO investor_profiles (risk_level, investment_amount) VALUES (?, ?)",
-                        (RISK_KEYS[risk_level], amount or None)).lastrowid
+                        (RISK_KEYS[risk_level], amount * 10 or None)).lastrowid
                     rec_id = db.execute("INSERT INTO recommendations (profile_id) VALUES (?)",
                                         (profile_id,)).lastrowid
                     for rank, (_, item) in enumerate(portfolio.iterrows(), 1):
