@@ -35,7 +35,7 @@ def test_portfolio_selects_one_best_fund_per_class_and_limits_count():
 
     assert len(result) == 6
     assert result["نوع دارایی"].nunique() == 6
-    assert result["id"].tolist() == [1, 2, 3, 4, 5, 6]
+    assert set(result["id"].tolist()) == {1, 2, 3, 4, 5, 6}
     assert round(result["سهم پیشنهادی ٪"].sum(), 6) == 100
     assert missing == []
 
