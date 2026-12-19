@@ -38,6 +38,7 @@ def load_funds():
                 alloc.deposit_pct AS deposit_pct,
                 alloc.cash_pct AS cash_pct,
                 alloc.other_pct AS other_pct,
+                alloc.top5_pct AS top5_pct,
                 aum.aum AS reported_aum,
                 aum.net_fund_flow AS net_fund_flow,
                 bubble.bubble_pct AS price_bubble_pct
@@ -292,7 +293,7 @@ with st.container():
 with st.container():
     st.divider()
     st.subheader("پیشنهاد سبد سرمایه‌گذاری")
-    st.caption("امتیازها بر اساس رتبه نسبی بازدهی صندوق‌ها در دوره‌های موجود محاسبه می‌شوند.")
+    st.caption("امتیاز نهایی از بازدهی، نوسان، افت قیمت، آلفا و بتا، اندازه صندوق، ترکیب دارایی، حباب و تنوع پرتفوی ساخته می‌شود. معیارهای فاقد داده از محاسبه همان صندوق کنار گذاشته می‌شوند.")
 
     with st.form("recommendation_form"):
         risk_label = st.selectbox(
@@ -325,23 +326,106 @@ with st.container():
         }
         candidates = funds[fund_risk <= risk_limits[risk_label]].copy()
 
-        # بازدهی‌ها را رتبه‌بندی می‌کنیم تا مقیاس دوره‌ها روی هم اثر نگذارد.
-        horizons = {
-            "return_year": 0.40,
-            "return_six_month": 0.30,
-            "return_quarter": 0.20,
-            "return_month": 0.10,
-        }
+        # امتیازها را از چند معیار مستقل می‌سازیم.
         score_total = pd.Series(0.0, index=candidates.index)
         weight_total = pd.Series(0.0, index=candidates.index)
+        component_scores = {}
 
-        for column, weight in horizons.items():
+        def add_score(name, values, weight, higher_is_better=True):
+            values = pd.to_numeric(values, errors="coerce")
+            if higher_is_better:
+                scores = values.rank(pct=True) * 100
+            else:
+                scores = values.rank(ascending=False, pct=True) * 100
+            component_scores[name] = scores
+            score_total.loc[scores.notna()] += scores.dropna() * weight
+            weight_total.loc[scores.notna()] += weight
+
+        # بازدهی چنددوره‌ای
+        return_score = pd.Series(0.0, index=candidates.index)
+        return_weight = pd.Series(0.0, index=candidates.index)
+        for column, weight in {
+            "return_year": 0.35,
+            "return_six_month": 0.30,
+            "return_quarter": 0.20,
+            "return_month": 0.15,
+        }.items():
             values = pd.to_numeric(candidates[column], errors="coerce")
-            ranks = values.rank(pct=True) * 100
-            score_total = score_total + ranks.fillna(0) * weight
-            weight_total = weight_total + values.notna() * weight
+            ranked = values.rank(pct=True) * 100
+            return_score.loc[ranked.notna()] += ranked.dropna() * weight
+            return_weight.loc[ranked.notna()] += weight
+        add_score("امتیاز بازدهی", return_score / return_weight.replace(0, float("nan")), 25)
+
+        # نوسان و افت قیمت از تاریخچه روزانه موجود محاسبه می‌شوند.
+        ids = candidates["investats_id"].dropna().unique().tolist()
+        history = pd.DataFrame()
+        if ids:
+            marks = ",".join("?" for _ in ids)
+            with sqlite3.connect(f"file:{DB_PATH.resolve()}?mode=ro", uri=True) as db:
+                history = pd.read_sql_query(
+                    f"""SELECT asset_id, return_date, close, return_1d
+                        FROM asset_returns
+                        WHERE asset_id IN ({marks})
+                        ORDER BY asset_id, return_date""",
+                    db,
+                    params=ids,
+                )
+
+        volatility = pd.Series(index=candidates.index, dtype=float)
+        drawdown = pd.Series(index=candidates.index, dtype=float)
+        for index, row in candidates.iterrows():
+            fund_history = history[history["asset_id"] == row["investats_id"]].copy()
+            daily = pd.to_numeric(fund_history["return_1d"], errors="coerce").dropna()
+            if len(daily) >= 5:
+                volatility.loc[index] = daily.std()
+            prices = pd.to_numeric(fund_history["close"], errors="coerce").dropna()
+            if len(prices) >= 5:
+                drawdown.loc[index] = ((prices / prices.cummax()) - 1).min() * 100
+
+        add_score("امتیاز نوسان", volatility, 15, False)
+        add_score("امتیاز افت قیمت", drawdown, 10)
+
+        # آلفا و بتا، در صورت معتبر بودن داده
+        add_score("امتیاز آلفا", candidates["alpha_pct"], 10)
+        beta = pd.to_numeric(candidates["beta"], errors="coerce")
+        beta = beta.where(beta.abs() <= 3)
+        beta_targets = {
+            "محافظه‌کار": 0.5,
+            "متوسط": 0.8,
+            "رشدگرا": 1.0,
+            "ریسک‌پذیر": 1.2,
+        }
+        beta_fit = 100 - (beta - beta_targets[risk_label]).abs() * 50
+        add_score("تناسب بتا", beta_fit.clip(0, 100), 10)
+
+        # اندازه صندوق و ترکیب دارایی
+        aum = pd.to_numeric(candidates["reported_aum"], errors="coerce")
+        add_score("اندازه صندوق", aum.clip(lower=0).apply(lambda x: __import__("math").log1p(x)), 10)
+
+        stock_target, fixed_target = {
+            "محافظه‌کار": (10, 80),
+            "متوسط": (35, 55),
+            "رشدگرا": (65, 25),
+            "ریسک‌پذیر": (80, 10),
+        }[risk_label]
+        stock = pd.to_numeric(candidates["stock_pct"], errors="coerce")
+        fixed = (
+            pd.to_numeric(candidates["bond_pct"], errors="coerce")
+            + pd.to_numeric(candidates["deposit_pct"], errors="coerce")
+        )
+        allocation_fit = 100 - (
+            (stock - stock_target).abs() + (fixed - fixed_target).abs()
+        ) / 2
+        add_score("تناسب ترکیب دارایی", allocation_fit.clip(0, 100), 10)
+
+        # حباب زیاد و تمرکز بالای پرتفوی امتیاز را کاهش می‌دهند.
+        bubble = pd.to_numeric(candidates["price_bubble_pct"], errors="coerce").abs()
+        add_score("وضعیت حباب", bubble, 5, False)
+        add_score("تنوع پرتفوی", candidates["top5_pct"], 5, False)
 
         candidates["score"] = score_total / weight_total.replace(0, float("nan"))
+        for name, values in component_scores.items():
+            candidates[name] = values
         candidates = candidates.dropna(subset=["score"])
         candidates = candidates.sort_values("score", ascending=False).head(5)
 
@@ -349,7 +433,7 @@ with st.container():
             st.warning("برای این سطح ریسک، داده بازدهی کافی جهت پیشنهاد وجود ندارد.")
         else:
             candidates["allocation_pct"] = 100 / len(candidates)
-            candidates["reason"] = "رتبه مناسب‌تر بازدهی در دوره‌های موجود و تناسب دسته‌بندی با سطح ریسک"
+            candidates["reason"] = "امتیاز ترکیبی بازدهی، ریسک، آلفا و بتا، اندازه، ترکیب دارایی، حباب و تنوع پرتفوی"
 
             # مشخصات پیشنهاد و صندوق‌های آن را در جداول مرتبط ذخیره می‌کنیم.
             with sqlite3.connect(DB_PATH) as db:
@@ -386,7 +470,7 @@ with st.container():
             st.success(f"سبد پیشنهادی شماره {recommendation_id} ذخیره شد.")
             st.dataframe(
                 candidates[
-                    ["symbol", "name", "category_name", "score", "allocation_pct", "reason"]
+                    ["symbol", "name", "category_name", "score", "امتیاز بازدهی", "امتیاز نوسان", "امتیاز افت قیمت", "امتیاز آلفا", "تناسب بتا", "اندازه صندوق", "تناسب ترکیب دارایی", "وضعیت حباب", "تنوع پرتفوی", "allocation_pct", "reason"]
                 ],
                 use_container_width=True,
                 hide_index=True,
@@ -394,7 +478,16 @@ with st.container():
                     "symbol": "نماد",
                     "name": "نام صندوق",
                     "category_name": "دسته‌بندی",
-                    "score": st.column_config.NumberColumn("امتیاز", format="%.1f"),
+                    "score": st.column_config.NumberColumn("امتیاز کل", format="%.1f"),
+                    "امتیاز بازدهی": st.column_config.NumberColumn("بازدهی", format="%.1f"),
+                    "امتیاز نوسان": st.column_config.NumberColumn("نوسان", format="%.1f"),
+                    "امتیاز افت قیمت": st.column_config.NumberColumn("افت قیمت", format="%.1f"),
+                    "امتیاز آلفا": st.column_config.NumberColumn("آلفا", format="%.1f"),
+                    "تناسب بتا": st.column_config.NumberColumn("تناسب بتا", format="%.1f"),
+                    "اندازه صندوق": st.column_config.NumberColumn("اندازه", format="%.1f"),
+                    "تناسب ترکیب دارایی": st.column_config.NumberColumn("ترکیب دارایی", format="%.1f"),
+                    "وضعیت حباب": st.column_config.NumberColumn("حباب", format="%.1f"),
+                    "تنوع پرتفوی": st.column_config.NumberColumn("تنوع", format="%.1f"),
                     "allocation_pct": st.column_config.NumberColumn("سهم از سبد ٪", format="%.1f%%"),
                     "reason": "دلیل انتخاب",
                 },
