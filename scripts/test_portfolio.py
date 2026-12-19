@@ -4,6 +4,8 @@ import json
 import sys
 from pathlib import Path
 
+import requests
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from iranfunds.api import get_json
 
@@ -16,7 +18,13 @@ params = {
     "offset": 0,
 }
 
-result = get_json("/api/v2/funds/portfolio", params)
+try:
+    result = get_json("/api/v2/funds/portfolio", params)
+except requests.HTTPError as error:
+    print("کد پاسخ:", error.response.status_code)
+    print("متن خطای API:", error.response.text[:4000])
+    raise SystemExit(1)
+
 rows = result.get("data") if isinstance(result, dict) else None
 if not isinstance(rows, list):
     raise ValueError("ساختار پاسخ شامل data[] نیست.")
