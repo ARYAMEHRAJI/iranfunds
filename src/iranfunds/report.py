@@ -166,7 +166,8 @@ def check_data_quality(db_path="data/iranfunds.db"):
 
 DATA_COVERAGE = {
     "تاریخچه روزانه NAV": ["fund_nav"],
-    "مشخصات صندوق‌ها و دسته‌بندی‌ها": ["funds", "fund_categories"],
+    "مشخصات صندوق‌ها": ["funds"],
+    "مشخصات دسته‌بندی صندوق‌ها": ["fund_categories"],
     "بازدهی تاریخی و زنده": ["asset_returns", "asset_returns_live"],
     "آلفا و بتا": ["fund_risk_metrics"],
     "ارزش دارایی صندوق‌ها": ["fund_aum"],
