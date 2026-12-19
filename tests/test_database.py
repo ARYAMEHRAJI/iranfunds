@@ -11,7 +11,7 @@ def test_database_schema_creates_tables(tmp_path, monkeypatch):
             "SELECT name FROM sqlite_master WHERE type='table'"
         )}
         assert {
-            "assets", "asset_cash_flows", "funds", "fund_categories", "fund_metadata",
+            "assets", "asset_cash_flows", "funds", "fund_categories", "fund_category_names", "fund_metadata",
             "fund_website_profiles", "fund_nav", "fund_aum", "fund_risk_metrics",
             "fund_asset_allocations", "fund_portfolio", "fund_portfolio_turnover",
             "fund_price_bubbles", "fund_metal_bubbles", "trading_days",
