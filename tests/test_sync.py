@@ -140,3 +140,27 @@ def test_reference_sync_keeps_first_name_for_duplicate_category_id(tmp_path, mon
     with database.connect() as db:
         assert db.execute("SELECT category_id, name FROM fund_categories").fetchone() == (5, "طلا")
         assert db.execute("SELECT COUNT(*) FROM api_raw_data").fetchone()[0] == 3
+
+
+def test_fund_history_uses_investats_from_and_to_filters(tmp_path, monkeypatch):
+    import iranfunds.database as database
+
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
+    captured = {}
+
+    def fake_get_json(endpoint, params=None):
+        captured["endpoint"] = endpoint
+        captured["params"] = params
+        return {"data": [], "meta": {"has_more": False}}
+
+    monkeypatch.setattr(sync, "get_json", fake_get_json)
+    result = sync.sync_fund_history(
+        "aum", "2026-12-01", "2026-12-15", page_size=10, max_pages=1
+    )
+
+    assert result["status"] == "success"
+    assert captured["endpoint"] == "/api/v2/funds/aum"
+    assert captured["params"]["from"] == "2026-12-01"
+    assert captured["params"]["to"] == "2026-12-15"
+    assert "start_date" not in captured["params"]
+    assert "end_date" not in captured["params"]
