@@ -210,3 +210,74 @@ def test_live_price_bubble_keeps_only_latest_row(tmp_path, monkeypatch):
             (fund_id,),
         ).fetchall()
         assert rows == [("2026-12-19", -0.2)]
+
+
+def test_aum_sync_keeps_only_latest_row_per_fund(tmp_path, monkeypatch):
+    import iranfunds.database as database
+
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
+    database.initialize()
+
+    with database.connect() as db:
+        db.execute(
+            "INSERT INTO funds (investats_id, name) VALUES ('fund:100', 'صندوق آزمایشی')"
+        )
+
+    def fake_get_json(endpoint, params=None):
+        assert endpoint == "/api/v2/funds/aum"
+        return {
+            "data": [
+                {"investats_id": "fund:100", "date": "2026-12-10", "aum": 100},
+                {"investats_id": "fund:100", "date": "2026-12-15", "aum": 150},
+            ],
+            "meta": {"has_more": False},
+        }
+
+    monkeypatch.setattr(sync, "get_json", fake_get_json)
+    result = sync.sync_fund_history(
+        "aum", "2026-12-01", "2026-12-19", page_size=10, max_pages=1
+    )
+
+    assert result["status"] == "success"
+    with database.connect() as db:
+        rows = db.execute(
+            "SELECT report_date, aum FROM fund_aum"
+        ).fetchall()
+        assert rows == [("2026-12-15", 150)]
+
+
+def test_portfolio_uses_start_and_end_date_filters(tmp_path, monkeypatch):
+    import iranfunds.database as database
+
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
+    database.initialize()
+
+    with database.connect() as db:
+        db.execute(
+            "INSERT INTO funds (investats_id, name) VALUES ('fund:100', 'صندوق آزمایشی')"
+        )
+
+    captured = {}
+
+    def fake_get_json(endpoint, params=None):
+        captured["endpoint"] = endpoint
+        captured["params"] = params
+        return {
+            "data": [{
+                "investats_id": "fund:100",
+                "date": "2026-12-15",
+                "holding": "سپرده بانکی",
+                "weight": 12.5,
+            }],
+            "meta": {"has_more": False},
+        }
+
+    monkeypatch.setattr(sync, "get_json", fake_get_json)
+    result = sync.sync_fund_portfolio_data(
+        "portfolio", "2026-12-01", "2026-12-19", page_size=10, max_pages=1
+    )
+
+    assert result["status"] == "success"
+    assert captured["endpoint"] == "/api/v2/funds/portfolio"
+    assert captured["params"]["start_date"] == "2026-12-01"
+    assert captured["params"]["end_date"] == "2026-12-19"
