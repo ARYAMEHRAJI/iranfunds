@@ -250,7 +250,7 @@ def sync_fund_history(kind, start_date, end_date, page_size=100, max_pages=1):
     try:
         offset = 0
         while pages < max_pages:
-            params = {"start_date": start_date, "end_date": end_date,
+            params = {"from": start_date, "to": end_date,
                       "limit": page_size, "offset": offset}
             payload = get_json(endpoint, params=params)
             if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
