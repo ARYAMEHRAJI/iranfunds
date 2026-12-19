@@ -18,8 +18,13 @@ def main():
     print("گزارش پوشش داده‌های پروژه")
     print("-" * 36)
     for item in report:
-        status = "جدول‌ها موجودند" if item["is_available"] else "جدول ناقص است"
-        print(f"{item['section']}: {status}")
+        labels = {
+            "missing_table": "جدول موردنیاز وجود ندارد",
+            "empty": "جدول خالی است",
+            "partial": "بخشی از جدول‌ها داده دارند",
+            "complete": "داده‌ها ثبت شده‌اند",
+        }
+        print(f"{item['section']}: {labels[item['status']]}")
         for table, count in item["tables"].items():
             value = "وجود ندارد" if count is None else f"{count:,} رکورد"
             print(f"  - {table}: {value}")
