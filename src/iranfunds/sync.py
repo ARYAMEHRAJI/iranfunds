@@ -1,5 +1,6 @@
 """دریافت محدود اطلاعات پایه و تاریخی Investats و ذخیره آن در SQLite."""
 import json
+import time
 
 from .api import get_json
 from .database import connect, initialize
@@ -29,25 +30,19 @@ def _save_categories(db, rows):
         name = row.get("name")
         if category_id is None or not name:
             continue
-        old = db.execute(
-            "SELECT name FROM fund_categories WHERE category_id = ?",
-            (category_id,),
-        ).fetchone()
-        # اگر API برای یک شناسه چند عنوان فرستاد، اولین عنوان را نگه می‌داریم.
-        if old and old[0] != name:
-            continue
-        same_name = db.execute(
-            "SELECT category_id FROM fund_categories WHERE name = ?",
-            (name,),
-        ).fetchone()
-        # عنوان تکراری با شناسه دیگر را ذخیره نمی‌کنیم تا کل دریافت متوقف نشود.
-        if same_name and same_name[0] != category_id:
-            continue
+
+        # هر شناسه یک دسته اصلی دارد و نام‌های دیگر در جدول جدا ذخیره می‌شوند.
         db.execute(
             """INSERT INTO fund_categories (category_id, name, fund_count)
                VALUES (?, ?, ?)
                ON CONFLICT(category_id) DO UPDATE SET
-                   name = excluded.name,
+                   fund_count = excluded.fund_count""",
+            (category_id, name, row.get("funds")),
+        )
+        db.execute(
+            """INSERT INTO fund_category_names (category_id, name, fund_count)
+               VALUES (?, ?, ?)
+               ON CONFLICT(category_id, name) DO UPDATE SET
                    fund_count = excluded.fund_count""",
             (category_id, name, row.get("funds")),
         )
@@ -111,7 +106,7 @@ def _save_assets(db, rows):
         )
 
 
-def _sync_endpoint(name, endpoint, page_size, max_pages, asset_types=None):
+def _sync_endpoint(name, endpoint, page_size, max_pages, asset_types=None, pause_seconds=0):
     """یک مسیر را با صفحه‌بندی محدود دریافت می‌کند."""
     received = pages = 0
     has_more_any = False
@@ -147,6 +142,8 @@ def _sync_endpoint(name, endpoint, page_size, max_pages, asset_types=None):
                 if batch:
                     params["investats_id"] = batch
                 payload = get_json(endpoint, params=params)
+                if pause_seconds > 0:
+                    time.sleep(pause_seconds)
                 if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
                     raise ValueError(f"Unexpected response shape from {endpoint}: expected data[]")
                 rows = payload["data"]
@@ -198,7 +195,7 @@ def _sync_endpoint(name, endpoint, page_size, max_pages, asset_types=None):
         }
 
 
-def sync_reference_data(page_size=100, max_pages=1, asset_types=None):
+def sync_reference_data(page_size=100, max_pages=1, asset_types=None, pause_seconds=0):
     """دریافت تعداد محدودی صفحه از دسته‌ها، صندوق‌ها و دارایی‌ها.
 
     به‌صورت پیش‌فرض از هر مسیر فقط یک صفحه دریافت می‌شود.
@@ -213,7 +210,8 @@ def sync_reference_data(page_size=100, max_pages=1, asset_types=None):
     for name in ("categories", "funds", "assets"):
         results.append(
             _sync_endpoint(
-                name, ENDPOINTS[name], page_size, max_pages, asset_types
+                name, ENDPOINTS[name], page_size, max_pages, asset_types,
+                pause_seconds,
             )
         )
     return results
