@@ -328,3 +328,38 @@ CREATE TABLE IF NOT EXISTS asset_cash_flows_live (
     individual_buy_value REAL,
     individual_sell_value REAL
 );
+
+
+-- مشخصات ساده سرمایه‌گذار برای پیشنهاد سبد
+CREATE TABLE IF NOT EXISTS investor_profiles (
+    id INTEGER PRIMARY KEY,
+    risk_level TEXT NOT NULL CHECK (
+        risk_level IN ('conservative', 'moderate', 'growth', 'aggressive')
+    ),
+    investment_amount REAL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- هر بار پیشنهاد سبد یک رکورد مستقل دارد
+CREATE TABLE IF NOT EXISTS recommendations (
+    id INTEGER PRIMARY KEY,
+    profile_id INTEGER NOT NULL REFERENCES investor_profiles(id),
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    method_version TEXT NOT NULL DEFAULT '1'
+);
+
+-- صندوق‌های انتخاب‌شده در هر پیشنهاد
+CREATE TABLE IF NOT EXISTS recommendation_items (
+    recommendation_id INTEGER NOT NULL REFERENCES recommendations(id) ON DELETE CASCADE,
+    fund_id INTEGER NOT NULL REFERENCES funds(id),
+    rank INTEGER NOT NULL,
+    score REAL NOT NULL,
+    allocation_pct REAL,
+    reason TEXT,
+    PRIMARY KEY (recommendation_id, fund_id),
+    UNIQUE (recommendation_id, rank)
+);
+CREATE INDEX IF NOT EXISTS idx_recommendations_profile
+    ON recommendations(profile_id);
+CREATE INDEX IF NOT EXISTS idx_recommendation_items_fund
+    ON recommendation_items(fund_id);
