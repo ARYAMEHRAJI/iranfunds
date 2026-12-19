@@ -193,10 +193,13 @@ def portfolio_targets(risk_level, inflation_hedge, horizon, liquidity):
         targets["درآمد ثابت"] += shift
 
     if horizon == "کمتر از ۶ ماه":
-        shift = min(10, targets["سهامی"] + targets["طلا و کالا"])
-        targets["درآمد ثابت"] += shift
-        targets["سهامی"] *= (1 - shift / max(1, targets["سهامی"] + targets["طلا و کالا"]))
-        targets["طلا و کالا"] *= (1 - shift / max(1, targets["سهامی"] + targets["طلا و کالا"]))
+        original = targets["سهامی"] + targets["طلا و کالا"]
+        shift = min(10, original)
+        if original:
+            factor = (original - shift) / original
+            targets["سهامی"] *= factor
+            targets["طلا و کالا"] *= factor
+            targets["درآمد ثابت"] += shift
     if liquidity == "روزانه":
         shift = min(5, targets["سهامی"])
         targets["سهامی"] -= shift
@@ -274,7 +277,7 @@ if menu == "معرفی سبد سرمایه‌گذاری":
     st.title("ساخت سبد پیشنهادی هوشمند")
     st.write("به شش پرسش پاسخ بده تا ترکیب پیشنهادی با توجه به ریسک، افق زمانی و شرایط تورمی تنظیم شود.")
     with st.form("investor_questions"):
-        q1 = st.selectbox("۱. چه مدت می‌توانی سرمایه‌ات را invested نگه داری؟",
+        q1 = st.selectbox("۱. چه مدت می‌توانی سرمایه‌ات را سرمایه‌گذاری‌شده نگه داری؟",
                           ["کمتر از ۶ ماه", "۶ تا ۱۲ ماه", "۱ تا ۳ سال", "بیش از ۳ سال"])
         q2 = st.selectbox("۲. هدف اصلی سرمایه‌گذاری چیست؟",
                           ["حفظ قدرت خرید", "رشد متعادل سرمایه", "بیشترین رشد بلندمدت"])
@@ -347,12 +350,12 @@ if menu == "معرفی سبد سرمایه‌گذاری":
                         (RISK_KEYS[risk_level], amount or None)).lastrowid
                     rec_id = db.execute("INSERT INTO recommendations (profile_id) VALUES (?)",
                                         (profile_id,)).lastrowid
-                    for rank, item in enumerate(portfolio.itertuples(), 1):
+                    for rank, (_, item) in enumerate(portfolio.iterrows(), 1):
                         db.execute("""INSERT INTO recommendation_items
                             (recommendation_id, fund_id, rank, score, allocation_pct, reason)
                             VALUES (?, ?, ?, ?, ?, ?)""",
-                            (rec_id, int(item.id), rank, float(item.امتیاز),
-                             float(item.سهم_پیشنهادی_٪), "رتبه‌بندی چندمعیاره و تناسب با ترکیب ضدتورمی"))
+                            (rec_id, int(item["id"]), rank, float(item["امتیاز"]),
+                             float(item["سهم پیشنهادی ٪"]), "رتبه‌بندی چندمعیاره و تناسب با ترکیب ضدتورمی"))
                 st.success("سبد پیشنهادی ذخیره شد.")
             except Exception as error:
                 st.caption(f"ذخیره تاریخچه انجام نشد: {error}")
