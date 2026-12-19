@@ -163,3 +163,50 @@ def test_fund_history_uses_start_and_end_date_filters(tmp_path, monkeypatch):
     assert captured["endpoint"] == "/api/v2/funds/aum"
     assert captured["params"]["start_date"] == "2026-12-01"
     assert captured["params"]["end_date"] == "2026-12-15"
+
+
+def test_live_price_bubble_keeps_only_latest_row(tmp_path, monkeypatch):
+    import iranfunds.database as database
+
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
+    database.initialize()
+
+    with database.connect() as db:
+        db.execute(
+            """INSERT INTO funds (investats_id, name)
+               VALUES ('fund:100', 'صندوق آزمایشی')"""
+        )
+        db.execute(
+            """INSERT INTO assets (investats_id, name)
+               VALUES ('fund:100', 'صندوق آزمایشی')"""
+        )
+        fund_id = db.execute("SELECT id FROM funds").fetchone()[0]
+        db.execute(
+            """INSERT INTO fund_price_bubbles (fund_id, bubble_date, bubble_pct)
+               VALUES (?, '2026-12-18', 1.5)""",
+            (fund_id,),
+        )
+
+    def fake_get_json(endpoint, params=None):
+        assert endpoint == "/api/v2/funds/price-bubble/live"
+        assert params["investats_id"] == ["fund:100"]
+        return {
+            "data": [{
+                "investats_id": "fund:100",
+                "symbol": "نماد",
+                "date": "2026-12-19",
+                "bubble": -0.2,
+            }],
+            "meta": {"has_more": False},
+        }
+
+    monkeypatch.setattr(sync, "get_json", fake_get_json)
+    result = sync.sync_market_data("price_bubble_live", page_size=10, max_pages=1)
+
+    assert result["status"] == "success"
+    with database.connect() as db:
+        rows = db.execute(
+            "SELECT bubble_date, bubble_pct FROM fund_price_bubbles WHERE fund_id=?",
+            (fund_id,),
+        ).fetchall()
+        assert rows == [("2026-12-19", -0.2)]
