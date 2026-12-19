@@ -273,6 +273,9 @@ html, body, [class*="css"] {font-family: Vazirmatn, sans-serif;}
 background:linear-gradient(115deg,#172b50,#245b78); margin-bottom:20px;}
 .hero h1 {color:white; font-size:30px; font-weight:800;}
 .hero p {color:#dceaf5; margin:0;}
+div[data-testid="stVerticalBlockBorderWrapper"] {border:1px solid #dce5ef; border-radius:16px; padding:12px 15px; background:rgba(245,248,252,.65); margin:10px 0;}
+div[role="radiogroup"] label {border:1px solid #d5dfeb; border-radius:12px; padding:8px 12px; background:white; margin:3px; min-height:42px;}
+div[role="radiogroup"] label:has(input:checked) {border:1.5px solid #245b78; background:#eaf3f8;}
 </style>
 <div class="hero"><h1>ایران‌فاندز</h1>
 <p>سامانه هوشمند تحلیل، مقایسه و انتخاب صندوق‌های سرمایه‌گذاری ایران</p></div>
@@ -399,8 +402,13 @@ if menu == "معرفی سبد سرمایه‌گذاری":
                 values = pd.to_numeric(scored[column], errors="coerce")
                 if values.notna().sum() < 2 or pd.isna(row.get(column)):
                     continue
+                if column == "beta":
+                    target = {"محافظه‌کار": .5, "متوسط": .8, "رشدگرا": 1.0, "ریسک‌پذیر": 1.2}[risk_level]
+                    values = (100 - (values - target).abs() * 50).clip(0, 100)
+                    higher = True
                 ranks = values.rank(pct=True) * 100 if higher else values.rank(ascending=False, pct=True) * 100
-                parts.append({"معیار": label, "امتیاز معیار از ۱۰۰": float(ranks.loc[chosen])})
+                selected_index = scored.index[scored["id"] == chosen][0]
+                parts.append({"معیار": label, "امتیاز معیار از ۱۰۰": float(ranks.loc[selected_index])})
             criteria_df = pd.DataFrame(parts).sort_values("امتیاز معیار از ۱۰۰", ascending=True)
             if criteria_df.empty:
                 st.warning("برای محاسبه امتیاز معیارها، داده مقایسه‌ای کافی وجود ندارد.")
@@ -550,16 +558,30 @@ elif menu == "مقایسه صندوق‌ها":
                                barmode="group", title="مقایسه نوسان و بیشترین افت تاریخی"),
                         use_container_width=True)
 
-        st.subheader("تنوع پرتفوی")
-        breadth = data[["symbol", "holding_count", "top5_pct", "portfolio_weight"]].melt(
-            id_vars="symbol", var_name="معیار", value_name="مقدار")
-        breadth["معیار"] = breadth["معیار"].map({
-            "holding_count": "تعداد دارایی", "top5_pct": "تمرکز پنج دارایی اول",
-            "portfolio_weight": "مجموع وزن پرتفوی"})
-        breadth = sort_chart(breadth, "symbol", "مقدار")
-        st.plotly_chart(px.bar(breadth, x="symbol", y="مقدار", color="معیار",
-                               barmode="group", title="مقایسه تنوع و تمرکز پرتفوی"),
-                        use_container_width=True)
+        # انتخاب معیار توسط کاربر و نمایش میله‌ای صندوق‌ها کنار هم
+        st.subheader("مقایسه دلخواه یک معیار")
+        st.caption("مثلاً آلفا یا بازدهی شش‌ماهه را انتخاب کن تا میله هر صندوق کنار بقیه دیده شود.")
+        metric_options = {
+            "بازدهی روزانه": "return_1d", "بازدهی هفتگی": "return_week",
+            "بازدهی یک‌ماهه": "return_month", "بازدهی سه‌ماهه": "return_quarter",
+            "بازدهی شش‌ماهه": "return_six_month", "بازدهی یک‌ساله": "return_year",
+            "آلفا": "alpha_pct", "بتا": "beta", "بتای صنعت": "sector_beta",
+            "حباب قیمتی": "price_bubble_pct", "ارزش دارایی": "reported_aum",
+            "جریان خالص صندوق": "net_fund_flow", "گردش پرتفوی": "turnover_pct",
+            "خالص خرید صندوق": "net_purchases", "جریان پول حقیقی": "individual_cash_flow",
+            "تمرکز پنج دارایی اول": "top5_pct", "تعداد دارایی‌های پرتفوی": "holding_count",
+        }
+        chosen_metric = st.selectbox("معیار موردنظر", list(metric_options), key="compare_metric")
+        column = metric_options[chosen_metric]
+        chart_data = data[["symbol", column]].copy()
+        chart_data[column] = pd.to_numeric(chart_data[column], errors="coerce")
+        chart_data = chart_data.dropna(subset=[column]).sort_values(column, ascending=False)
+        if chart_data.empty:
+            st.info("برای این معیار، داده‌ای از صندوق‌های انتخاب‌شده موجود نیست.")
+        else:
+            fig = px.bar(chart_data, x="symbol", y=column, text_auto=".3s", title=f"مقایسه {chosen_metric} صندوق‌ها")
+            fig.update_layout(template="plotly_white", height=420, xaxis_title="صندوق", yaxis_title=chosen_metric, xaxis={"categoryorder": "total descending"}, margin=dict(l=20, r=20, t=60, b=35))
+            st.plotly_chart(fig, use_container_width=True)
     else:
         st.info("برای نمایش نمودارها، حداقل یک صندوق انتخاب کن.")
 
