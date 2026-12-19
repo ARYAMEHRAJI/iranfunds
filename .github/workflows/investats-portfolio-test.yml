@@ -1,0 +1,45 @@
+name: Investats Portfolio Small Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      INVESTATS_BASE_URL: http://5.61.25.227:37088
+      INVESTATS_API_KEY: ${{ secrets.INVESTATS_API_KEY }}
+      INVESTATS_API_SECRET: ${{ secrets.INVESTATS_API_SECRET }}
+      API_TIMEOUT: "30"
+    steps:
+      - name: دریافت کد شاخه برنامه
+        uses: actions/checkout@v4
+        with:
+          ref: app/iranfunds-dashboard
+
+      - name: نصب پایتون
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: نصب کتابخانه‌ها
+        run: pip install requests python-dotenv
+
+      - name: بررسی کلیدها
+        run: |
+          test -n "$INVESTATS_API_KEY"
+          test -n "$INVESTATS_API_SECRET"
+
+      - name: مصرف اعتبار پیش از آزمایش
+        run: python scripts/check_api_usage.py
+
+      - name: آزمایش یک ردیف پرتفوی
+        run: python scripts/test_portfolio.py
+
+      - name: مصرف اعتبار پس از آزمایش
+        if: always()
+        run: python scripts/check_api_usage.py
