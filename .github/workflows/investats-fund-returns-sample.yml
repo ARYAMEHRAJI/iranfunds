@@ -18,6 +18,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          ref: app/iranfunds-dashboard
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -32,14 +34,16 @@ jobs:
           test -n "$INVESTATS_API_KEY" || (echo "Missing INVESTATS_API_KEY" && exit 1)
           test -n "$INVESTATS_API_SECRET" || (echo "Missing INVESTATS_API_SECRET" && exit 1)
 
-      - name: Request one fund return row
+      - name: Get one fund and its return
         run: python scripts/sample_fund_returns.py
 
-      - name: Save sample response
+      - name: Save sample responses
         uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: fund-returns-sample
-          path: data/fund-returns-sample.json
+          name: investats-fund-sample
+          path: |
+            data/fund-sample.json
+            data/fund-returns-sample.json
           if-no-files-found: warn
           retention-days: 7
