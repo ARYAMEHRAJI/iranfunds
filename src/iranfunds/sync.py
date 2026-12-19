@@ -980,6 +980,8 @@ def sync_selected_data(kind, start_date=None, end_date=None, page_size=500, max_
                     params["end_date"] = end_date
 
                 payload = get_json(endpoint, params=params)
+                if pause_seconds > 0:
+                    time.sleep(pause_seconds)
                 if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
                     raise ValueError(f"ساختار پاسخ {endpoint} معتبر نیست.")
                 rows = payload["data"]
