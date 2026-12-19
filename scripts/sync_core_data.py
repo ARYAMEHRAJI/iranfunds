@@ -20,6 +20,7 @@ def main():
         ("returns", args.start_date, args.end_date, 3),
         ("returns_live", None, None, 1),
     ]
+    metrics = ["alpha_beta", "sector_beta", "asset_allocation"]
 
     for number, (kind, start, end, max_pages) in enumerate(kinds, 1):
         command = [
@@ -32,6 +33,22 @@ def main():
             command += ["--start-date", start, "--end-date", end]
 
         print(f"\nمرحله {number} از {len(kinds)}: {kind}", flush=True)
+        result = subprocess.run(command, check=False)
+        if result.returncode:
+            raise SystemExit(result.returncode)
+
+    # دریافت آلفا، بتا و ترکیب دارایی با یک درخواست محدود برای هر بخش
+    for kind in metrics:
+        command = [
+            sys.executable, "scripts/sync_fund_metrics.py",
+            "--kind", kind,
+            "--start-date", args.start_date,
+            "--end-date", args.end_date,
+            "--page-size", str(args.page_size),
+            "--max-pages", "1",
+            "--pause-seconds", str(args.pause_seconds),
+        ]
+        print(f"\nدریافت شاخص تحلیلی: {kind}", flush=True)
         result = subprocess.run(command, check=False)
         if result.returncode:
             raise SystemExit(result.returncode)
