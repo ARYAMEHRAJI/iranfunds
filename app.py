@@ -423,14 +423,16 @@ with st.container():
         add_score("وضعیت حباب", bubble, 5, False)
         add_score("تنوع پرتفوی", candidates["top5_pct"], 5, False)
 
+        candidates["score_coverage"] = weight_total
         candidates["score"] = score_total / weight_total.replace(0, float("nan"))
         for name, values in component_scores.items():
             candidates[name] = values
         candidates = candidates.dropna(subset=["score"])
+        candidates = candidates[candidates["score_coverage"] >= 50]
         candidates = candidates.sort_values("score", ascending=False).head(5)
 
         if candidates.empty:
-            st.warning("برای این سطح ریسک، داده بازدهی کافی جهت پیشنهاد وجود ندارد.")
+            st.warning("برای این سطح ریسک، اطلاعات کافی از چند معیار مختلف وجود ندارد. ابتدا داده‌های صندوق‌ها باید کامل‌تر شوند.")
         else:
             candidates["allocation_pct"] = 100 / len(candidates)
             candidates["reason"] = "امتیاز ترکیبی بازدهی، ریسک، آلفا و بتا، اندازه، ترکیب دارایی، حباب و تنوع پرتفوی"
@@ -470,7 +472,7 @@ with st.container():
             st.success(f"سبد پیشنهادی شماره {recommendation_id} ذخیره شد.")
             st.dataframe(
                 candidates[
-                    ["symbol", "name", "category_name", "score", "امتیاز بازدهی", "امتیاز نوسان", "امتیاز افت قیمت", "امتیاز آلفا", "تناسب بتا", "اندازه صندوق", "تناسب ترکیب دارایی", "وضعیت حباب", "تنوع پرتفوی", "allocation_pct", "reason"]
+                    ["symbol", "name", "category_name", "score", "score_coverage", "امتیاز بازدهی", "امتیاز نوسان", "امتیاز افت قیمت", "امتیاز آلفا", "تناسب بتا", "اندازه صندوق", "تناسب ترکیب دارایی", "وضعیت حباب", "تنوع پرتفوی", "allocation_pct", "reason"]
                 ],
                 use_container_width=True,
                 hide_index=True,
@@ -479,6 +481,7 @@ with st.container():
                     "name": "نام صندوق",
                     "category_name": "دسته‌بندی",
                     "score": st.column_config.NumberColumn("امتیاز کل", format="%.1f"),
+                    "score_coverage": st.column_config.NumberColumn("پوشش داده ٪", format="%.0f%%"),
                     "امتیاز بازدهی": st.column_config.NumberColumn("بازدهی", format="%.1f"),
                     "امتیاز نوسان": st.column_config.NumberColumn("نوسان", format="%.1f"),
                     "امتیاز افت قیمت": st.column_config.NumberColumn("افت قیمت", format="%.1f"),
