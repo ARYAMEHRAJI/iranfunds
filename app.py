@@ -646,9 +646,16 @@ elif menu == "مقایسه صندوق‌ها":
                                title="مقایسه اندازه و جریان نقدینگی"), use_container_width=True)
 
         st.subheader("امتیاز چندمعیاره")
-        compare_risk = st.selectbox("سطح ریسک مبنای امتیازدهی",
-                                    ["محافظه‌کار", "متوسط", "رشدگرا", "ریسک‌پذیر"],
-                                    index=1, key="compare_risk")
+        with st.form("compare_risk_form"):
+            compare_risk_input = st.selectbox(
+                "سطح ریسک مبنای امتیازدهی",
+                ["محافظه‌کار", "متوسط", "رشدگرا", "ریسک‌پذیر"],
+                index=1, key="compare_risk_input"
+            )
+            apply_risk = st.form_submit_button("به‌روزرسانی امتیازها")
+        if apply_risk:
+            st.session_state["compare_risk_selected"] = compare_risk_input
+        compare_risk = st.session_state.get("compare_risk_selected", "متوسط")
         scored = score_funds(funds, history, compare_risk)
         scores = data[["id", "symbol"]].merge(scored[["id", "امتیاز", "پوشش داده ٪"]], on="id")
         scores = scores.sort_values("امتیاز", ascending=False)
