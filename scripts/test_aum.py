@@ -10,8 +10,8 @@ import requests
 
 endpoint = "/api/v2/funds/aum"
 params = {
-    "from": "2026-11-19",
-    "to": "2026-12-17",
+    "start_date": "2026-11-19",
+    "end_date": "2026-12-17",
     "limit": 1,
     "offset": 0,
 }
