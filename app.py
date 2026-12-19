@@ -410,7 +410,7 @@ if menu == "معرفی سبد سرمایه‌گذاری":
             if missing:
                 st.warning("برای این گروه‌ها صندوق واجد شرایط با داده کافی پیدا نشد: " + "، ".join(missing))
             if amount > 0:
-                portfolio["مبلغ پیشنهادی (ریال)"] = portfolio["سهم پیشنهادی ٪"] * amount / 100
+                portfolio["مبلغ پیشنهادی (تومان)"] = portfolio["سهم پیشنهادی ٪"] * amount / 100
             # ثبت پیشنهاد در پایگاه داده
             try:
                 with sqlite3.connect(DB_PATH) as db:
