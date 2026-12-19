@@ -1,7 +1,9 @@
-"""یک نمونه بسیار کوچک از بازدهی صندوق‌ها می‌گیرد."""
+"""یک نمونه بسیار کوچک از بازدهی دارایی‌ها می‌گیرد."""
 import json
 import sys
 from pathlib import Path
+
+import requests
 
 # مسیر پوشه کدهای پروژه را اضافه می‌کنیم.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
@@ -13,14 +15,22 @@ def main():
     # این مسیر طبق اعلام ارائه‌دهنده رایگان است.
     before = get_json("/api/v2/account/usage")
 
-    # فقط یک ردیف از بازدهی صندوق‌ها، در یک بازه کوتاه
+    # مسیر و نام پارامترها مطابق مستندات پروژه اصلاح شده‌اند.
     params = {
-        "from": "2026-12-18",
-        "to": "2026-12-19",
+        "start_date": "2026-12-18",
+        "end_date": "2026-12-19",
         "limit": 1,
         "offset": 0,
     }
-    result = get_json("/api/v2/funds/returns", params=params)
+
+    try:
+        # بازدهی تاریخی دارایی‌ها از این مسیر دریافت می‌شود.
+        result = get_json("/api/v2/returns", params=params)
+    except requests.HTTPError as error:
+        # متن خطای سرور را چاپ می‌کنیم تا خطای بعدی قابل تشخیص باشد.
+        print("کد خطای API:", error.response.status_code)
+        print("پاسخ API:", error.response.text[:1000])
+        raise
 
     # پاسخ خام را برای بررسی ساختار نگه می‌داریم.
     Path("data").mkdir(exist_ok=True)
