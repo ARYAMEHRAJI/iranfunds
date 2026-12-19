@@ -236,6 +236,17 @@ def make_portfolio(scored, targets):
     return result, missing
 
 
+def sort_chart(data, category, value):
+    """مرتب‌سازی دسته‌ها بر اساس بیشترین مقدار قدرمطلق."""
+    if data.empty or category not in data.columns or value not in data.columns:
+        return data
+    order = (data.assign(_sort=pd.to_numeric(data[value], errors="coerce").abs())
+             .groupby(category)["_sort"].max().sort_values(ascending=False).index.tolist())
+    data = data.copy()
+    data[category] = pd.Categorical(data[category], categories=order, ordered=True)
+    return data.sort_values(category)
+
+
 def show_bar(data, x, y, title, color=None, horizontal=False):
     if data.empty or y not in data.columns:
         st.info("برای این نمودار داده کافی وجود ندارد.")
@@ -243,7 +254,11 @@ def show_bar(data, x, y, title, color=None, horizontal=False):
     fig = px.bar(data, x=y if horizontal else x, y=x if horizontal else y,
                  color=color, title=title, orientation="h" if horizontal else "v",
                  text_auto=".2s")
-    fig.update_layout(template="plotly_white", height=360, margin=dict(l=20, r=20, t=55, b=30))
+    if horizontal:
+        fig.update_layout(yaxis={"categoryorder": "total ascending"})
+    else:
+        fig.update_layout(xaxis={"categoryorder": "total descending"})
+    fig.update_layout(template="plotly_white", height=390, margin=dict(l=20, r=20, t=55, b=30))
     st.plotly_chart(fig, use_container_width=True)
 
 
@@ -363,15 +378,35 @@ if menu == "معرفی سبد سرمایه‌گذاری":
             chosen = st.selectbox("صندوق مورد بررسی", portfolio["id"].tolist(),
                                   format_func=lambda x: portfolio.loc[portfolio["id"] == x, "name"].iloc[0])
             row = scored[scored["id"] == chosen].iloc[0]
+            # تبدیل معیارهای ناهم‌واحد به امتیاز نسبی صفر تا صد
             parts = []
-            for label, column in [("بازدهی", "return_year"), ("آلفا", "alpha_pct"),
-                                  ("نوسان", "نوسان تاریخی"), ("افت تاریخی", "بیشترین افت ٪"),
-                                  ("بتا", "beta"), ("اندازه دارایی", "reported_aum"),
-                                  ("حباب", "price_bubble_pct"), ("تنوع پرتفوی", "top5_pct")]:
-                value = pd.to_numeric(row.get(column), errors="coerce")
-                if pd.notna(value):
-                    parts.append({"معیار": label, "مقدار": value})
-            show_bar(pd.DataFrame(parts), "معیار", "مقدار", f"شاخص‌های صندوق {row['name']}")
+            criteria = [
+                ("بازدهی", "return_year", True),
+                ("آلفا", "alpha_pct", True),
+                ("نوسان", "نوسان تاریخی", False),
+                ("افت تاریخی", "بیشترین افت ٪", True),
+                ("بتا", "beta", True),
+                ("اندازه دارایی", "reported_aum", True),
+                ("حباب", "price_bubble_pct", False),
+                ("تمرکز پنج دارایی اول", "top5_pct", False),
+            ]
+            for label, column, higher in criteria:
+                if column not in scored.columns:
+                    continue
+                values = pd.to_numeric(scored[column], errors="coerce")
+                if values.notna().sum() < 2 or pd.isna(row.get(column)):
+                    continue
+                ranks = values.rank(pct=True) * 100 if higher else values.rank(ascending=False, pct=True) * 100
+                parts.append({"معیار": label, "امتیاز معیار از ۱۰۰": float(ranks.loc[chosen])})
+            criteria_df = pd.DataFrame(parts).sort_values("امتیاز معیار از ۱۰۰", ascending=True)
+            if criteria_df.empty:
+                st.warning("برای محاسبه امتیاز معیارها، داده مقایسه‌ای کافی وجود ندارد.")
+            else:
+                fig = px.bar(criteria_df, x="امتیاز معیار از ۱۰۰", y="معیار",
+                             orientation="h", text_auto=".1f",
+                             title=f"امتیاز نرمال‌شده معیارهای {row['name']}")
+                fig.update_layout(xaxis_range=[0, 100], yaxis={"categoryorder": "total ascending"})
+                st.plotly_chart(fig, use_container_width=True)
             if missing:
                 st.warning("برای این گروه‌ها صندوق واجد شرایط با داده کافی پیدا نشد: " + "، ".join(missing))
             if amount > 0:
@@ -434,6 +469,7 @@ elif menu == "مقایسه صندوق‌ها":
         alloc["نوع دارایی"] = alloc["نوع دارایی"].map({"stock_pct": "سهام",
             "bond_pct": "اوراق", "deposit_pct": "سپرده", "cash_pct": "وجه نقد",
             "other_pct": "سایر"})
+        alloc = sort_chart(alloc, "symbol", "درصد")
         st.plotly_chart(px.bar(alloc, x="symbol", y="درصد", color="نوع دارایی",
                                title="مقایسه ترکیب دارایی"), use_container_width=True)
 
@@ -442,6 +478,7 @@ elif menu == "مقایسه صندوق‌ها":
             id_vars="symbol", var_name="معیار", value_name="مقدار")
         size["معیار"] = size["معیار"].map({"reported_aum": "ارزش دارایی",
             "net_fund_flow": "جریان خالص صندوق", "individual_cash_flow": "جریان پول حقیقی"})
+        size = sort_chart(size, "symbol", "مقدار")
         st.plotly_chart(px.bar(size, x="symbol", y="مقدار", color="معیار", barmode="group",
                                title="مقایسه اندازه و جریان نقدینگی"), use_container_width=True)
 
@@ -451,6 +488,7 @@ elif menu == "مقایسه صندوق‌ها":
                                     index=1, key="compare_risk")
         scored = score_funds(funds, history, compare_risk)
         scores = data[["id", "symbol"]].merge(scored[["id", "امتیاز", "پوشش داده ٪"]], on="id")
+        scores = scores.sort_values("امتیاز", ascending=False)
         st.plotly_chart(px.bar(scores, x="symbol", y="امتیاز", text_auto=".1f",
                                title="امتیاز کلی هر صندوق از ۱۰۰"), use_container_width=True)
 
@@ -459,6 +497,7 @@ elif menu == "مقایسه صندوق‌ها":
             id_vars="symbol", var_name="معیار", value_name="درصد")
         turnover["معیار"] = turnover["معیار"].map({
             "turnover_pct": "گردش پرتفوی", "gross_turnover_pct": "گردش ناخالص"})
+        turnover = sort_chart(turnover, "symbol", "درصد")
         st.plotly_chart(px.bar(turnover, x="symbol", y="درصد", color="معیار",
                                barmode="group", title="مقایسه گردش پرتفوی"),
                         use_container_width=True)
@@ -470,6 +509,7 @@ elif menu == "مقایسه صندوق‌ها":
         flows["معیار"] = flows["معیار"].map({
             "individual_cash_flow": "جریان خالص حقیقی",
             "individual_buy_value": "خرید حقیقی", "individual_sell_value": "فروش حقیقی"})
+        flows = sort_chart(flows, "symbol", "مقدار")
         st.plotly_chart(px.bar(flows, x="symbol", y="مقدار", color="معیار",
                                barmode="group", title="مقایسه جریان پول حقیقی"),
                         use_container_width=True)
@@ -480,6 +520,7 @@ elif menu == "مقایسه صندوق‌ها":
         breadth["معیار"] = breadth["معیار"].map({
             "holding_count": "تعداد دارایی", "top5_pct": "تمرکز پنج دارایی اول",
             "portfolio_weight": "مجموع وزن پرتفوی"})
+        breadth = sort_chart(breadth, "symbol", "مقدار")
         st.plotly_chart(px.bar(breadth, x="symbol", y="مقدار", color="معیار",
                                barmode="group", title="مقایسه تنوع و تمرکز پرتفوی"),
                         use_container_width=True)
