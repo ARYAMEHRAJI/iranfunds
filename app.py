@@ -39,7 +39,8 @@ def load_funds():
                 alloc.cash_pct AS cash_pct,
                 alloc.other_pct AS other_pct,
                 aum.aum AS reported_aum,
-                aum.net_fund_flow AS net_fund_flow
+                aum.net_fund_flow AS net_fund_flow,
+                bubble.bubble_pct AS price_bubble_pct
             FROM funds f
             LEFT JOIN asset_returns_live l ON l.asset_id = f.investats_id
             LEFT JOIN (
@@ -80,6 +81,13 @@ def load_funds():
                     FROM fund_asset_allocations GROUP BY fund_id
                 ) x ON x.fund_id = a.fund_id AND x.last_date = a.report_date
             ) alloc ON alloc.fund_id = f.id
+            LEFT JOIN (
+                SELECT b.* FROM fund_price_bubbles b
+                JOIN (
+                    SELECT fund_id, MAX(bubble_date) AS last_date
+                    FROM fund_price_bubbles GROUP BY fund_id
+                ) x ON x.fund_id = b.fund_id AND x.last_date = b.bubble_date
+            ) bubble ON bubble.fund_id = f.id
             LEFT JOIN (
                 SELECT a.* FROM fund_aum a
                 JOIN (
@@ -173,6 +181,7 @@ def show_table(data):
         "return_month", "return_quarter", "return_six_month", "return_year",
         "alpha_pct", "beta", "sector_beta", "stock_pct", "bond_pct",
         "deposit_pct", "cash_pct", "other_pct", "reported_aum", "net_fund_flow",
+        "price_bubble_pct",
     ]
     config = {
         "symbol": "نماد",
