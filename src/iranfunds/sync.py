@@ -517,7 +517,7 @@ def sync_fund_website_nav(start_date, end_date, page_size=100, max_pages=1):
 
 # دریافت ترکیب کلی و جزئی دارایی‌های صندوق‌ها
 # دریافت ریسک و ترکیب دارایی صندوق‌ها
-def sync_fund_metrics(kind, start_date, end_date, page_size=100, max_pages=1):
+def sync_fund_metrics(kind, start_date, end_date, page_size=100, max_pages=1, pause_seconds=0):
     """آلفا، بتا یا تخصیص دارایی صندوق‌ها را در بازه محدود ذخیره می‌کند."""
     from datetime import date
 
@@ -561,6 +561,8 @@ def sync_fund_metrics(kind, start_date, end_date, page_size=100, max_pages=1):
                 "limit": page_size, "offset": offset,
             }
             payload = get_json(endpoint, params=params)
+            if pause_seconds > 0:
+                time.sleep(pause_seconds)
             if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
                 raise ValueError("ساختار پاسخ اطلاعات ریسک صندوق‌ها معتبر نیست.")
 
