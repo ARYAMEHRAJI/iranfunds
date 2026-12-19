@@ -409,6 +409,10 @@ h2, h3 { color:#1d3b5b !important; font-weight:700 !important; }
 }
 hr { border-color:#dfe7ef !important; }
 @media (max-width: 700px) {
+    [data-testid="stHorizontalBlock"] { flex-wrap:wrap !important; }
+    [data-testid="stHorizontalBlock"] > div {
+        min-width:100% !important; width:100% !important; flex:1 1 100% !important;
+    }
     [data-testid="stMainBlockContainer"] { padding:1rem .8rem 2rem !important; }
     .hero { padding:23px 20px; border-radius:18px; }
     .hero h1 { font-size:25px; }
@@ -864,17 +868,19 @@ else:
     row = funds[funds["id"] == fund_id].iloc[0]
     st.subheader(f"{row['name']} ({row['symbol'] or 'بدون نماد'})")
 
-    cols = st.columns(4)
-    cols[0].metric("دسته‌بندی", str(row["category_name"]))
-    cols[1].metric(
-        "ارزش دارایی",
-        f"{row['reported_aum']:,.0f}" if pd.notna(row["reported_aum"]) else "ناموجود"
-    )
-    cols[2].metric(
-        "بازدهی یک‌ساله",
-        f"{row['return_year']:.2f}٪" if pd.notna(row["return_year"]) else "ناموجود"
-    )
-    cols[3].metric("بتا", f"{row['beta']:.2f}" if pd.notna(row["beta"]) else "ناموجود")
+    cols = st.columns(2)
+    with cols[0]:
+        st.metric("دسته‌بندی", str(row["category_name"]))
+        st.metric(
+            "ارزش دارایی",
+            f"{row['reported_aum']:,.0f}" if pd.notna(row["reported_aum"]) else "ناموجود"
+        )
+    with cols[1]:
+        st.metric(
+            "بازدهی یک‌ساله",
+            f"{row['return_year']:.2f}٪" if pd.notna(row["return_year"]) else "ناموجود"
+        )
+        st.metric("بتا", f"{row['beta']:.2f}" if pd.notna(row["beta"]) else "ناموجود")
 
     single_score = score_funds(funds, history, profile)
     score_row = single_score[single_score["id"] == fund_id].iloc[0]
