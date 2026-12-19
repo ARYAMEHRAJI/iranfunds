@@ -30,7 +30,7 @@ def make_portfolio(scored, targets, min_coverage=35, max_funds=6):
     missing = [name for name, weight in targets.items()
                if weight > 0 and name not in active]
 
-    if not active:
+    if len(active) < 2:
         return pd.DataFrame(), missing
 
     total_weight = sum(active.values())
