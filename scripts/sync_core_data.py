@@ -13,18 +13,20 @@ def main():
     parser.add_argument("--pause-seconds", type=float, default=15)
     args = parser.parse_args()
 
+    # تقویم معاملاتی فعلاً از دسترس کلید فعلی خارج است.
+    # برای بازدهی سه صفحه از هر گروه صندوق دریافت می‌کنیم.
     kinds = [
-        ("metadata", None, None),
-        ("returns", args.start_date, args.end_date),
-        ("returns_live", None, None),
-        ("trading_days", args.start_date, args.end_date),
+        ("metadata", None, None, 1),
+        ("returns", args.start_date, args.end_date, 3),
+        ("returns_live", None, None, 1),
     ]
 
-    for number, (kind, start, end) in enumerate(kinds, 1):
+    for number, (kind, start, end, max_pages) in enumerate(kinds, 1):
         command = [
             sys.executable, "scripts/sync_selected_data.py",
             "--kind", kind, "--page-size", str(args.page_size),
-            "--max-pages", "1", "--pause-seconds", str(args.pause_seconds),
+            "--max-pages", str(max_pages),
+            "--pause-seconds", str(args.pause_seconds),
         ]
         if start:
             command += ["--start-date", start, "--end-date", end]
@@ -34,7 +36,7 @@ def main():
         if result.returncode:
             raise SystemExit(result.returncode)
 
-    print("\\nدریافت داده‌های اصلی پایان یافت.", flush=True)
+    print("\nدریافت داده‌های اصلی پایان یافت.", flush=True)
 
 
 if __name__ == "__main__":
