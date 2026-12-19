@@ -7,9 +7,17 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import plotly.express as px
+import plotly.io as pio
 import streamlit as st
 
 from iranfunds.recommendation import make_portfolio, score_breakdown
+
+pio.templates["iranfunds"] = pio.templates["plotly_white"]
+pio.templates["iranfunds"].layout.font = dict(family="Vazirmatn", size=13, color="#26384d")
+pio.templates["iranfunds"].layout.title = dict(x=1, xanchor="right")
+pio.templates["iranfunds"].layout.paper_bgcolor = "rgba(0,0,0,0)"
+pio.templates["iranfunds"].layout.plot_bgcolor = "rgba(0,0,0,0)"
+px.defaults.template = "iranfunds"
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 
@@ -135,6 +143,7 @@ def risk_metrics(funds, history):
     return pd.DataFrame.from_dict(result, orient="index")
 
 
+@st.cache_data
 def score_funds(funds, history, risk_level):
     data = funds.copy().set_index("id")
     data = data.join(risk_metrics(funds, history))
@@ -261,7 +270,7 @@ def show_bar(data, x, y, title, color=None, horizontal=False):
         fig.update_layout(yaxis={"categoryorder": "total ascending"})
     else:
         fig.update_layout(xaxis={"categoryorder": "total descending"})
-    fig.update_layout(template="plotly_white", height=390, margin=dict(l=20, r=20, t=55, b=30))
+    fig.update_layout(template="iranfunds", height=390, margin=dict(l=20, r=20, t=55, b=30))
     st.plotly_chart(fig, use_container_width=True)
 
 
