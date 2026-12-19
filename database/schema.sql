@@ -15,8 +15,16 @@ CREATE INDEX IF NOT EXISTS idx_assets_type ON assets(asset_type);
 
 CREATE TABLE IF NOT EXISTS fund_categories (
     category_id INTEGER PRIMARY KEY,
-    name TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
     fund_count INTEGER
+);
+
+-- نام‌های جایگزین یک دسته‌بندی را بدون حذف نام اصلی نگه می‌داریم.
+CREATE TABLE IF NOT EXISTS fund_category_names (
+    category_id INTEGER NOT NULL REFERENCES fund_categories(category_id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    fund_count INTEGER,
+    PRIMARY KEY (category_id, name)
 );
 
 CREATE TABLE IF NOT EXISTS funds (
