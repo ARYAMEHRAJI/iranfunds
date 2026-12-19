@@ -266,16 +266,78 @@ st.set_page_config(page_title="ایران‌فاندز", page_icon="📊", layou
 st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap');
-html, body, [class*="css"] {font-family: Vazirmatn, sans-serif;}
-[data-testid="stAppViewContainer"] {direction: rtl;}
-.block-container {max-width: 1400px; padding-top: 1.5rem;}
-.hero {padding:25px 28px; border-radius:18px; color:white;
-background:linear-gradient(115deg,#172b50,#245b78); margin-bottom:20px;}
-.hero h1 {color:white; font-size:30px; font-weight:800;}
-.hero p {color:#dceaf5; margin:0;}
-div[data-testid="stVerticalBlockBorderWrapper"] {border:1px solid #dce5ef; border-radius:16px; padding:12px 15px; background:rgba(245,248,252,.65); margin:10px 0;}
-div[role="radiogroup"] label {border:1px solid #d5dfeb; border-radius:12px; padding:8px 12px; background:white; margin:3px; min-height:42px;}
-div[role="radiogroup"] label:has(input:checked) {border:1.5px solid #245b78; background:#eaf3f8;}
+
+/* راست‌چین‌سازی سراسری صفحه و اجزای استریملیت */
+html, body, [class*="css"], [data-testid="stAppViewContainer"],
+[data-testid="stMain"], [data-testid="stMainBlockContainer"],
+[data-testid="stWidgetLabel"], input, textarea, button {
+    font-family: "Vazirmatn", sans-serif !important;
+}
+html, body, [data-testid="stAppViewContainer"], [data-testid="stMain"],
+[data-testid="stMainBlockContainer"], [data-testid="stVerticalBlock"],
+[data-testid="stHorizontalBlock"], [data-testid="stWidgetLabel"],
+[data-testid="stMarkdown"], [data-testid="stText"], label,
+.stSelectbox, .stRadio, .stNumberInput, .stTextInput {
+    direction: rtl !important;
+    text-align: right !important;
+}
+[data-testid="stSidebar"] {display:none !important;}
+.block-container {max-width:1450px !important; padding:2rem 2.2rem 3rem !important;}
+[data-testid="stAppViewContainer"] {
+    background:linear-gradient(145deg,#f5f8fc 0%,#edf3f8 55%,#f8fafc 100%);
+}
+[data-testid="stHeader"] {background:transparent;}
+h1,h2,h3,h4,p,li {text-align:right; direction:rtl;}
+h1 {color:#142b4a !important; font-weight:800 !important;}
+h2,h3 {color:#1d3d60 !important; font-weight:700 !important;}
+p, label, [data-testid="stCaptionContainer"] {color:#34445a;}
+.hero {
+    padding:30px 34px; border-radius:22px; color:white; text-align:right;
+    background:linear-gradient(120deg,#102746 0%,#1d4b70 58%,#26728a 100%);
+    margin:0 0 24px; box-shadow:0 12px 32px rgba(20,48,78,.16);
+}
+.hero h1 {color:white !important; font-size:32px; font-weight:800; margin:0 0 8px;}
+.hero p {color:#e1edf7; margin:0; font-size:15px;}
+div[data-testid="stVerticalBlockBorderWrapper"] {
+    border:1px solid #d9e4ef !important; border-radius:18px !important;
+    padding:15px 18px !important; background:rgba(255,255,255,.92) !important;
+    margin:12px 0 !important; box-shadow:0 5px 18px rgba(25,55,85,.045);
+}
+div[role="radiogroup"] {
+    direction:rtl !important; display:flex; flex-wrap:wrap; gap:9px !important;
+}
+div[role="radiogroup"] label {
+    direction:rtl !important; text-align:right !important;
+    border:1px solid #d6e1ec !important; border-radius:13px !important;
+    padding:9px 14px !important; background:#f8fafc !important;
+    margin:2px !important; min-height:42px; transition:all .15s ease;
+}
+div[role="radiogroup"] label:has(input:checked) {
+    border:1.5px solid #24718a !important; background:#e8f4f7 !important;
+    color:#123d55 !important; box-shadow:0 2px 8px rgba(36,113,138,.10);
+}
+[data-testid="stSelectbox"] > label, [data-testid="stRadio"] > label,
+[data-testid="stNumberInput"] > label {font-weight:700; color:#1d3d60;}
+[data-baseweb="select"] > div {
+    direction:rtl !important; text-align:right !important;
+    border-radius:12px !important; border-color:#cbd8e5 !important;
+    background:#fff !important;
+}
+[data-baseweb="popover"], [role="listbox"], [role="option"] {
+    direction:rtl !important; text-align:right !important;
+}
+[data-testid="stMetric"] {
+    direction:rtl; text-align:right; background:#fff;
+    border:1px solid #dce6ef; border-radius:15px;
+    padding:14px 16px; box-shadow:0 4px 14px rgba(20,48,78,.04);
+}
+[data-testid="stMetricLabel"], [data-testid="stMetricValue"] {text-align:right !important;}
+[data-testid="stPlotlyChart"], .js-plotly-plot, .plot-container {direction:ltr !important;}
+[data-testid="stAlert"] {direction:rtl; text-align:right; border-radius:13px;}
+.stButton button {
+    direction:rtl; border-radius:12px; font-family:"Vazirmatn",sans-serif;
+}
+hr {border-color:#dce5ee !important;}
 </style>
 <div class="hero"><h1>ایران‌فاندز</h1>
 <p>سامانه هوشمند تحلیل، مقایسه و انتخاب صندوق‌های سرمایه‌گذاری ایران</p></div>
