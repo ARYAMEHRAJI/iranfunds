@@ -702,6 +702,8 @@ def sync_fund_flow_data(kind, start_date, end_date, page_size=100, max_pages=1):
                 params = {"investats_id": batch, "from": start_date,
                           "to": end_date, "limit": page_size, "offset": offset}
                 payload = get_json(endpoint, params=params)
+                if pause_seconds > 0:
+                    time.sleep(pause_seconds)
                 if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
                     raise ValueError("ساختار پاسخ جریان نقدینگی معتبر نیست.")
                 rows = payload["data"]
@@ -907,7 +909,7 @@ def sync_fund_portfolio_data(kind, start_date, end_date, page_size=100, max_page
 
 
 # دریافت متادیتای کامل، بازدهی عمومی و تقویم معاملاتی
-def sync_selected_data(kind, start_date=None, end_date=None, page_size=500, max_pages=1):
+def sync_selected_data(kind, start_date=None, end_date=None, page_size=500, max_pages=1, pause_seconds=0):
     """دریافت یکی از داده‌های انتخاب‌شده و ذخیره آن در SQLite."""
     from datetime import date
 
