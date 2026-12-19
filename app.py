@@ -382,6 +382,16 @@ h2, h3 { color:#1d3b5b !important; font-weight:700 !important; }
     direction:rtl; text-align:right;
 }
 [data-testid="stMetricLabel"], [data-testid="stMetricValue"] { text-align:right !important; }
+[data-testid="stTabs"] [role="tablist"] {
+    direction:rtl !important; gap:8px; border-bottom:1px solid #e0e8f0;
+}
+[data-testid="stTabs"] button[role="tab"] {
+    border-radius:11px 11px 0 0 !important; padding:10px 16px !important;
+    color:#476078 !important; font-weight:700 !important;
+}
+[data-testid="stTabs"] button[role="tab"][aria-selected="true"] {
+    color:#fff !important; background:#194d6c !important;
+}
 [data-testid="stPlotlyChart"] {
     background:#fff; border:1px solid #e2e9f0; border-radius:16px;
     padding:7px; overflow:hidden;
@@ -604,176 +614,216 @@ elif menu == "مقایسه صندوق‌ها":
     ids = st.session_state.get("compare_selection", [])
     if ids:
         data = funds[funds["id"].isin(ids)].copy()
-        st.subheader("بازدهی در دوره‌های مختلف")
-        ret = data.melt(id_vars=["symbol"], value_vars=[
-            "return_1d", "return_week", "return_month", "return_quarter",
-            "return_six_month", "return_year"], var_name="دوره", value_name="بازدهی")
-        ret["دوره"] = ret["دوره"].map({"return_1d": "روزانه", "return_week": "هفتگی",
-            "return_month": "ماهانه", "return_quarter": "سه‌ماهه",
-            "return_six_month": "شش‌ماهه", "return_year": "یک‌ساله"})
-        ret = sort_chart(ret, "دوره", "بازدهی")
-        st.plotly_chart(px.bar(ret, x="دوره", y="بازدهی", color="symbol", barmode="group",
-                               title="مقایسه بازدهی صندوق‌ها"), use_container_width=True)
+        tab_returns, tab_risk, tab_allocation, tab_flows, tab_score, tab_custom = st.tabs([
+            "بازدهی", "ریسک", "ترکیب دارایی", "اندازه و جریان پول", "امتیاز صندوق‌ها", "معیار دلخواه"
+        ])
 
-        st.subheader("ریسک و عملکرد")
-        risk_cols = ["alpha_pct", "beta", "sector_beta", "price_bubble_pct"]
-        risk_names = {"alpha_pct": "آلفا", "beta": "بتا", "sector_beta": "بتای صنعت",
-                      "price_bubble_pct": "حباب قیمتی"}
-        risk = data[["symbol"] + risk_cols].melt(id_vars="symbol", var_name="معیار", value_name="مقدار")
-        risk["معیار"] = risk["معیار"].map(risk_names)
-        risk = sort_chart(risk, "معیار", "مقدار")
-        st.plotly_chart(px.bar(risk, x="معیار", y="مقدار", color="symbol", barmode="group",
-                               title="مقایسه شاخص‌های ریسک و عملکرد"), use_container_width=True)
-
-        st.subheader("ترکیب دارایی صندوق‌ها")
-        alloc = data.melt(id_vars=["symbol"], value_vars=[
-            "stock_pct", "bond_pct", "deposit_pct", "cash_pct", "other_pct"],
-            var_name="نوع دارایی", value_name="درصد")
-        alloc["نوع دارایی"] = alloc["نوع دارایی"].map({"stock_pct": "سهام",
-            "bond_pct": "اوراق", "deposit_pct": "سپرده", "cash_pct": "وجه نقد",
-            "other_pct": "سایر"})
-        alloc = sort_chart(alloc, "symbol", "درصد")
-        st.plotly_chart(px.bar(alloc, x="symbol", y="درصد", color="نوع دارایی",
-                               title="مقایسه ترکیب دارایی"), use_container_width=True)
-
-        st.subheader("اندازه و جریان نقدینگی")
-        size = data[["symbol", "reported_aum", "net_fund_flow", "individual_cash_flow"]].melt(
-            id_vars="symbol", var_name="معیار", value_name="مقدار")
-        size["معیار"] = size["معیار"].map({"reported_aum": "ارزش دارایی",
-            "net_fund_flow": "جریان خالص صندوق", "individual_cash_flow": "جریان پول حقیقی"})
-        size = sort_chart(size, "symbol", "مقدار")
-        st.plotly_chart(px.bar(size, x="symbol", y="مقدار", color="معیار", barmode="group",
-                               title="مقایسه اندازه و جریان نقدینگی"), use_container_width=True)
-
-        st.subheader("امتیاز چندمعیاره")
-        with st.form("compare_risk_form"):
-            compare_risk_input = st.selectbox(
-                "سطح ریسک مبنای امتیازدهی",
-                ["محافظه‌کار", "متوسط", "رشدگرا", "ریسک‌پذیر"],
-                index=1, key="compare_risk_input"
+        with tab_returns:
+            st.subheader("مقایسه بازدهی در دوره‌های مختلف")
+            ret = data.melt(id_vars=["symbol"], value_vars=[
+                "return_1d", "return_week", "return_month", "return_quarter",
+                "return_six_month", "return_year"], var_name="دوره", value_name="بازدهی")
+            ret["دوره"] = ret["دوره"].map({
+                "return_1d": "روزانه", "return_week": "هفتگی", "return_month": "ماهانه",
+                "return_quarter": "سه‌ماهه", "return_six_month": "شش‌ماهه", "return_year": "یک‌ساله"
+            })
+            ret = sort_chart(ret, "دوره", "بازدهی")
+            st.plotly_chart(
+                px.bar(ret, x="دوره", y="بازدهی", color="symbol", barmode="group",
+                       title="بازدهی صندوق‌های انتخاب‌شده"),
+                use_container_width=True,
             )
-            apply_risk = st.form_submit_button("به‌روزرسانی امتیازها")
-        if apply_risk:
-            st.session_state["compare_risk_selected"] = compare_risk_input
-        compare_risk = st.session_state.get("compare_risk_selected", "متوسط")
-        scored = score_funds(funds, history, compare_risk)
-        scores = data[["id", "symbol"]].merge(scored[["id", "امتیاز", "پوشش داده ٪"]], on="id")
-        scores = scores.sort_values("امتیاز", ascending=False)
-        st.plotly_chart(px.bar(scores, x="symbol", y="امتیاز", text_auto=".1f",
-                               title="امتیاز کلی هر صندوق از ۱۰۰"), use_container_width=True)
 
-        st.subheader("گردش پرتفوی و معاملات")
-        turnover = data[["symbol", "turnover_pct", "gross_turnover_pct"]].melt(
-            id_vars="symbol", var_name="معیار", value_name="درصد")
-        turnover["معیار"] = turnover["معیار"].map({
-            "turnover_pct": "گردش پرتفوی", "gross_turnover_pct": "گردش ناخالص"})
-        turnover = sort_chart(turnover, "symbol", "درصد")
-        st.plotly_chart(px.bar(turnover, x="symbol", y="درصد", color="معیار",
-                               barmode="group", title="مقایسه گردش پرتفوی"),
-                        use_container_width=True)
-        trade_data = data[["symbol", "purchases", "sales", "net_purchases"]].melt(
-            id_vars="symbol", var_name="معیار", value_name="مبلغ")
-        trade_data["معیار"] = trade_data["معیار"].map({
-            "purchases": "خرید صندوق", "sales": "فروش صندوق",
-            "net_purchases": "خالص خرید صندوق"})
-        trade_data = sort_chart(trade_data, "symbol", "مبلغ")
-        st.plotly_chart(px.bar(trade_data, x="symbol", y="مبلغ", color="معیار",
-                               barmode="group", title="مقایسه خرید، فروش و خالص خرید صندوق‌ها"),
-                        use_container_width=True)
+        with tab_risk:
+            st.subheader("شاخص‌های ریسک و عملکرد")
+            risk_cols = ["alpha_pct", "beta", "sector_beta", "price_bubble_pct"]
+            risk_names = {
+                "alpha_pct": "آلفا", "beta": "بتا",
+                "sector_beta": "بتای صنعت", "price_bubble_pct": "حباب قیمتی"
+            }
+            risk = data[["symbol"] + risk_cols].melt(
+                id_vars="symbol", var_name="معیار", value_name="مقدار"
+            )
+            risk["معیار"] = risk["معیار"].map(risk_names)
+            risk = sort_chart(risk, "معیار", "مقدار")
+            st.plotly_chart(
+                px.bar(risk, x="معیار", y="مقدار", color="symbol", barmode="group",
+                       title="مقایسه شاخص‌های ریسک و عملکرد"),
+                use_container_width=True,
+            )
+            scored_all = score_funds(funds, history, "متوسط")
+            hist_metrics = data[["symbol"]].copy().merge(
+                scored_all[["symbol", "نوسان تاریخی", "بیشترین افت ٪"]],
+                on="symbol", how="left"
+            )
+            hist_long = hist_metrics.melt(
+                id_vars="symbol", var_name="معیار", value_name="درصد"
+            )
+            st.plotly_chart(
+                px.bar(hist_long, x="symbol", y="درصد", color="معیار", barmode="group",
+                       title="نوسان و بیشترین افت تاریخی"),
+                use_container_width=True,
+            )
 
-        st.subheader("ارزش دارایی و ارزش روز صندوق")
-        assets = data[["symbol", "latest_aum", "reported_aum"]].melt(
-            id_vars="symbol", var_name="معیار", value_name="ارزش")
-        assets["معیار"] = assets["معیار"].map({
-            "latest_aum": "آخرین ارزش دارایی ثبت‌شده",
-            "reported_aum": "ارزش دارایی گزارش‌شده"})
-        assets = sort_chart(assets, "symbol", "ارزش")
-        st.plotly_chart(px.bar(assets, x="symbol", y="ارزش", color="معیار",
-                               barmode="group", title="مقایسه ارزش دارایی صندوق‌ها"),
-                        use_container_width=True)
+        with tab_allocation:
+            st.subheader("ترکیب دارایی صندوق‌ها")
+            alloc = data.melt(
+                id_vars=["symbol"],
+                value_vars=["stock_pct", "bond_pct", "deposit_pct", "cash_pct", "other_pct"],
+                var_name="نوع دارایی", value_name="درصد"
+            )
+            alloc["نوع دارایی"] = alloc["نوع دارایی"].map({
+                "stock_pct": "سهام", "bond_pct": "اوراق", "deposit_pct": "سپرده",
+                "cash_pct": "وجه نقد", "other_pct": "سایر"
+            })
+            st.plotly_chart(
+                px.bar(alloc, x="symbol", y="درصد", color="نوع دارایی",
+                       title="مقایسه ترکیب دارایی صندوق‌ها"),
+                use_container_width=True,
+            )
 
-        st.subheader("جریان پول حقیقی")
-        flows = data[["symbol", "individual_cash_flow", "individual_buy_value",
-                      "individual_sell_value"]].melt(
-            id_vars="symbol", var_name="معیار", value_name="مقدار")
-        flows["معیار"] = flows["معیار"].map({
-            "individual_cash_flow": "جریان خالص حقیقی",
-            "individual_buy_value": "خرید حقیقی", "individual_sell_value": "فروش حقیقی"})
-        flows = sort_chart(flows, "symbol", "مقدار")
-        st.plotly_chart(px.bar(flows, x="symbol", y="مقدار", color="معیار",
-                               barmode="group", title="مقایسه جریان پول حقیقی"),
-                        use_container_width=True)
+        with tab_flows:
+            st.subheader("اندازه و جریان نقدینگی")
+            size = data[["symbol", "reported_aum", "net_fund_flow", "individual_cash_flow"]].melt(
+                id_vars="symbol", var_name="معیار", value_name="مقدار"
+            )
+            size["معیار"] = size["معیار"].map({
+                "reported_aum": "ارزش دارایی", "net_fund_flow": "جریان خالص صندوق",
+                "individual_cash_flow": "جریان پول حقیقی"
+            })
+            st.plotly_chart(
+                px.bar(size, x="symbol", y="مقدار", color="معیار", barmode="group",
+                       title="ارزش دارایی و جریان نقدینگی"),
+                use_container_width=True,
+            )
 
-        st.subheader("ریسک تاریخی")
-        hist_metrics = data[["symbol"]].copy()
-        scored_all = score_funds(funds, history, compare_risk)
-        hist_metrics = hist_metrics.merge(
-            scored_all[["symbol", "نوسان تاریخی", "بیشترین افت ٪"]], on="symbol", how="left")
-        hist_long = hist_metrics.melt(id_vars="symbol", var_name="معیار", value_name="درصد")
-        hist_long = sort_chart(hist_long, "symbol", "درصد")
-        st.plotly_chart(px.bar(hist_long, x="symbol", y="درصد", color="معیار",
-                               barmode="group", title="مقایسه نوسان و بیشترین افت تاریخی"),
-                        use_container_width=True)
+            turnover = data[["symbol", "turnover_pct", "gross_turnover_pct"]].melt(
+                id_vars="symbol", var_name="معیار", value_name="درصد"
+            )
+            turnover["معیار"] = turnover["معیار"].map({
+                "turnover_pct": "گردش پرتفوی", "gross_turnover_pct": "گردش ناخالص"
+            })
+            st.plotly_chart(
+                px.bar(turnover, x="symbol", y="درصد", color="معیار", barmode="group",
+                       title="گردش پرتفوی"),
+                use_container_width=True,
+            )
 
-        # انتخاب معیار توسط کاربر و نمایش میله‌ای صندوق‌ها کنار هم
-        st.subheader("مقایسه دلخواه یک معیار")
-        st.caption("مثلاً آلفا یا بازدهی شش‌ماهه را انتخاب کن تا میله هر صندوق کنار بقیه دیده شود.")
-        metric_options = {
-            "بازدهی روزانه (٪)": "return_1d",
-            "بازدهی هفتگی (٪)": "return_week",
-            "بازدهی یک‌ماهه (٪)": "return_month",
-            "بازدهی سه‌ماهه (٪)": "return_quarter",
-            "بازدهی شش‌ماهه (٪)": "return_six_month",
-            "بازدهی یک‌ساله (٪)": "return_year",
-            "آلفا (٪)": "alpha_pct",
-            "بتا": "beta",
-            "بتای صنعت": "sector_beta",
-            "حباب قیمتی (٪)": "price_bubble_pct",
-            "ارزش دارایی": "reported_aum",
-            "جریان خالص صندوق": "net_fund_flow",
-            "گردش پرتفوی (٪)": "turnover_pct",
-            "خالص خرید صندوق": "net_purchases",
-            "جریان پول حقیقی": "individual_cash_flow",
-            "تمرکز پنج دارایی اول (٪)": "top5_pct",
-            "تعداد دارایی‌های پرتفوی": "holding_count",
-        }
-        # فقط معیارهایی نمایش داده می‌شوند که برای دست‌کم یک صندوق انتخاب‌شده داده دارند.
-        available_metrics = {
-            label: column for label, column in metric_options.items()
-            if column in data.columns and pd.to_numeric(data[column], errors="coerce").notna().any()
-        }
-        if not available_metrics:
-            st.info("برای صندوق‌های انتخاب‌شده، داده‌ای برای مقایسه موجود نیست.")
-        else:
-            with st.form("compare_metric_form"):
-                chosen_metric = st.selectbox(
-                    "معیار موردنظر را انتخاب کن",
-                    list(available_metrics), key="compare_metric_input"
+            trade_data = data[["symbol", "purchases", "sales", "net_purchases"]].melt(
+                id_vars="symbol", var_name="معیار", value_name="مبلغ"
+            )
+            trade_data["معیار"] = trade_data["معیار"].map({
+                "purchases": "خرید صندوق", "sales": "فروش صندوق",
+                "net_purchases": "خالص خرید صندوق"
+            })
+            st.plotly_chart(
+                px.bar(trade_data, x="symbol", y="مبلغ", color="معیار", barmode="group",
+                       title="خرید و فروش صندوق‌ها"),
+                use_container_width=True,
+            )
+
+            assets = data[["symbol", "latest_aum", "reported_aum"]].melt(
+                id_vars="symbol", var_name="معیار", value_name="ارزش"
+            )
+            assets["معیار"] = assets["معیار"].map({
+                "latest_aum": "آخرین ارزش دارایی", "reported_aum": "ارزش دارایی گزارش‌شده"
+            })
+            st.plotly_chart(
+                px.bar(assets, x="symbol", y="ارزش", color="معیار", barmode="group",
+                       title="مقایسه ارزش دارایی صندوق‌ها"),
+                use_container_width=True,
+            )
+
+            flows = data[["symbol", "individual_cash_flow", "individual_buy_value",
+                          "individual_sell_value"]].melt(
+                id_vars="symbol", var_name="معیار", value_name="مقدار"
+            )
+            flows["معیار"] = flows["معیار"].map({
+                "individual_cash_flow": "جریان خالص حقیقی",
+                "individual_buy_value": "خرید حقیقی", "individual_sell_value": "فروش حقیقی"
+            })
+            st.plotly_chart(
+                px.bar(flows, x="symbol", y="مقدار", color="معیار", barmode="group",
+                       title="جریان خرید و فروش حقیقی"),
+                use_container_width=True,
+            )
+
+        with tab_score:
+            st.subheader("امتیاز چندمعیاره")
+            with st.form("compare_risk_form"):
+                compare_risk_input = st.selectbox(
+                    "سطح ریسک مبنای امتیازدهی",
+                    ["محافظه‌کار", "متوسط", "رشدگرا", "ریسک‌پذیر"],
+                    index=1, key="compare_risk_input"
                 )
-                apply_metric = st.form_submit_button("نمایش نمودار این معیار")
-            if apply_metric:
-                st.session_state["compare_metric_selected"] = chosen_metric
-            chosen_metric = st.session_state.get("compare_metric_selected", chosen_metric)
-            if chosen_metric not in available_metrics:
-                chosen_metric = next(iter(available_metrics))
-            column = available_metrics[chosen_metric]
-            chart_data = data[["symbol", column]].copy()
-            chart_data[column] = pd.to_numeric(chart_data[column], errors="coerce")
-            chart_data = chart_data.dropna(subset=[column])
-            if chart_data.empty:
-                st.info("برای این معیار، داده‌ای از صندوق‌های انتخاب‌شده موجود نیست.")
+                apply_risk = st.form_submit_button("به‌روزرسانی امتیازها")
+            if apply_risk:
+                st.session_state["compare_risk_selected"] = compare_risk_input
+            compare_risk = st.session_state.get("compare_risk_selected", "متوسط")
+            scored = score_funds(funds, history, compare_risk)
+            scores = data[["id", "symbol"]].merge(
+                scored[["id", "امتیاز", "پوشش داده ٪"]], on="id"
+            ).sort_values("امتیاز", ascending=False)
+            st.plotly_chart(
+                px.bar(scores, x="symbol", y="امتیاز", text_auto=".1f",
+                       title="امتیاز کلی صندوق‌ها از ۱۰۰"),
+                use_container_width=True,
+            )
+            st.caption("امتیازها نسبی‌اند و با تغییر سطح ریسک، معیار تناسب بتا و ترکیب دارایی تغییر می‌کند.")
+
+        with tab_custom:
+            st.subheader("مقایسه دلخواه یک معیار")
+            st.caption("یک شاخص را انتخاب کن تا مقدار آن برای همه صندوق‌های انتخاب‌شده کنار هم نمایش داده شود.")
+            metric_options = {
+                "بازدهی روزانه (٪)": "return_1d",
+                "بازدهی هفتگی (٪)": "return_week",
+                "بازدهی یک‌ماهه (٪)": "return_month",
+                "بازدهی سه‌ماهه (٪)": "return_quarter",
+                "بازدهی شش‌ماهه (٪)": "return_six_month",
+                "بازدهی یک‌ساله (٪)": "return_year",
+                "آلفا (٪)": "alpha_pct", "بتا": "beta", "بتای صنعت": "sector_beta",
+                "حباب قیمتی (٪)": "price_bubble_pct", "ارزش دارایی": "reported_aum",
+                "جریان خالص صندوق": "net_fund_flow", "گردش پرتفوی (٪)": "turnover_pct",
+                "خالص خرید صندوق": "net_purchases", "جریان پول حقیقی": "individual_cash_flow",
+                "تمرکز پنج دارایی اول (٪)": "top5_pct",
+                "تعداد دارایی‌های پرتفوی": "holding_count",
+            }
+            available_metrics = {
+                label: column for label, column in metric_options.items()
+                if column in data.columns and pd.to_numeric(data[column], errors="coerce").notna().any()
+            }
+            if not available_metrics:
+                st.info("برای صندوق‌های انتخاب‌شده، داده‌ای برای مقایسه موجود نیست.")
             else:
-                fig = px.bar(
-                    chart_data, x="symbol", y=column, text_auto=".3s",
-                    title=f"مقایسه {chosen_metric} صندوق‌های انتخاب‌شده"
-                )
-                fig.update_layout(
-                    template="plotly_white", height=420,
-                    xaxis_title="صندوق", yaxis_title=chosen_metric,
-                    xaxis={"categoryorder": "total descending"},
-                    margin=dict(l=20, r=20, t=60, b=35)
-                )
-                st.plotly_chart(fig, use_container_width=True)
+                with st.form("compare_metric_form"):
+                    chosen_metric_input = st.selectbox(
+                        "معیار موردنظر را انتخاب کن",
+                        list(available_metrics), key="compare_metric_input"
+                    )
+                    apply_metric = st.form_submit_button("نمایش نمودار این معیار")
+                if apply_metric:
+                    st.session_state["compare_metric_selected"] = chosen_metric_input
+                chosen_metric = st.session_state.get("compare_metric_selected", chosen_metric_input)
+                if chosen_metric not in available_metrics:
+                    chosen_metric = next(iter(available_metrics))
+                column = available_metrics[chosen_metric]
+                chart_data = data[["symbol", column]].copy()
+                chart_data[column] = pd.to_numeric(chart_data[column], errors="coerce")
+                chart_data = chart_data.dropna(subset=[column])
+                if chart_data.empty:
+                    st.info("برای این معیار، داده‌ای از صندوق‌های انتخاب‌شده موجود نیست.")
+                else:
+                    fig = px.bar(
+                        chart_data, x="symbol", y=column, text_auto=".3s",
+                        title=f"مقایسه {chosen_metric} صندوق‌های انتخاب‌شده"
+                    )
+                    fig.update_layout(
+                        template="iranfunds", height=420,
+                        xaxis_title="صندوق", yaxis_title=chosen_metric,
+                        xaxis={"categoryorder": "total descending"},
+                        margin=dict(l=20, r=20, t=60, b=35)
+                    )
+                    st.plotly_chart(fig, use_container_width=True)
     else:
         st.info("دسته‌بندی و صندوق‌ها را انتخاب کن و دکمه «اعمال انتخاب‌ها» را بزن.")
 
