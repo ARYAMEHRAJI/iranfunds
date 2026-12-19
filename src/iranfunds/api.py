@@ -1,15 +1,15 @@
-"""Minimal and cautious Investats API client."""
+"""Minimal Investats API client."""
 from urllib.parse import urljoin
 import requests
 from .config import API_KEY, API_SECRET, API_TIMEOUT, BASE_URL
 
 
 def get_json(endpoint, params=None):
-    """Make one API request. No automatic retries or pagination."""
+    """یک درخواست به API می‌فرستد، بدون تلاش مجدد یا صفحه‌بندی خودکار."""
     if not BASE_URL or not API_KEY or not API_SECRET:
-        raise RuntimeError("Set Investats settings in your local .env file.")
-    if not BASE_URL.startswith("https://"):
-        raise RuntimeError("API credentials will not be sent over plain HTTP. Ask Investats for HTTPS access.")
+        raise RuntimeError("تنظیمات Investats را در فایل محلی .env وارد کنید.")
+    if not BASE_URL.startswith(("http://", "https://")):
+        raise RuntimeError("آدرس پایه باید با http:// یا https:// شروع شود.")
 
     response = requests.get(
         urljoin(BASE_URL + "/", endpoint.lstrip("/")),
