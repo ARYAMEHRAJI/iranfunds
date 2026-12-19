@@ -12,8 +12,7 @@ def test_data_coverage_reports_existing_and_missing_tables(tmp_path):
     report = get_data_coverage(path)
     nav = next(item for item in report if item["section"] == "تاریخچه روزانه NAV")
     metadata = next(
-        item for item in report
-        if item["section"] == "مشخصات صندوق‌ها و دسته‌بندی‌ها"
+        item for item in report if item["section"] == "مشخصات صندوق‌ها"
     )
 
     assert nav["is_available"] is True
@@ -28,5 +27,5 @@ def test_data_coverage_does_not_require_existing_database_tables(tmp_path):
         pass
 
     report = get_data_coverage(path)
-    assert len(report) == 13
+    assert len(report) == 14
     assert all(item["is_available"] is False for item in report)
