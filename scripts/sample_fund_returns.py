@@ -52,8 +52,8 @@ def main():
     # فقط یک ردیف بازدهی برای همان صندوق می‌گیریم.
     params = {
         "investats_id": investats_id,
-        "start_date": "2026-12-18",
-        "end_date": "2026-12-19",
+        "start_date": "2026-12-06",
+        "end_date": "2026-12-15",
         "limit": 1,
         "offset": 0,
     }
