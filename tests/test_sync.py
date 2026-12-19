@@ -139,6 +139,7 @@ def test_reference_sync_keeps_first_name_for_duplicate_category_id(tmp_path, mon
     assert [item["status"] for item in result] == ["success"] * 3
     with database.connect() as db:
         assert db.execute("SELECT category_id, name FROM fund_categories").fetchone() == (5, "طلا")
+        assert db.execute("SELECT COUNT(*) FROM fund_category_names").fetchone()[0] == 2
         assert db.execute("SELECT COUNT(*) FROM api_raw_data").fetchone()[0] == 3
 
 
