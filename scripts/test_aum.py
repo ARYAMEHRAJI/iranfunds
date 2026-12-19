@@ -6,6 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from iranfunds.api import get_json
+import requests
 
 endpoint = "/api/v2/funds/aum"
 params = {
@@ -33,6 +34,10 @@ try:
     if not rows:
         print("درخواست موفق بود، اما در این بازه داده‌ای برنگشت.")
 
+except requests.exceptions.HTTPError as error:
+    print("آزمایش ناموفق:", str(error))
+    print("پاسخ سرور:", error.response.text[:3000])
+    raise
 except Exception as error:
     print("آزمایش ناموفق:", str(error))
     raise
