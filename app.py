@@ -202,8 +202,8 @@ def portfolio_targets(risk_level, inflation_hedge, horizon, liquidity):
         shift = min(10, original)
         if original:
             factor = (original - shift) / original
-            targets["سهامی"] *= factor
-            targets["طلا"] *= factor
+            for kind in ["سهامی", "طلا", "نقره", "سایر کالایی"]:
+                targets[kind] *= factor
             targets["درآمد ثابت"] += shift
     if liquidity == "روزانه":
         shift = min(5, targets["سهامی"])
@@ -329,6 +329,12 @@ div[role="radiogroup"] label:has(input:checked) {
 }
 [data-baseweb="popover"], [role="listbox"], [role="option"] {
     direction:rtl !important; text-align:right !important;
+}
+/* فهرست‌های کشویی فقط برای انتخاب هستند و کادر تایپ نمایش داده نمی‌شود. */
+[data-baseweb="select"] input {
+    caret-color: transparent !important;
+    color: transparent !important;
+    text-shadow: none !important;
 }
 [data-testid="stMetric"] {
     direction:rtl; text-align:right; background:#fff;
