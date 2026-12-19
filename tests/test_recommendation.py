@@ -1,0 +1,66 @@
+import pandas as pd
+
+from iranfunds.recommendation import make_portfolio, score_breakdown
+
+
+def sample_funds():
+    rows = []
+    for i, kind in enumerate(
+        ["درآمد ثابت", "طلا", "نقره", "سایر کالایی", "سهامی", "مختلط"], 1
+    ):
+        rows.append({
+            "id": i, "symbol": f"F{i}", "name": f"صندوق {i}",
+            "category_name": kind, "نوع دارایی": kind,
+            "امتیاز": 90 - i, "پوشش داده ٪": 70,
+        })
+        rows.append({
+            "id": i + 10, "symbol": f"G{i}", "name": f"صندوق جایگزین {i}",
+            "category_name": kind, "نوع دارایی": kind,
+            "امتیاز": 60 - i, "پوشش داده ٪": 80,
+        })
+    rows.append({
+        "id": 99, "symbol": "LOW", "name": "صندوق کم‌داده",
+        "category_name": "سهامی", "نوع دارایی": "سهامی",
+        "امتیاز": 99, "پوشش داده ٪": 34,
+    })
+    return pd.DataFrame(rows)
+
+
+def test_portfolio_selects_one_best_fund_per_class_and_limits_count():
+    targets = {
+        "درآمد ثابت": 45, "طلا": 15, "نقره": 5,
+        "سایر کالایی": 5, "سهامی": 10, "مختلط": 20,
+    }
+    result, missing = make_portfolio(sample_funds(), targets)
+
+    assert len(result) == 6
+    assert result["نوع دارایی"].nunique() == 6
+    assert result["id"].tolist() == [1, 2, 3, 4, 5, 6]
+    assert round(result["سهم پیشنهادی ٪"].sum(), 6) == 100
+    assert missing == []
+
+
+def test_portfolio_redistributes_missing_classes_and_excludes_low_coverage():
+    targets = {"درآمد ثابت": 50, "طلا": 30, "سهامی": 20}
+    data = sample_funds()
+    data = data[data["نوع دارایی"].isin(["درآمد ثابت", "سهامی"])]
+    result, missing = make_portfolio(data, targets)
+
+    assert set(result["نوع دارایی"]) == {"درآمد ثابت", "سهامی"}
+    assert round(result["سهم پیشنهادی ٪"].sum(), 6) == 100
+    assert "طلا" in missing
+    assert 99 not in result["id"].tolist()
+
+
+def test_score_breakdown_matches_weighted_final_score():
+    row = {
+        "id": 1, "پوشش داده ٪": 100, "امتیاز": 75,
+        "امتیاز بازدهی": 80, "امتیاز نوسان": 70, "امتیاز افت": 60,
+        "امتیاز آلفا": 90, "امتیاز بتا": 80,
+        "امتیاز اندازه دارایی": 70, "امتیاز ترکیب دارایی": 80,
+        "امتیاز حباب": 60, "امتیاز تنوع": 70,
+    }
+    result = score_breakdown(pd.DataFrame([row]), 1)
+
+    assert len(result) == 9
+    assert round(result["سهم در امتیاز نهایی"].sum(), 6) == 75
