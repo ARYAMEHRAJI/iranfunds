@@ -306,7 +306,7 @@ st.caption(f"📊 {len(funds):,} صندوق در پایگاه داده")
 if menu == "معرفی سبد سرمایه‌گذاری":
     st.title("ساخت سبد پیشنهادی هوشمند")
     st.write("به شش پرسش پاسخ بده تا ترکیب پیشنهادی با توجه به ریسک، افق زمانی و شرایط تورمی تنظیم شود.")
-    with st.form("investor_questions"):
+    if True:
         st.markdown("#### ۱. افق زمانی سرمایه‌گذاری")
         q1 = st.radio("چه مدت می‌توانی سرمایه‌ات را سرمایه‌گذاری‌شده نگه داری؟",
                       ["کمتر از ۶ ماه", "۶ تا ۱۲ ماه", "۱ تا ۳ سال", "بیش از ۳ سال"],
@@ -338,7 +338,7 @@ if menu == "معرفی سبد سرمایه‌گذاری":
                       placeholder="مثلاً ۵۰٬۰۰۰٬۰۰۰", on_change=format_amount,
                       help="مبلغ را به تومان وارد کن. جداکننده سه‌رقمی خودکار است.")
         amount = int("".join(ch for ch in st.session_state.amount_input if ch.isdigit()) or "0")
-        submitted = st.form_submit_button("تحلیل پاسخ‌ها و معرفی سبد")
+        submitted = st.button("تحلیل پاسخ‌ها و معرفی سبد", type="primary")
 
     if submitted:
         points = ({"کمتر از ۶ ماه": 0, "۶ تا ۱۲ ماه": 1, "۱ تا ۳ سال": 2, "بیش از ۳ سال": 3}[q1]
@@ -501,6 +501,26 @@ elif menu == "مقایسه صندوق‌ها":
         st.plotly_chart(px.bar(turnover, x="symbol", y="درصد", color="معیار",
                                barmode="group", title="مقایسه گردش پرتفوی"),
                         use_container_width=True)
+        trade_data = data[["symbol", "purchases", "sales", "net_purchases"]].melt(
+            id_vars="symbol", var_name="معیار", value_name="مبلغ")
+        trade_data["معیار"] = trade_data["معیار"].map({
+            "purchases": "خرید صندوق", "sales": "فروش صندوق",
+            "net_purchases": "خالص خرید صندوق"})
+        trade_data = sort_chart(trade_data, "symbol", "مبلغ")
+        st.plotly_chart(px.bar(trade_data, x="symbol", y="مبلغ", color="معیار",
+                               barmode="group", title="مقایسه خرید، فروش و خالص خرید صندوق‌ها"),
+                        use_container_width=True)
+
+        st.subheader("ارزش دارایی و ارزش روز صندوق")
+        assets = data[["symbol", "latest_aum", "reported_aum"]].melt(
+            id_vars="symbol", var_name="معیار", value_name="ارزش")
+        assets["معیار"] = assets["معیار"].map({
+            "latest_aum": "آخرین ارزش دارایی ثبت‌شده",
+            "reported_aum": "ارزش دارایی گزارش‌شده"})
+        assets = sort_chart(assets, "symbol", "ارزش")
+        st.plotly_chart(px.bar(assets, x="symbol", y="ارزش", color="معیار",
+                               barmode="group", title="مقایسه ارزش دارایی صندوق‌ها"),
+                        use_container_width=True)
 
         st.subheader("جریان پول حقیقی")
         flows = data[["symbol", "individual_cash_flow", "individual_buy_value",
@@ -512,6 +532,17 @@ elif menu == "مقایسه صندوق‌ها":
         flows = sort_chart(flows, "symbol", "مقدار")
         st.plotly_chart(px.bar(flows, x="symbol", y="مقدار", color="معیار",
                                barmode="group", title="مقایسه جریان پول حقیقی"),
+                        use_container_width=True)
+
+        st.subheader("ریسک تاریخی")
+        hist_metrics = data[["symbol"]].copy()
+        scored_all = score_funds(funds, history, compare_risk)
+        hist_metrics = hist_metrics.merge(
+            scored_all[["symbol", "نوسان تاریخی", "بیشترین افت ٪"]], on="symbol", how="left")
+        hist_long = hist_metrics.melt(id_vars="symbol", var_name="معیار", value_name="درصد")
+        hist_long = sort_chart(hist_long, "symbol", "درصد")
+        st.plotly_chart(px.bar(hist_long, x="symbol", y="درصد", color="معیار",
+                               barmode="group", title="مقایسه نوسان و بیشترین افت تاریخی"),
                         use_container_width=True)
 
         st.subheader("تنوع پرتفوی")
