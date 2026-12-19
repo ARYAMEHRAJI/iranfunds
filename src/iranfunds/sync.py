@@ -1214,6 +1214,15 @@ def sync_market_data(kind, start_date=None, end_date=None, page_size=500, max_pa
                                    bubble_pct=excluded.bubble_pct""",
                                 (day, row.get("bubble"), asset_id),
                             )
+                            # در حالت زنده فقط آخرین حباب هر صندوق نگه داشته می‌شود.
+                            if kind == "price_bubble_live":
+                                db.execute(
+                                    """DELETE FROM fund_price_bubbles
+                                       WHERE fund_id = (
+                                           SELECT id FROM funds WHERE investats_id=?
+                                       ) AND bubble_date < ?""",
+                                    (asset_id, day),
+                                )
                         elif kind.startswith("gold_bubble") or kind.startswith("silver_bubble"):
                             if not day:
                                 unmatched += 1
