@@ -828,118 +828,174 @@ elif menu == "مقایسه صندوق‌ها":
         st.info("دسته‌بندی و صندوق‌ها را انتخاب کن و دکمه «اعمال انتخاب‌ها» را بزن.")
 
 else:
-    st.title("مشاهده و تحلیل تک‌صندوق")
-    options = {f"{r['symbol'] or 'بدون نماد'} - {r['name']}": int(r["id"])
-               for _, r in funds.iterrows()}
+    st.title("تحلیل یک صندوق")
+    options = {
+        f"{r['symbol'] or 'بدون نماد'} - {r['name']}": int(r["id"])
+        for _, r in funds.iterrows()
+    }
     option_names = list(options)
     saved_id = st.session_state.get("single_fund_id", next(iter(options.values())))
-    default_name = next((name for name, fund_id in options.items() if fund_id == saved_id), option_names[0])
+    default_name = next(
+        (name for name, fund_id in options.items() if fund_id == saved_id),
+        option_names[0]
+    )
     with st.form("single_fund_form"):
         selected_name = st.selectbox(
             "صندوق موردنظر را انتخاب کن", option_names,
             index=option_names.index(default_name), key="single_fund_choice"
         )
-        profile = st.selectbox(
-            "سطح ریسک برای محاسبه امتیاز این صندوق",
+        profile_input = st.selectbox(
+            "سطح ریسک برای محاسبه امتیاز",
             ["محافظه‌کار", "متوسط", "رشدگرا", "ریسک‌پذیر"],
             index=1, key="single_fund_risk_choice"
         )
-        show_fund = st.form_submit_button("نمایش تحلیل صندوق", type="primary", use_container_width=True)
+        show_fund = st.form_submit_button(
+            "نمایش تحلیل صندوق", type="primary", use_container_width=True
+        )
     if show_fund:
         st.session_state["single_fund_id"] = options[selected_name]
-        st.session_state["single_fund_risk"] = profile
+        st.session_state["single_fund_risk"] = profile_input
+
     fund_id = st.session_state.get("single_fund_id", next(iter(options.values())))
     profile = st.session_state.get("single_fund_risk", "متوسط")
     row = funds[funds["id"] == fund_id].iloc[0]
     st.subheader(f"{row['name']} ({row['symbol'] or 'بدون نماد'})")
+
     cols = st.columns(4)
     cols[0].metric("دسته‌بندی", str(row["category_name"]))
-    cols[1].metric("ارزش دارایی", f"{row['reported_aum']:,.0f}" if pd.notna(row["reported_aum"]) else "ناموجود")
-    cols[2].metric("بازدهی یک‌ساله", f"{row['return_year']:.2f}٪" if pd.notna(row["return_year"]) else "ناموجود")
+    cols[1].metric(
+        "ارزش دارایی",
+        f"{row['reported_aum']:,.0f}" if pd.notna(row["reported_aum"]) else "ناموجود"
+    )
+    cols[2].metric(
+        "بازدهی یک‌ساله",
+        f"{row['return_year']:.2f}٪" if pd.notna(row["return_year"]) else "ناموجود"
+    )
     cols[3].metric("بتا", f"{row['beta']:.2f}" if pd.notna(row["beta"]) else "ناموجود")
 
     single_score = score_funds(funds, history, profile)
     score_row = single_score[single_score["id"] == fund_id].iloc[0]
-    st.metric("امتیاز چندمعیاره", f"{score_row['امتیاز']:.1f} از ۱۰۰"
-              if pd.notna(score_row["امتیاز"]) else "داده کافی نیست")
+    score_text = (
+        f"{score_row['امتیاز']:.1f} از ۱۰۰"
+        if pd.notna(score_row["امتیاز"]) else "داده کافی نیست"
+    )
+    st.metric("امتیاز چندمعیاره", score_text)
     st.caption(f"پوشش معیارهای امتیازدهی: {score_row['پوشش داده ٪']:.0f}٪")
-    st.subheader("بررسی امتیاز معیارهای صندوق")
-    detail_df = score_breakdown(single_score, fund_id)
-    if detail_df.empty:
-        st.info("برای این صندوق، داده کافی برای نمایش امتیاز معیارها وجود ندارد.")
-    else:
-        detail_fig = px.bar(
-            detail_df, x="امتیاز معیار از ۱۰۰", y="معیار",
-            orientation="h", text_auto=".1f",
-            custom_data=["وزن معیار ٪", "سهم در امتیاز نهایی"],
-            title="امتیاز هر معیار در مقیاس صفر تا صد",
-        )
-        detail_fig.update_traces(
-            hovertemplate="<b>%{y}</b><br>امتیاز: %{x:.1f}<br>وزن معیار: %{customdata[0]}٪"
-            "<br>سهم در امتیاز نهایی: %{customdata[1]:.2f}<extra></extra>"
-        )
-        detail_fig.update_layout(
-            template="plotly_white", height=390, xaxis_range=[0, 100],
-            yaxis={"categoryorder": "total ascending"},
-        )
-        st.plotly_chart(detail_fig, use_container_width=True)
 
+    tab_returns, tab_allocation, tab_risk, tab_details = st.tabs([
+        "بازدهی و قیمت", "ترکیب دارایی", "ریسک و امتیاز", "پرتفوی و مشخصات"
+    ])
 
-    st.subheader("بازدهی در دوره‌های مختلف")
-    returns = pd.DataFrame({"دوره": ["روزانه", "هفتگی", "ماهانه", "سه‌ماهه", "شش‌ماهه", "یک‌ساله"],
-        "بازدهی ٪": [row["return_1d"], row["return_week"], row["return_month"],
-        row["return_quarter"], row["return_six_month"], row["return_year"]]})
-    show_bar(returns.dropna(), "دوره", "بازدهی ٪", "نمودار بازدهی صندوق")
-
-    price_history = selected_history = history[history["asset_id"] == row["investats_id"]].copy()
-    if not price_history.empty:
-        price_history["close"] = pd.to_numeric(price_history["close"], errors="coerce")
-        price_history = price_history.dropna(subset=["close"])
+    with tab_returns:
+        st.subheader("بازدهی در دوره‌های مختلف")
+        returns = pd.DataFrame({
+            "دوره": ["روزانه", "هفتگی", "ماهانه", "سه‌ماهه", "شش‌ماهه", "یک‌ساله"],
+            "بازدهی ٪": [
+                row["return_1d"], row["return_week"], row["return_month"],
+                row["return_quarter"], row["return_six_month"], row["return_year"]
+            ]
+        })
+        show_bar(returns.dropna(), "دوره", "بازدهی ٪", "بازدهی صندوق")
+        price_history = history[history["asset_id"] == row["investats_id"]].copy()
         if not price_history.empty:
-            st.plotly_chart(px.line(price_history, x="return_date", y="close",
-                                    title="روند قیمت ثبت‌شده صندوق"),
-                            use_container_width=True)
+            price_history["close"] = pd.to_numeric(price_history["close"], errors="coerce")
+            price_history = price_history.dropna(subset=["close"])
+            if not price_history.empty:
+                st.plotly_chart(
+                    px.line(price_history, x="return_date", y="close",
+                            title="روند قیمت ثبت‌شده صندوق"),
+                    use_container_width=True
+                )
+        else:
+            st.info("تاریخچه قیمت برای این صندوق در دیتابیس موجود نیست.")
 
-    st.subheader("ترکیب دارایی")
-    allocation = pd.DataFrame({"نوع دارایی": ["سهام", "اوراق", "سپرده", "وجه نقد", "سایر"],
-        "درصد": [row["stock_pct"], row["bond_pct"], row["deposit_pct"],
-                 row["cash_pct"], row["other_pct"]]}).dropna()
-    if not allocation.empty:
-        st.plotly_chart(px.bar(allocation, x="نوع دارایی", y="درصد",
-                               title="ترکیب دارایی صندوق"), use_container_width=True)
+    with tab_allocation:
+        st.subheader("ترکیب دارایی صندوق")
+        allocation = pd.DataFrame({
+            "نوع دارایی": ["سهام", "اوراق", "سپرده", "وجه نقد", "سایر"],
+            "درصد": [
+                row["stock_pct"], row["bond_pct"], row["deposit_pct"],
+                row["cash_pct"], row["other_pct"]
+            ]
+        }).dropna()
+        if not allocation.empty:
+            st.plotly_chart(
+                px.bar(allocation, x="نوع دارایی", y="درصد",
+                       title="ترکیب دارایی صندوق"),
+                use_container_width=True
+            )
+        else:
+            st.info("اطلاعات ترکیب دارایی این صندوق موجود نیست.")
 
-    st.subheader("شاخص‌های ریسک و عملکرد")
-    metrics = pd.DataFrame({"شاخص": ["آلفا", "بتا", "بتای صنعت", "حباب قیمتی"],
-        "مقدار": [row["alpha_pct"], row["beta"], row["sector_beta"], row["price_bubble_pct"]]}).dropna()
-    show_bar(metrics, "شاخص", "مقدار", "شاخص‌های ریسک و عملکرد")
+    with tab_risk:
+        st.subheader("بررسی امتیاز معیارهای صندوق")
+        detail_df = score_breakdown(single_score, fund_id)
+        if detail_df.empty:
+            st.info("برای این صندوق، داده کافی برای نمایش امتیاز معیارها وجود ندارد.")
+        else:
+            detail_fig = px.bar(
+                detail_df, x="امتیاز معیار از ۱۰۰", y="معیار",
+                orientation="h", text_auto=".1f",
+                custom_data=["وزن معیار ٪", "سهم در امتیاز نهایی"],
+                title="امتیاز هر معیار در مقیاس صفر تا صد",
+            )
+            detail_fig.update_traces(
+                hovertemplate="<b>%{y}</b><br>امتیاز: %{x:.1f}<br>وزن معیار: %{customdata[0]}٪"
+                "<br>سهم در امتیاز نهایی: %{customdata[1]:.2f}<extra></extra>"
+            )
+            detail_fig.update_layout(
+                template="iranfunds", height=390, xaxis_range=[0, 100],
+                yaxis={"categoryorder": "total ascending"},
+            )
+            st.plotly_chart(detail_fig, use_container_width=True)
+            st.caption(
+                "سهم وزنی هر معیار در امتیاز نهایی با وزن همان معیار و میزان پوشش داده محاسبه شده است."
+            )
 
-    st.subheader("اطلاعات پرتفوی")
-    with sqlite3.connect(f"file:{DB_PATH.resolve()}?mode=ro", uri=True) as db:
-        portfolio = pd.read_sql_query("""
-            SELECT holding, holding_symbol, holding_group, market_value, weight
-            FROM fund_portfolio
-            WHERE fund_id=? AND report_date=(SELECT MAX(report_date) FROM fund_portfolio WHERE fund_id=?)
-            ORDER BY weight DESC LIMIT 10
-        """, db, params=(fund_id, fund_id))
-    if not portfolio.empty:
-        st.plotly_chart(px.bar(portfolio, x="holding_symbol", y="weight",
-                               hover_data=["holding", "holding_group", "market_value"],
-                               title="۱۰ دارایی بزرگ پرتفوی صندوق"), use_container_width=True)
-    else:
-        st.info("اطلاعات پرتفوی این صندوق در دیتابیس موجود نیست.")
+        metrics = pd.DataFrame({
+            "شاخص": ["آلفا", "بتا", "بتای صنعت", "حباب قیمتی"],
+            "مقدار": [
+                row["alpha_pct"], row["beta"], row["sector_beta"], row["price_bubble_pct"]
+            ]
+        }).dropna()
+        show_bar(metrics, "شاخص", "مقدار", "شاخص‌های ریسک و عملکرد")
 
-    st.subheader("مشخصات و اطلاعات تکمیلی")
-    details = [
-        ("مدیر", row["manager"]), ("تاریخ آغاز فعالیت", row["initiation_date"]),
-        ("متولی", row["custodian"]), ("ضامن", row["guarantor"]), ("حسابرس", row["auditor"]),
-        ("جریان خالص صندوق", row["net_fund_flow"]), ("جریان پول حقیقی", row["individual_cash_flow"]),
-        ("گردش پرتفوی ٪", row["turnover_pct"]), ("تعداد دارایی‌های پرتفوی", row["holding_count"]),
-        ("تمرکز پنج دارایی اول ٪", row["top5_pct"]),
-    ]
-    for label, value in details:
-        if pd.notna(value):
-            st.write(f"**{label}:** {value}")
-    st.caption("نمودارها فقط بر اساس اطلاعات موجود در پایگاه داده نمایش داده می‌شوند. داده ناموجود به‌عنوان صفر در نظر گرفته نشده است.")
+    with tab_details:
+        st.subheader("۱۰ دارایی بزرگ پرتفوی")
+        with sqlite3.connect(f"file:{DB_PATH.resolve()}?mode=ro", uri=True) as db:
+            holdings = pd.read_sql_query("""
+                SELECT holding, holding_symbol, holding_group, market_value, weight
+                FROM fund_portfolio
+                WHERE fund_id=? AND report_date=(
+                    SELECT MAX(report_date) FROM fund_portfolio WHERE fund_id=?
+                )
+                ORDER BY weight DESC LIMIT 10
+            """, db, params=(fund_id, fund_id))
+        if not holdings.empty:
+            st.plotly_chart(
+                px.bar(
+                    holdings, x="holding_symbol", y="weight",
+                    hover_data=["holding", "holding_group", "market_value"],
+                    title="وزن دارایی‌های بزرگ در پرتفوی"
+                ),
+                use_container_width=True
+            )
+        else:
+            st.info("اطلاعات پرتفوی این صندوق در دیتابیس موجود نیست.")
+
+        st.subheader("مشخصات و اطلاعات تکمیلی")
+        details = [
+            ("مدیر", row["manager"]), ("تاریخ آغاز فعالیت", row["initiation_date"]),
+            ("متولی", row["custodian"]), ("ضامن", row["guarantor"]),
+            ("حسابرس", row["auditor"]), ("جریان خالص صندوق", row["net_fund_flow"]),
+            ("جریان پول حقیقی", row["individual_cash_flow"]),
+            ("گردش پرتفوی ٪", row["turnover_pct"]),
+            ("تعداد دارایی‌های پرتفوی", row["holding_count"]),
+            ("تمرکز پنج دارایی اول ٪", row["top5_pct"]),
+        ]
+        for label, value in details:
+            if pd.notna(value):
+                st.write(f"**{label}:** {value}")
 
 st.divider()
 st.caption("منبع داده: Investats API v2 | تحلیل‌ها و امتیازها بر پایه داده‌های ذخیره‌شده در ایران‌فاندز")
