@@ -449,8 +449,14 @@ elif menu == "مقایسه صندوق‌ها":
     group = funds[funds["category_name"] == category].copy()
     options = {f"{r['symbol'] or 'بدون نماد'} - {r['name']}": int(r["id"])
                for _, r in group.iterrows()}
-    selected = st.multiselect("۲. یک تا چهار صندوق را انتخاب کن",
-                              list(options), max_selections=4)
+    # انتخاب صندوق‌ها با چهار فهرست ساده، بدون کادر جست‌وجوی متنی
+    labels = list(options)
+    selected = []
+    for number in range(1, 5):
+        available = ["— انتخاب صندوق —"] + [name for name in labels if name not in selected]
+        choice = st.selectbox(f"انتخاب صندوق {number}", available, key=f"fund_choice_{number}")
+        if choice != "— انتخاب صندوق —":
+            selected.append(choice)
     if selected:
         ids = [options[x] for x in selected]
         data = funds[funds["id"].isin(ids)].copy()
