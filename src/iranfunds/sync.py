@@ -665,7 +665,7 @@ def sync_fund_metrics(kind, start_date, end_date, page_size=100, max_pages=1, pa
 
 
 # دریافت جریان پول حقیقی و ترکیب سرمایه‌گذاران صندوق‌ها
-def sync_fund_flow_data(kind, start_date, end_date, page_size=100, max_pages=1):
+def sync_fund_flow_data(kind, start_date, end_date, page_size=100, max_pages=1, pause_seconds=0):
     """جریان نقدینگی حقیقی صندوق‌ها را در بازه محدود ذخیره می‌کند."""
     from datetime import date
     if kind != "cash_flow":
