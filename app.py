@@ -1,4 +1,4 @@
-"""رابط ساده اولیه برای مشاهده و مقایسه صندوق‌های ایران."""
+"""داشبورد ساده صندوق‌های سرمایه‌گذاری ایران."""
 
 import sqlite3
 from pathlib import Path
@@ -10,7 +10,7 @@ import streamlit as st
 DB_PATH = Path("data/iranfunds.db")
 
 
-# اطلاعات صندوق‌ها را فقط از دیتابیس محلی می‌خواند.
+# اطلاعات صندوق و آخرین بازدهی آن را از دیتابیس می‌خواند.
 @st.cache_data
 def load_funds():
     if not DB_PATH.exists():
@@ -19,11 +19,32 @@ def load_funds():
     with sqlite3.connect(f"file:{DB_PATH.resolve()}?mode=ro", uri=True) as db:
         return pd.read_sql_query(
             """
-            SELECT id, investats_id, symbol, name, category_name,
-                   manager, latest_aum
-            FROM funds
-            WHERE active = 1
-            ORDER BY name
+            SELECT
+                f.id, f.investats_id, f.symbol, f.name, f.category_name,
+                f.manager, f.latest_aum,
+                COALESCE(l.return_1d * 100, h.return_1d) AS return_1d,
+                COALESCE(l.return_week, h.return_week, h.return_7d) AS return_week,
+                COALESCE(l.return_month, h.return_month, h.return_30d) AS return_month,
+                COALESCE(l.return_quarter, h.return_quarter, h.return_90d) AS return_quarter,
+                COALESCE(l.return_six_month, h.return_six_month, h.return_180d) AS return_six_month,
+                COALESCE(l.return_year, h.return_year, h.return_365d) AS return_year,
+                l.updated_at AS live_updated_at,
+                h.return_date AS history_date
+            FROM funds f
+            LEFT JOIN asset_returns_live l ON l.asset_id = f.investats_id
+            LEFT JOIN (
+                SELECT r.*
+                FROM asset_returns r
+                JOIN (
+                    SELECT asset_id, MAX(return_date) AS last_date
+                    FROM asset_returns
+                    GROUP BY asset_id
+                ) last_r
+                ON last_r.asset_id = r.asset_id
+                AND last_r.last_date = r.return_date
+            ) h ON h.asset_id = f.investats_id
+            WHERE f.active = 1
+            ORDER BY f.name
             """,
             db,
         )
@@ -41,7 +62,7 @@ st.markdown(
     @import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap');
     html, body, [class*="css"] { font-family: Vazirmatn, sans-serif; }
     [data-testid="stAppViewContainer"] { direction: rtl; }
-    .block-container { max-width: 1250px; padding-top: 2rem; }
+    .block-container { max-width: 1350px; padding-top: 2rem; }
     .hero {
         padding: 28px 30px; border-radius: 20px; color: white;
         background: linear-gradient(115deg, #172b50, #245b78);
@@ -67,30 +88,56 @@ st.markdown(
 funds = load_funds()
 
 if funds.empty:
-    st.info(
-        "هنوز اطلاعات صندوقی در دیتابیس ثبت نشده است. "
-        "پس از آماده‌شدن اتصال امن Investats و دریافت اطلاعات پایه، "
-        "فهرست صندوق‌ها در این صفحه نمایش داده می‌شود."
-    )
-    st.caption("این صفحه به داده ساختگی یا اطلاعات خارج از Investats متکی نیست.")
+    st.info("اطلاعات صندوق‌ها هنوز در دیتابیس ثبت نشده است.")
+    st.caption("اطلاعات این سامانه فقط از Investats API دریافت می‌شود.")
     st.stop()
 
 st.subheader("نمای کلی اطلاعات")
-col1, col2, col3 = st.columns(3)
+col1, col2, col3, col4 = st.columns(4)
 col1.metric("تعداد صندوق‌ها", f"{len(funds):,}")
 col2.metric("تعداد دسته‌ها", f"{funds['category_name'].nunique():,}")
-col3.metric("صندوق‌های دارای نماد", f"{funds['symbol'].notna().sum():,}")
+col3.metric("دارای بازدهی زنده", f"{funds['live_updated_at'].notna().sum():,}")
+col4.metric("دارای سابقه بازدهی", f"{funds['history_date'].notna().sum():,}")
 
-tab_list, tab_compare = st.tabs(["فهرست صندوق‌ها", "مقایسه صندوق‌ها"])
+st.caption("بازدهی‌ها به درصد هستند. برای بازده روزانه از آخرین داده زنده و در نبود آن از سابقه استفاده می‌شود.")
+
+tab_list, tab_compare = st.tabs(["فهرست و جست‌وجو", "مقایسه صندوق‌ها"])
+
+return_columns = {
+    "return_1d": "۱ روز",
+    "return_week": "۱ هفته",
+    "return_month": "۱ ماه",
+    "return_quarter": "۳ ماه",
+    "return_six_month": "۶ ماه",
+    "return_year": "۱ سال",
+}
+
+
+def show_table(data):
+    columns = [
+        "symbol", "name", "category_name", "return_1d", "return_week",
+        "return_month", "return_quarter", "return_six_month", "return_year",
+    ]
+    config = {
+        "symbol": "نماد",
+        "name": "نام صندوق",
+        "category_name": "دسته‌بندی",
+    }
+    for key, title in return_columns.items():
+        config[key] = st.column_config.NumberColumn(title, format="%.2f%%")
+    st.dataframe(
+        data[columns],
+        use_container_width=True,
+        hide_index=True,
+        column_config=config,
+    )
+
 
 with tab_list:
     st.subheader("جست‌وجو در صندوق‌ها")
     search = st.text_input("نام یا نماد صندوق را وارد کنید")
     categories = sorted(funds["category_name"].dropna().unique().tolist())
-    selected_category = st.selectbox(
-        "دسته‌بندی",
-        ["همه دسته‌ها"] + categories,
-    )
+    selected_category = st.selectbox("دسته‌بندی", ["همه دسته‌ها"] + categories)
 
     filtered = funds.copy()
     if search.strip():
@@ -103,55 +150,27 @@ with tab_list:
         filtered = filtered[filtered["category_name"] == selected_category]
 
     st.caption(f"{len(filtered):,} صندوق پیدا شد")
-    st.dataframe(
-        filtered[["symbol", "name", "category_name", "manager", "latest_aum"]],
-        use_container_width=True,
-        hide_index=True,
-        column_config={
-            "symbol": "نماد",
-            "name": "نام صندوق",
-            "category_name": "دسته‌بندی",
-            "manager": "مدیر صندوق",
-            "latest_aum": st.column_config.NumberColumn(
-                "آخرین ارزش دارایی", format="%,.0f"
-            ),
-        },
-    )
+    show_table(filtered)
+
 
 with tab_compare:
-    st.subheader("مقایسه صندوق‌ها")
+    st.subheader("مقایسه بازدهی صندوق‌ها")
     options = {
         f"{row['name']} ({row['symbol'] or 'بدون نماد'})": row["id"]
         for _, row in funds.iterrows()
     }
     selected_names = st.multiselect(
-        "حداکثر چهار صندوق را انتخاب کنید",
+        "دو تا چهار صندوق را انتخاب کنید",
         list(options.keys()),
         max_selections=4,
     )
 
     if len(selected_names) < 2:
-        st.info("برای شروع مقایسه، دست‌کم دو صندوق انتخاب کنید.")
+        st.info("برای مقایسه، دست‌کم دو صندوق انتخاب کنید.")
     else:
         selected_ids = [options[name] for name in selected_names]
         comparison = funds[funds["id"].isin(selected_ids)].copy()
-        st.dataframe(
-            comparison[["symbol", "name", "category_name", "manager", "latest_aum"]],
-            use_container_width=True,
-            hide_index=True,
-            column_config={
-                "symbol": "نماد",
-                "name": "نام صندوق",
-                "category_name": "دسته‌بندی",
-                "manager": "مدیر صندوق",
-                "latest_aum": st.column_config.NumberColumn(
-                    "آخرین ارزش دارایی", format="%,.0f"
-                ),
-            },
-        )
-        st.caption(
-            "در گام بعد، شاخص‌های بازدهی و ریسک به این مقایسه اضافه می‌شوند."
-        )
+        show_table(comparison)
 
 st.divider()
-st.caption("منبع اطلاعات: داده‌های ذخیره‌شده از Investats API در دیتابیس محلی")
+st.caption("منبع اطلاعات: داده‌های ذخیره‌شده از Investats API در پایگاه داده ایران‌فاندز")
