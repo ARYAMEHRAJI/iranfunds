@@ -16,8 +16,10 @@ jobs:
       INVESTATS_API_SECRET: ${{ secrets.INVESTATS_API_SECRET }}
       API_TIMEOUT: "30"
     steps:
-      - name: Check out repository
+      - name: Check out application branch
         uses: actions/checkout@v4
+        with:
+          ref: app/iranfunds-dashboard
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -32,8 +34,15 @@ jobs:
           test -n "$INVESTATS_API_KEY" || (echo "Missing repository secret: INVESTATS_API_KEY" && exit 1)
           test -n "$INVESTATS_API_SECRET" || (echo "Missing repository secret: INVESTATS_API_SECRET" && exit 1)
 
-      - name: Download a limited set of reference data
+      - name: Check credit usage before sync
+        run: python scripts/check_api_usage.py
+
+      - name: Download limited reference data
         run: python scripts/sync_reference_data.py --page-size 100 --max-pages 1
+
+      - name: Check credit usage after sync
+        if: always()
+        run: python scripts/check_api_usage.py
 
       - name: Upload SQLite database
         if: always() && hashFiles('data/iranfunds.db') != ''
