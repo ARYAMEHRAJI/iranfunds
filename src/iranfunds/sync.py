@@ -702,8 +702,6 @@ def sync_fund_flow_data(kind, start_date, end_date, page_size=100, max_pages=1):
                 params = {"investats_id": batch, "from": start_date,
                           "to": end_date, "limit": page_size, "offset": offset}
                 payload = get_json(endpoint, params=params)
-                if pause_seconds > 0:
-                    time.sleep(pause_seconds)
                 if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
                     raise ValueError("ساختار پاسخ جریان نقدینگی معتبر نیست.")
                 rows = payload["data"]
