@@ -1,51 +1,81 @@
-"""یک نمونه بسیار کوچک از بازدهی دارایی‌ها می‌گیرد."""
+"""یک صندوق واقعی می‌گیرد و بازدهی همان صندوق را آزمایش می‌کند."""
 import json
 import sys
 from pathlib import Path
 
 import requests
 
-# مسیر پوشه کدهای پروژه را اضافه می‌کنیم.
+# مسیر کدهای پروژه را اضافه می‌کنیم.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-
 from iranfunds.api import get_json
 
 
+def find_fund(value):
+    """اولین ردیف صندوق را در پاسخ API پیدا می‌کند."""
+    if isinstance(value, dict):
+        if value.get("investats_id"):
+            return value
+        for item in value.values():
+            found = find_fund(item)
+            if found:
+                return found
+    elif isinstance(value, list):
+        for item in value:
+            found = find_fund(item)
+            if found:
+                return found
+    return None
+
+
 def main():
-    # این مسیر طبق اعلام ارائه‌دهنده رایگان است.
+    # استعلام مصرف پیش از دریافت داده
     before = get_json("/api/v2/account/usage")
 
-    # مسیر و نام پارامترها مطابق مستندات پروژه اصلاح شده‌اند.
+    # فقط یک ردیف از فهرست صندوق‌ها می‌گیریم.
+    funds = get_json("/api/v2/funds", params={"limit": 1, "offset": 0})
+    fund = find_fund(funds)
+
+    Path("data").mkdir(exist_ok=True)
+    Path("data/fund-sample.json").write_text(
+        json.dumps(funds, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+
+    if not fund:
+        print("پاسخ صندوق دریافت شد، اما investats_id در ساختار پاسخ پیدا نشد.")
+        print(json.dumps(funds, ensure_ascii=False, indent=2)[:5000])
+        raise RuntimeError("شناسه صندوق در پاسخ API پیدا نشد.")
+
+    investats_id = fund["investats_id"]
+    print("شناسه صندوق:", investats_id)
+    print("نماد صندوق:", fund.get("symbol", "نامشخص"))
+
+    # فقط یک ردیف بازدهی برای همان صندوق می‌گیریم.
     params = {
+        "investats_id": investats_id,
         "start_date": "2026-12-18",
         "end_date": "2026-12-19",
         "limit": 1,
         "offset": 0,
     }
-
     try:
-        # بازدهی تاریخی دارایی‌ها از این مسیر دریافت می‌شود.
-        result = get_json("/api/v2/returns", params=params)
+        returns = get_json("/api/v2/returns", params=params)
     except requests.HTTPError as error:
-        # متن خطای سرور را چاپ می‌کنیم تا خطای بعدی قابل تشخیص باشد.
-        print("کد خطای API:", error.response.status_code)
+        print("کد خطای بازدهی:", error.response.status_code)
         print("پاسخ API:", error.response.text[:1000])
         raise
 
-    # پاسخ خام را برای بررسی ساختار نگه می‌داریم.
-    Path("data").mkdir(exist_ok=True)
     Path("data/fund-returns-sample.json").write_text(
-        json.dumps(result, ensure_ascii=False, indent=2),
-        encoding="utf-8",
+        json.dumps(returns, ensure_ascii=False, indent=2), encoding="utf-8"
     )
 
     after = get_json("/api/v2/account/usage")
-
-    print("=== مصرف قبل از درخواست ===")
+    print("=== مشخصات صندوق ===")
+    print(json.dumps(fund, ensure_ascii=False, indent=2))
+    print("=== بازدهی همان صندوق ===")
+    print(json.dumps(returns, ensure_ascii=False, indent=2))
+    print("=== مصرف قبل ===")
     print(json.dumps(before, ensure_ascii=False, indent=2))
-    print("=== پاسخ نمونه بازدهی ===")
-    print(json.dumps(result, ensure_ascii=False, indent=2))
-    print("=== مصرف بعد از درخواست ===")
+    print("=== مصرف بعد ===")
     print(json.dumps(after, ensure_ascii=False, indent=2))
 
 
