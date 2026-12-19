@@ -203,9 +203,22 @@ def get_data_coverage(db_path="data/iranfunds.db"):
                 )
                 for table in tables
             }
+            available = all(value is not None for value in counts.values())
+            filled = [value for value in counts.values() if value is not None and value > 0]
+            if not available:
+                status = "missing_table"
+            elif not filled:
+                status = "empty"
+            elif len(filled) < len(counts):
+                status = "partial"
+            else:
+                status = "complete"
+
             report.append({
                 "section": label,
                 "tables": counts,
-                "is_available": all(value is not None for value in counts.values()),
+                "is_available": available,
+                "has_data": bool(filled),
+                "status": status,
             })
     return report
