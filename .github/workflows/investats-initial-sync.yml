@@ -9,7 +9,7 @@ permissions:
 jobs:
   sync:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     env:
       INVESTATS_BASE_URL: http://5.61.25.227:37088
       INVESTATS_API_KEY: ${{ secrets.INVESTATS_API_KEY }}
@@ -37,8 +37,8 @@ jobs:
       - name: Check credit usage before sync
         run: python scripts/check_api_usage.py
 
-      - name: Download limited reference data
-        run: python scripts/sync_reference_data.py --page-size 100 --max-pages 1
+      - name: Download paginated reference data safely
+        run: python scripts/sync_reference_data.py --page-size 100 --max-pages 10 --pause-seconds 15
 
       - name: Check credit usage after sync
         if: always()
