@@ -96,8 +96,12 @@ def load_history():
 
 def fund_class(row):
     name = str(row.get("category_name") or "")
-    if any(x in name for x in ["طلا", "نقره", "کالایی", "سکه"]):
-        return "طلا و کالا"
+    if any(x in name for x in ["نقره", "silver"]):
+        return "نقره"
+    if any(x in name for x in ["طلا", "سکه", "gold"]):
+        return "طلا"
+    if any(x in name for x in ["کالایی", "کالا", "commodity"]):
+        return "سایر کالایی"
     if any(x in name for x in ["درآمد ثابت", "اوراق", "ثابت"]):
         return "درآمد ثابت"
     if "مختلط" in name:
@@ -176,30 +180,30 @@ def score_funds(funds, history, risk_level):
 
 def portfolio_targets(risk_level, inflation_hedge, horizon, liquidity):
     targets = {
-        "محافظه‌کار": {"درآمد ثابت": 45, "طلا و کالا": 20, "سهامی": 15, "مختلط": 20},
-        "متوسط": {"درآمد ثابت": 30, "طلا و کالا": 25, "سهامی": 30, "مختلط": 15},
-        "رشدگرا": {"درآمد ثابت": 15, "طلا و کالا": 20, "سهامی": 50, "مختلط": 15},
-        "ریسک‌پذیر": {"درآمد ثابت": 5, "طلا و کالا": 20, "سهامی": 60, "مختلط": 15},
+        "محافظه‌کار": {"درآمد ثابت": 45, "طلا": 15, "نقره": 3, "سایر کالایی": 2, "سهامی": 15, "مختلط": 20},
+        "متوسط": {"درآمد ثابت": 30, "طلا": 18, "نقره": 4, "سایر کالایی": 3, "سهامی": 30, "مختلط": 15},
+        "رشدگرا": {"درآمد ثابت": 15, "طلا": 15, "نقره": 3, "سایر کالایی": 2, "سهامی": 50, "مختلط": 15},
+        "ریسک‌پذیر": {"درآمد ثابت": 5, "طلا": 15, "نقره": 3, "سایر کالایی": 2, "سهامی": 60, "مختلط": 15},
     }[risk_level].copy()
 
     # پوشش تورم ایران: با افزایش تمایل به پوشش تورم، وزن طلا و سهام بیشتر می‌شود.
     if inflation_hedge == "زیاد":
         shift = min(10, targets["درآمد ثابت"])
         targets["درآمد ثابت"] -= shift
-        targets["طلا و کالا"] += shift * .6
+        targets["طلا"] += shift * .6
         targets["سهامی"] += shift * .4
     elif inflation_hedge == "کم":
-        shift = min(5, targets["طلا و کالا"])
-        targets["طلا و کالا"] -= shift
+        shift = min(5, targets["طلا"])
+        targets["طلا"] -= shift
         targets["درآمد ثابت"] += shift
 
     if horizon == "کمتر از ۶ ماه":
-        original = targets["سهامی"] + targets["طلا و کالا"]
+        original = targets["سهامی"] + targets["طلا"] + targets["نقره"] + targets["سایر کالایی"]
         shift = min(10, original)
         if original:
             factor = (original - shift) / original
             targets["سهامی"] *= factor
-            targets["طلا و کالا"] *= factor
+            targets["طلا"] *= factor
             targets["درآمد ثابت"] += shift
     if liquidity == "روزانه":
         shift = min(5, targets["سهامی"])
@@ -630,26 +634,54 @@ elif menu == "مقایسه صندوق‌ها":
         st.subheader("مقایسه دلخواه یک معیار")
         st.caption("مثلاً آلفا یا بازدهی شش‌ماهه را انتخاب کن تا میله هر صندوق کنار بقیه دیده شود.")
         metric_options = {
-            "بازدهی روزانه": "return_1d", "بازدهی هفتگی": "return_week",
-            "بازدهی یک‌ماهه": "return_month", "بازدهی سه‌ماهه": "return_quarter",
-            "بازدهی شش‌ماهه": "return_six_month", "بازدهی یک‌ساله": "return_year",
-            "آلفا": "alpha_pct", "بتا": "beta", "بتای صنعت": "sector_beta",
-            "حباب قیمتی": "price_bubble_pct", "ارزش دارایی": "reported_aum",
-            "جریان خالص صندوق": "net_fund_flow", "گردش پرتفوی": "turnover_pct",
-            "خالص خرید صندوق": "net_purchases", "جریان پول حقیقی": "individual_cash_flow",
-            "تمرکز پنج دارایی اول": "top5_pct", "تعداد دارایی‌های پرتفوی": "holding_count",
+            "بازدهی روزانه (٪)": "return_1d",
+            "بازدهی هفتگی (٪)": "return_week",
+            "بازدهی یک‌ماهه (٪)": "return_month",
+            "بازدهی سه‌ماهه (٪)": "return_quarter",
+            "بازدهی شش‌ماهه (٪)": "return_six_month",
+            "بازدهی یک‌ساله (٪)": "return_year",
+            "آلفا (٪)": "alpha_pct",
+            "بتا": "beta",
+            "بتای صنعت": "sector_beta",
+            "حباب قیمتی (٪)": "price_bubble_pct",
+            "ارزش دارایی": "reported_aum",
+            "جریان خالص صندوق": "net_fund_flow",
+            "گردش پرتفوی (٪)": "turnover_pct",
+            "خالص خرید صندوق": "net_purchases",
+            "جریان پول حقیقی": "individual_cash_flow",
+            "تمرکز پنج دارایی اول (٪)": "top5_pct",
+            "تعداد دارایی‌های پرتفوی": "holding_count",
         }
-        chosen_metric = st.selectbox("معیار موردنظر", list(metric_options), key="compare_metric")
-        column = metric_options[chosen_metric]
-        chart_data = data[["symbol", column]].copy()
-        chart_data[column] = pd.to_numeric(chart_data[column], errors="coerce")
-        chart_data = chart_data.dropna(subset=[column]).sort_values(column, ascending=False)
-        if chart_data.empty:
-            st.info("برای این معیار، داده‌ای از صندوق‌های انتخاب‌شده موجود نیست.")
+        # فقط معیارهایی نمایش داده می‌شوند که برای دست‌کم یک صندوق انتخاب‌شده داده دارند.
+        available_metrics = {
+            label: column for label, column in metric_options.items()
+            if column in data.columns and pd.to_numeric(data[column], errors="coerce").notna().any()
+        }
+        if not available_metrics:
+            st.info("برای صندوق‌های انتخاب‌شده، داده‌ای برای مقایسه موجود نیست.")
         else:
-            fig = px.bar(chart_data, x="symbol", y=column, text_auto=".3s", title=f"مقایسه {chosen_metric} صندوق‌ها")
-            fig.update_layout(template="plotly_white", height=420, xaxis_title="صندوق", yaxis_title=chosen_metric, xaxis={"categoryorder": "total descending"}, margin=dict(l=20, r=20, t=60, b=35))
-            st.plotly_chart(fig, use_container_width=True)
+            chosen_metric = st.selectbox(
+                "۱. معیار موردنظر را انتخاب کن",
+                list(available_metrics), key="compare_metric"
+            )
+            column = available_metrics[chosen_metric]
+            chart_data = data[["symbol", column]].copy()
+            chart_data[column] = pd.to_numeric(chart_data[column], errors="coerce")
+            chart_data = chart_data.dropna(subset=[column])
+            if chart_data.empty:
+                st.info("برای این معیار، داده‌ای از صندوق‌های انتخاب‌شده موجود نیست.")
+            else:
+                fig = px.bar(
+                    chart_data, x="symbol", y=column, text_auto=".3s",
+                    title=f"مقایسه {chosen_metric} صندوق‌های انتخاب‌شده"
+                )
+                fig.update_layout(
+                    template="plotly_white", height=420,
+                    xaxis_title="صندوق", yaxis_title=chosen_metric,
+                    xaxis={"categoryorder": "total descending"},
+                    margin=dict(l=20, r=20, t=60, b=35)
+                )
+                st.plotly_chart(fig, use_container_width=True)
     else:
         st.info("برای نمایش نمودارها، حداقل یک صندوق انتخاب کن.")
 
