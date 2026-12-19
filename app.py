@@ -450,6 +450,7 @@ elif menu == "مقایسه صندوق‌ها":
         ret["دوره"] = ret["دوره"].map({"return_1d": "روزانه", "return_week": "هفتگی",
             "return_month": "ماهانه", "return_quarter": "سه‌ماهه",
             "return_six_month": "شش‌ماهه", "return_year": "یک‌ساله"})
+        ret = sort_chart(ret, "دوره", "بازدهی")
         st.plotly_chart(px.bar(ret, x="دوره", y="بازدهی", color="symbol", barmode="group",
                                title="مقایسه بازدهی صندوق‌ها"), use_container_width=True)
 
@@ -459,6 +460,7 @@ elif menu == "مقایسه صندوق‌ها":
                       "price_bubble_pct": "حباب قیمتی"}
         risk = data[["symbol"] + risk_cols].melt(id_vars="symbol", var_name="معیار", value_name="مقدار")
         risk["معیار"] = risk["معیار"].map(risk_names)
+        risk = sort_chart(risk, "معیار", "مقدار")
         st.plotly_chart(px.bar(risk, x="معیار", y="مقدار", color="symbol", barmode="group",
                                title="مقایسه شاخص‌های ریسک و عملکرد"), use_container_width=True)
 
