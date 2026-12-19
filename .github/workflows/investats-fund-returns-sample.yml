@@ -1,0 +1,45 @@
+name: Investats Fund Returns Sample
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      INVESTATS_BASE_URL: http://5.61.25.227:37088
+      INVESTATS_API_KEY: ${{ secrets.INVESTATS_API_KEY }}
+      INVESTATS_API_SECRET: ${{ secrets.INVESTATS_API_SECRET }}
+      API_TIMEOUT: "30"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Check credentials
+        run: |
+          test -n "$INVESTATS_API_KEY" || (echo "Missing INVESTATS_API_KEY" && exit 1)
+          test -n "$INVESTATS_API_SECRET" || (echo "Missing INVESTATS_API_SECRET" && exit 1)
+
+      - name: Request one fund return row
+        run: python scripts/sample_fund_returns.py
+
+      - name: Save sample response
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fund-returns-sample
+          path: data/fund-returns-sample.json
+          if-no-files-found: warn
+          retention-days: 7
