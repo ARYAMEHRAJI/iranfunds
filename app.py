@@ -562,5 +562,89 @@ with st.container():
 
             st.caption("این امتیاز یک رتبه‌بندی مقایسه‌ای و آزمایشی است و تضمین‌کننده بازده آینده نیست.")
 
+with st.container():
+    st.divider()
+    st.subheader("تاریخچه سبدهای پیشنهادی")
+    st.caption("سبدهایی که قبلاً ساخته‌اید، در این بخش قابل مشاهده هستند.")
+
+    # پیشنهادهای قبلی را بدون اتصال دوباره به API می‌خوانیم.
+    with sqlite3.connect(f"file:{DB_PATH.resolve()}?mode=ro", uri=True) as db:
+        saved = pd.read_sql_query(
+            """
+            SELECT r.id, r.created_at, r.method_version,
+                   p.risk_level, p.investment_amount,
+                   COUNT(i.fund_id) AS fund_count
+            FROM recommendations r
+            JOIN investor_profiles p ON p.id = r.profile_id
+            LEFT JOIN recommendation_items i ON i.recommendation_id = r.id
+            GROUP BY r.id
+            ORDER BY r.id DESC
+            """,
+            db,
+        )
+
+    if saved.empty:
+        st.info("هنوز سبد پیشنهادی ذخیره‌شده‌ای وجود ندارد.")
+    else:
+        risk_names = {
+            "conservative": "محافظه‌کار",
+            "moderate": "متوسط",
+            "growth": "رشدگرا",
+            "aggressive": "ریسک‌پذیر",
+        }
+        saved["سطح ریسک"] = saved["risk_level"].map(risk_names)
+        saved["مبلغ سرمایه‌گذاری (ریال)"] = saved["investment_amount"]
+        saved["تعداد صندوق"] = saved["fund_count"]
+        saved["تاریخ ثبت"] = saved["created_at"]
+
+        st.dataframe(
+            saved[["id", "تاریخ ثبت", "سطح ریسک", "مبلغ سرمایه‌گذاری (ریال)", "تعداد صندوق"]],
+            use_container_width=True,
+            hide_index=True,
+            column_config={
+                "id": "شماره سبد",
+                "مبلغ سرمایه‌گذاری (ریال)": st.column_config.NumberColumn(format="%,.0f"),
+            },
+        )
+
+        # جزئیات سبد انتخاب‌شده را نمایش می‌دهیم.
+        selected_recommendation = st.selectbox(
+            "مشاهده جزئیات سبد",
+            saved["id"].tolist(),
+            format_func=lambda value: f"سبد شماره {value}",
+            key="saved_recommendation",
+        )
+        with sqlite3.connect(f"file:{DB_PATH.resolve()}?mode=ro", uri=True) as db:
+            items = pd.read_sql_query(
+                """
+                SELECT i.rank, f.symbol, f.name, f.category_name,
+                       i.score, i.allocation_pct, i.reason
+                FROM recommendation_items i
+                JOIN funds f ON f.id = i.fund_id
+                WHERE i.recommendation_id = ?
+                ORDER BY i.rank
+                """,
+                db,
+                params=(selected_recommendation,),
+            )
+
+        if items.empty:
+            st.info("برای این سبد، صندوقی ثبت نشده است.")
+        else:
+            st.dataframe(
+                items,
+                use_container_width=True,
+                hide_index=True,
+                column_config={
+                    "rank": "رتبه",
+                    "symbol": "نماد",
+                    "name": "نام صندوق",
+                    "category_name": "دسته‌بندی",
+                    "score": st.column_config.NumberColumn("امتیاز", format="%.1f"),
+                    "allocation_pct": st.column_config.NumberColumn("سهم از سبد ٪", format="%.1f%%"),
+                    "reason": "دلیل انتخاب",
+                },
+            )
+
 st.divider()
 st.caption("منبع اطلاعات: داده‌های ذخیره‌شده از Investats API در پایگاه داده ایران‌فاندز")
