@@ -66,7 +66,17 @@ def main():
     print("\nدریافت تاریخچه ارزش دارایی صندوق‌ها", flush=True)
     aum_result = subprocess.run(command, check=False)
 
-    if metrics_failed or aum_result.returncode:
+    # دریافت آخرین حباب قیمت صندوق‌ها
+    bubble_command = [
+        sys.executable, "scripts/sync_market_data.py",
+        "--kind", "price_bubble_live",
+        "--page-size", str(args.page_size),
+        "--max-pages", "1",
+    ]
+    print("\nدریافت آخرین حباب صندوق‌ها", flush=True)
+    bubble_result = subprocess.run(bubble_command, check=False)
+
+    if metrics_failed or aum_result.returncode or bubble_result.returncode:
         raise SystemExit(1)
 
     print("\nدریافت داده‌های اصلی پایان یافت.", flush=True)
