@@ -64,3 +64,11 @@ def test_score_breakdown_matches_weighted_final_score():
 
     assert len(result) == 9
     assert round(result["سهم در امتیاز نهایی"].sum(), 6) == 75
+
+
+def test_portfolio_is_not_created_from_only_one_asset_class():
+    data = sample_funds()
+    data = data[data["نوع دارایی"] == "درآمد ثابت"]
+    result, missing = make_portfolio(data, {"درآمد ثابت": 100})
+
+    assert result.empty
