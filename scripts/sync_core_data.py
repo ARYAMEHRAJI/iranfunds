@@ -46,7 +46,7 @@ def main():
             "--start-date", args.start_date,
             "--end-date", args.end_date,
             "--page-size", str(args.page_size),
-            "--max-pages", "1",
+            "--max-pages", "10",
             "--pause-seconds", str(args.pause_seconds),
         ]
         print(f"\nدریافت شاخص تحلیلی: {kind}", flush=True)
@@ -61,10 +61,23 @@ def main():
         "--start-date", args.start_date,
         "--end-date", args.end_date,
         "--page-size", str(args.page_size),
-        "--max-pages", "1",
+        "--max-pages", "10",
     ]
-    print("\nدریافت تاریخچه ارزش دارایی صندوق‌ها", flush=True)
+    print("\nدریافت آخرین ارزش دارایی صندوق‌ها", flush=True)
     aum_result = subprocess.run(command, check=False)
+
+    # دریافت کامل پرتفوی صندوق‌ها
+    portfolio_command = [
+        sys.executable, "scripts/sync_portfolio.py",
+        "--kind", "portfolio",
+        "--start-date", args.start_date,
+        "--end-date", args.end_date,
+        "--page-size", str(args.page_size),
+        "--max-pages", "10",
+        "--pause-seconds", "1",
+    ]
+    print("\nدریافت پرتفوی صندوق‌ها", flush=True)
+    portfolio_result = subprocess.run(portfolio_command, check=False)
 
     # دریافت آخرین حباب قیمت صندوق‌ها
     bubble_command = [
@@ -76,7 +89,7 @@ def main():
     print("\nدریافت آخرین حباب صندوق‌ها", flush=True)
     bubble_result = subprocess.run(bubble_command, check=False)
 
-    if metrics_failed or aum_result.returncode or bubble_result.returncode:
+    if metrics_failed or aum_result.returncode or portfolio_result.returncode or bubble_result.returncode:
         raise SystemExit(1)
 
     print("\nدریافت داده‌های اصلی پایان یافت.", flush=True)
