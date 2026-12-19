@@ -272,6 +272,11 @@ def sync_fund_history(kind, start_date, end_date, page_size=100, max_pages=1):
                         f"ON CONFLICT(fund_id, report_date) DO UPDATE SET {updates}", values,
                     )
                     saved += 1
+                    # فقط آخرین گزارش ارزش دارایی هر صندوق نگه داشته می‌شود.
+                    db.execute(
+                        "DELETE FROM fund_aum WHERE fund_id=? AND report_date < ?",
+                        (fund[0], day),
+                    )
             received += len(rows)
             pages += 1
             meta = payload.get("meta") or {}
@@ -701,9 +706,11 @@ def sync_fund_flow_data(kind, start_date, end_date, page_size=100, max_pages=1):
         for start in range(0, len(ids), 50):
             batch, offset, batch_pages = ids[start:start + 50], 0, 0
             while batch_pages < max_pages:
-                params = {"investats_id": batch, "from": start_date,
-                          "to": end_date, "limit": page_size, "offset": offset}
+                params = {"investats_id": batch, "start_date": start_date,
+                          "end_date": end_date, "limit": page_size, "offset": offset}
                 payload = get_json(endpoint, params=params)
+                if pause_seconds > 0:
+                    time.sleep(pause_seconds)
                 if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
                     raise ValueError("ساختار پاسخ جریان نقدینگی معتبر نیست.")
                 rows = payload["data"]
@@ -772,7 +779,7 @@ def _portfolio_holding_key(row):
     )
 
 
-def sync_fund_portfolio_data(kind, start_date, end_date, page_size=100, max_pages=1):
+def sync_fund_portfolio_data(kind, start_date, end_date, page_size=100, max_pages=1, pause_seconds=0):
     """پرتفوی یا گردش ماهانه صندوق‌ها را ذخیره می‌کند."""
     from datetime import date
     date.fromisoformat(start_date)
