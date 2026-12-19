@@ -1,0 +1,33 @@
+name: Investats Discover NAV Routes
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/investats-discover-nav-routes.yml
+
+permissions:
+  contents: read
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      INVESTATS_BASE_URL: http://5.61.25.227:37088
+    steps:
+      - name: دریافت کد شاخه برنامه
+        uses: actions/checkout@v4
+        with:
+          ref: app/iranfunds-dashboard
+
+      - name: نصب پایتون
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: نصب کتابخانه
+        run: pip install requests
+
+      - name: استخراج مسیرهای NAV
+        run: python scripts/discover_nav_routes.py
