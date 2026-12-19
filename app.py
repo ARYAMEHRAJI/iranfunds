@@ -29,7 +29,17 @@ def load_funds():
                 COALESCE(l.return_six_month, h.return_six_month, h.return_180d) AS return_six_month,
                 COALESCE(l.return_year, h.return_year, h.return_365d) AS return_year,
                 l.updated_at AS live_updated_at,
-                h.return_date AS history_date
+                h.return_date AS history_date,
+                risk.alpha_pct AS alpha_pct,
+                risk.beta AS beta,
+                sector.beta AS sector_beta,
+                alloc.stock_pct AS stock_pct,
+                alloc.bond_pct AS bond_pct,
+                alloc.deposit_pct AS deposit_pct,
+                alloc.cash_pct AS cash_pct,
+                alloc.other_pct AS other_pct,
+                aum.aum AS reported_aum,
+                aum.net_fund_flow AS net_fund_flow
             FROM funds f
             LEFT JOIN asset_returns_live l ON l.asset_id = f.investats_id
             LEFT JOIN (
@@ -43,6 +53,40 @@ def load_funds():
                 ON last_r.asset_id = r.asset_id
                 AND last_r.last_date = r.return_date
             ) h ON h.asset_id = f.investats_id
+            LEFT JOIN (
+                SELECT m.* FROM fund_risk_metrics m
+                JOIN (
+                    SELECT fund_id, MAX(metric_date) AS last_date
+                    FROM fund_risk_metrics
+                    WHERE benchmark_type = 'market'
+                    GROUP BY fund_id
+                ) x ON x.fund_id = m.fund_id AND x.last_date = m.metric_date
+                WHERE m.benchmark_type = 'market'
+            ) risk ON risk.fund_id = f.id
+            LEFT JOIN (
+                SELECT m.* FROM fund_risk_metrics m
+                JOIN (
+                    SELECT fund_id, MAX(metric_date) AS last_date
+                    FROM fund_risk_metrics
+                    WHERE benchmark_type = 'industry'
+                    GROUP BY fund_id
+                ) x ON x.fund_id = m.fund_id AND x.last_date = m.metric_date
+                WHERE m.benchmark_type = 'industry'
+            ) sector ON sector.fund_id = f.id
+            LEFT JOIN (
+                SELECT a.* FROM fund_asset_allocations a
+                JOIN (
+                    SELECT fund_id, MAX(report_date) AS last_date
+                    FROM fund_asset_allocations GROUP BY fund_id
+                ) x ON x.fund_id = a.fund_id AND x.last_date = a.report_date
+            ) alloc ON alloc.fund_id = f.id
+            LEFT JOIN (
+                SELECT a.* FROM fund_aum a
+                JOIN (
+                    SELECT fund_id, MAX(report_date) AS last_date
+                    FROM fund_aum GROUP BY fund_id
+                ) x ON x.fund_id = a.fund_id AND x.last_date = a.report_date
+            ) aum ON aum.fund_id = f.id
             WHERE f.active = 1
             ORDER BY f.name
             """,
@@ -99,7 +143,7 @@ col2.metric("تعداد دسته‌ها", f"{funds['category_name'].nunique():,}
 col3.metric("دارای بازدهی زنده", f"{funds['live_updated_at'].notna().sum():,}")
 col4.metric("دارای سابقه بازدهی", f"{funds['history_date'].notna().sum():,}")
 
-st.caption("بازدهی‌ها به درصد هستند. برای بازده روزانه از آخرین داده زنده و در نبود آن از سابقه استفاده می‌شود.")
+st.caption("بازدهی و ترکیب دارایی به درصد هستند. آلفا و بتا طبق مقدار خام API نمایش داده می‌شوند.")
 
 tab_list, tab_compare = st.tabs(["فهرست و جست‌وجو", "مقایسه صندوق‌ها"])
 
@@ -110,6 +154,16 @@ return_columns = {
     "return_quarter": "۳ ماه",
     "return_six_month": "۶ ماه",
     "return_year": "۱ سال",
+    "alpha_pct": "آلفا",
+    "beta": "بتا",
+    "sector_beta": "بتای صنعت",
+    "stock_pct": "سهام ٪",
+    "bond_pct": "اوراق ٪",
+    "deposit_pct": "سپرده ٪",
+    "cash_pct": "وجه نقد ٪",
+    "other_pct": "سایر ٪",
+    "reported_aum": "ارزش دارایی",
+    "net_fund_flow": "جریان خالص پول",
 }
 
 
@@ -117,6 +171,8 @@ def show_table(data):
     columns = [
         "symbol", "name", "category_name", "return_1d", "return_week",
         "return_month", "return_quarter", "return_six_month", "return_year",
+        "alpha_pct", "beta", "sector_beta", "stock_pct", "bond_pct",
+        "deposit_pct", "cash_pct", "other_pct", "reported_aum", "net_fund_flow",
     ]
     config = {
         "symbol": "نماد",
@@ -124,7 +180,10 @@ def show_table(data):
         "category_name": "دسته‌بندی",
     }
     for key, title in return_columns.items():
-        config[key] = st.column_config.NumberColumn(title, format="%.2f%%")
+        fmt = "%.2f" if key in ("alpha_pct", "beta", "sector_beta") else "%.2f%%"
+        if key in ("reported_aum", "net_fund_flow"):
+            fmt = "%,.0f"
+        config[key] = st.column_config.NumberColumn(title, format=fmt)
     st.dataframe(
         data[columns],
         use_container_width=True,
