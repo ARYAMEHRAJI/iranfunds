@@ -2,6 +2,9 @@ name: Investats Core Data Sync
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/investats-core-data-sync.yml
 
 permissions:
   contents: read
@@ -9,7 +12,7 @@ permissions:
 jobs:
   sync:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       INVESTATS_BASE_URL: http://5.61.25.227:37088
       INVESTATS_API_KEY: ${{ secrets.INVESTATS_API_KEY }}
