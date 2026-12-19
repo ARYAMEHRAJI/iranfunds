@@ -163,5 +163,3 @@ def test_fund_history_uses_start_and_end_date_filters(tmp_path, monkeypatch):
     assert captured["endpoint"] == "/api/v2/funds/aum"
     assert captured["params"]["start_date"] == "2026-12-01"
     assert captured["params"]["end_date"] == "2026-12-15"
-    assert "start_date" not in captured["params"]
-    assert "end_date" not in captured["params"]
