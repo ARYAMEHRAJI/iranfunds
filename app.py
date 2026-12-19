@@ -339,8 +339,8 @@ with tab_compare:
                 st.metric(f"{row['symbol']} | امتیاز", f"{score:.1f} از ۱۰۰" if pd.notna(score) else "داده کافی نیست")
                 st.caption(f"پوشش معیارها: {coverage:.0f}٪")
 
-        data = data.set_index("symbol")
-        data.index = data.index.fillna(data["name"])
+        data["compare_name"] = data["symbol"].fillna(data["name"])
+        data = data.set_index("compare_name")
         data["نوسان تاریخی"] = [base.loc[x, "نوسان تاریخی"] for x in data["id"]]
         data["بیشترین افت تاریخی ٪"] = [base.loc[x, "بیشترین افت تاریخی ٪"] for x in data["id"]]
         data["امتیاز کل"] = [base.loc[x, "امتیاز کل"] for x in data["id"]]
