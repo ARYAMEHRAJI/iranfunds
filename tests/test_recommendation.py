@@ -283,9 +283,11 @@ def test_conservative_exclusion_report_matches_safer_redistribution():
          "نوع دارایی": "درآمد ثابت", "امتیاز": 85, "پوشش داده ٪": 80},
         {"id": 3, "symbol": "GOLD", "name": "صندوق طلا", "category_name": "طلا",
          "نوع دارایی": "طلا", "امتیاز": 80, "پوشش داده ٪": 80},
+        {"id": 4, "symbol": "STOCK", "name": "صندوق سهامی", "category_name": "سهامی",
+         "نوع دارایی": "سهامی", "امتیاز": 78, "پوشش داده ٪": 80},
     ])
-    targets = {"درآمد ثابت": 56, "طلا": 19.6, "مختلط": 24.4}
+    targets = {"درآمد ثابت": 56, "طلا": 19.6, "سهامی": 4.4, "مختلط": 20}
     result, _ = make_portfolio(data, targets, conservative=True)
     categories, _ = exclusion_report(data, result, targets, conservative=True)
-    assert round(result.groupby("نوع دارایی")["سهم پیشنهادی ٪"].sum()["درآمد ثابت"], 2) == 80.4
+    assert round(result.groupby("نوع دارایی")["سهم پیشنهادی ٪"].sum()["درآمد ثابت"], 2) == 76
     assert categories.loc[categories["گروه دارایی"] == "مختلط", "دلیل وضعیت"].iloc[0] != "این گروه وارد سبد شده است."
