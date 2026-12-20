@@ -681,8 +681,6 @@ if menu == "معرفی سبد سرمایه‌گذاری":
 
             allocated = float(portfolio["سهم پیشنهادی ٪"].sum())
             st.subheader("توزیع سبد پیشنهادی")
-            if allocated < 99.99:
-                st.info(f"سهم تخصیص‌نیافته و نقد: {100 - allocated:.1f}٪ از سرمایه")
             st.caption(
                 "در سبدهای غیرمحافظه‌کار، وزن گروه‌های فاقد صندوق واجد شرایط میان گروه‌های موجود بازتوزیع می‌شود. "
                 "در سبد محافظه‌کار، وزن گروه فاقد گزینه مناسب به وجه نقد تخصیص‌نیافته تبدیل می‌شود. "
@@ -697,7 +695,14 @@ if menu == "معرفی سبد سرمایه‌گذاری":
             weight_fig.update_traces(textposition="inside", textinfo="label+percent")
             weight_fig.update_layout(template="iranfunds", height=390)
             st.plotly_chart(weight_fig, use_container_width=True)
-            if allocated < 99.99:
+            if allocated < 99.99 and risk_level == "محافظه‌کار":
+                left = max(0, 100 - allocated)
+                left_amount = left * result["amount"] / 100 if result["amount"] else 0
+                st.info(
+                    f"{left:.1f}٪ سرمایه عمداً به‌صورت نقد و تخصیص‌نیافته باقی مانده است"
+                    + (f" (حدود {left_amount:,.0f} تومان)." if result["amount"] else ".")
+                )
+            elif allocated < 99.99:
                 left = max(0, 100 - allocated)
                 left_amount = left * result["amount"] / 100 if result["amount"] else 0
                 st.warning(
