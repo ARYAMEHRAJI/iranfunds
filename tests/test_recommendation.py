@@ -87,3 +87,8 @@ def test_unknown_fund_is_not_guessed_as_mixed():
     row = {"name": "صندوق بدون اطلاعات", "category_name": "نامشخص",
            "stock_pct": None, "bond_pct": None, "deposit_pct": None}
     assert classify_fund(row) == "نامشخص"
+
+def test_electricity_sector_stock_fund_is_not_project():
+    from iranfunds.recommendation import classify_fund
+    row = {"name": "صندوق سهامی صنعت برق", "category_name": "صندوق سهامی بخشی"}
+    assert classify_fund(row) == "سهامی"
