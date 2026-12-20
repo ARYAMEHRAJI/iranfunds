@@ -264,9 +264,9 @@ def test_missing_weight_uses_observed_group_risk_not_fixed_priority():
         {"id": 3, "symbol": "GOLD", "name": "طلا", "category_name": "طلا", "نوع دارایی": "طلا", "امتیاز": 90, "پوشش داده ٪": 80, "نوسان تاریخی": 0.01, "بیشترین افت ٪": -8},
         {"id": 4, "symbol": "STOCK", "name": "سهامی", "category_name": "سهامی", "نوع دارایی": "سهامی", "امتیاز": 95, "پوشش داده ٪": 80, "نوسان تاریخی": 0.02, "بیشترین افت ٪": -20},
     ])
-    targets = {"درآمد ثابت": 40, "طلا": 40, "مختلط": 20}
+    targets = {"درآمد ثابت": 60, "طلا": 20, "مختلط": 20}
     result, _ = make_portfolio(data, targets, conservative=True)
     weights = result.groupby("نوع دارایی")["سهم پیشنهادی ٪"].sum()
     assert round(result["سهم پیشنهادی ٪"].sum(), 6) == 100
-    assert weights["درآمد ثابت"] < 60
-    assert weights["طلا"] > 40
+    assert weights["درآمد ثابت"] < 80
+    assert weights["طلا"] > 20
