@@ -580,21 +580,16 @@ if menu == "معرفی سبد سرمایه‌گذاری":
         personality = {
             "محافظه‌کار": "حفظ‌کننده سرمایه",
             "متوسط": "متعادل و سنجیده",
-            "رشدگرا": "فرصت‌جوی بلندمدت",
+            "رشدگرا": "سرمایه‌گذار رشدگرا",
             "ریسک‌پذیر": "جست‌وجوگر رشد",
         }[risk_level]
-        reasons = []
-        if q1 == "کمتر از ۶ ماه":
-            reasons.append("افق زمانی کوتاه، نیاز به محدودکردن نوسان را پررنگ می‌کند.")
-        if q4 == "بیشترِ پول را ممکن است لازم داشته باشم":
-            reasons.append("نیاز بالای نقدینگی، اولویت دسترسی به سرمایه را افزایش می‌دهد.")
-        if q3 == "احتمالاً می‌فروشم تا بیشتر ضرر نکنم":
-            reasons.append("واکنش احتمالی به افت بازار نشان می‌دهد تحمل زیان محدود است.")
-        if q5 in ["سهم قابل‌توجهی را به دارایی‌های ضدتورمی اختصاص می‌دهم",
-                  "برای حفظ قدرت خرید، نوسان زیاد طلا و سهام را هم می‌پذیرم"]:
-            reasons.append("پاسخ مربوط به تورم، اهمیت حفظ قدرت خرید را در ترکیب سبد افزایش می‌دهد.")
-        if not reasons:
-            reasons.append("نتیجه از مجموع افق زمانی، هدف سرمایه‌گذاری، واکنش به افت و نیاز نقدینگی به دست آمده است.")
+        reasons = [
+            f"افق زمانی: {q1}. این پاسخ در تعیین میزان نوسانی که می‌توان پذیرفت اثر دارد.",
+            f"اولویت اصلی: {q2}. این پاسخ جهت‌گیری میان ثبات، حفظ قدرت خرید و رشد را مشخص می‌کند.",
+            f"رفتار در افت بازار: {q3}. این پاسخ برای سنجش تحمل زیان و واکنش رفتاری استفاده شده است.",
+            f"نیاز نقدینگی: {q4}. این پاسخ بر میزان سرمایه‌ای که بهتر است در معرض نوسان نباشد اثر می‌گذارد.",
+            f"نگاه به تورم: {q5}. این پاسخ ترکیب دارایی‌های پوشش‌دهنده تورم را تغییر می‌دهد.",
+        ]
 
         st.session_state["portfolio_result"] = {
             "risk_level": risk_level, "personality": personality, "reasons": reasons,
@@ -652,12 +647,27 @@ if menu == "معرفی سبد سرمایه‌گذاری":
                     if result["amount"]:
                         st.caption(f'مبلغ پیشنهادی تقریبی: {item["سهم پیشنهادی ٪"] * result["amount"] / 100:,.0f} تومان')
 
+            allocated = float(portfolio["سهم پیشنهادی ٪"].sum())
+            unallocated = max(0.0, 100.0 - allocated)
             st.subheader("توزیع سبد پیشنهادی")
-            weight_fig = px.pie(portfolio, names="name", values="سهم پیشنهادی ٪", hole=0.58,
-                                title="سهم هر صندوق از کل سرمایه")
+            st.caption("وزن هدف هر گروه حفظ شده است. سهم گروه‌هایی که صندوق واجد شرایط ندارند، به‌صورت تخصیص‌نیافته باقی می‌ماند و به صندوق‌های دیگر اضافه نمی‌شود.")
+            summary = portfolio.copy()
+            summary["عنوان نمایشی"] = summary.apply(
+                lambda row: (str(row["symbol"]).strip() if pd.notna(row["symbol"]) and str(row["symbol"]).strip()
+                             else "نماد ثبت نشده") + " — " + str(row["name"]), axis=1)
+            if unallocated > 0:
+                summary = pd.concat([summary, pd.DataFrame([{
+                    "عنوان نمایشی": "تخصیص‌نیافته", "سهم پیشنهادی ٪": unallocated
+                }])], ignore_index=True)
+            weight_fig = px.pie(summary, names="عنوان نمایشی", values="سهم پیشنهادی ٪", hole=0.58,
+                                title="سهم صندوق‌ها و بخش تخصیص‌نیافته از کل سرمایه")
             weight_fig.update_traces(textposition="inside", textinfo="label+percent")
             weight_fig.update_layout(template="iranfunds", height=390)
             st.plotly_chart(weight_fig, use_container_width=True)
+            if unallocated > 0:
+                st.warning(f"{unallocated:.1f}٪ از سرمایه به دلیل نبود صندوق واجد شرایط در گروه‌های هدف، فعلاً به صندوقی اختصاص داده نشده است.")
+                if result["amount"]:
+                    st.caption(f"مبلغ تخصیص‌نیافته: {result['amount'] * unallocated / 100:,.0f} تومان")
 
             st.subheader("مقایسه امتیاز معیارهای صندوق‌های منتخب")
             all_details = []
