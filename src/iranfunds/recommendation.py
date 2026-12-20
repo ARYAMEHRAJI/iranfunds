@@ -16,6 +16,41 @@ CRITERIA = [
 ]
 
 
+def classify_fund(row):
+    """طبقه‌بندی محافظه‌کارانه صندوق؛ نوع نامعلوم هرگز مختلط فرض نمی‌شود."""
+    category = str(row.get("category_name") or "").strip().lower()
+    name = str(row.get("name") or "").strip().lower()
+    label = f"{category} {name}"
+
+    # صندوق‌های پروژه‌ای و انرژی، صندوق مختلط یا سهامی نیستند.
+    if any(word in label for word in ["پروژه", "خورشیدی", "برق", "انرژی تجدیدپذیر"]):
+        return "پروژه‌ای"
+    if any(word in category for word in ["نقره", "silver"]):
+        return "نقره"
+    if any(word in category for word in ["طلا", "سکه", "gold"]):
+        return "طلا"
+    if any(word in category for word in ["کالایی", "کالا", "commodity"]):
+        return "سایر کالایی"
+    if any(word in category for word in ["درآمد ثابت", "اوراق", "ثابت"]):
+        return "درآمد ثابت"
+    if "مختلط" in category:
+        return "مختلط"
+    if any(word in category for word in ["سهام", "اهرم", "شاخصی", "بخشی"]):
+        return "سهامی"
+
+    stock = pd.to_numeric(row.get("stock_pct"), errors="coerce")
+    bond = pd.to_numeric(row.get("bond_pct"), errors="coerce")
+    deposit = pd.to_numeric(row.get("deposit_pct"), errors="coerce")
+    fixed = sum(value for value in [bond, deposit] if pd.notna(value))
+    if (pd.notna(bond) or pd.notna(deposit)) and fixed >= 55:
+        return "درآمد ثابت"
+    if pd.notna(stock) and stock >= 50:
+        return "سهامی"
+    if pd.notna(stock) and (pd.notna(bond) or pd.notna(deposit)) and 20 <= stock < 50 and 20 <= fixed < 55:
+        return "مختلط"
+    return "نامشخص"
+
+
 def make_portfolio(scored, targets, min_coverage=35, max_funds=5, min_weight=8):
     """سبد کم‌تعداد می‌سازد و از وزن‌های ناچیز جلوگیری می‌کند."""
     eligible = scored[
