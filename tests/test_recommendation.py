@@ -129,3 +129,9 @@ def test_sector_fund_weight_is_limited_and_one_sector_is_selected():
     sectors = result[result["سبک صندوق"] == "بخشی"]
     assert len(sectors) <= 1
     assert sectors["سهم پیشنهادی ٪"].sum() <= 15
+
+
+def test_unknown_category_is_not_guessed_as_equity():
+    item = {"name": "صندوق ناشناخته", "category_name": None}
+    assert fund_strategy(item) == "نامشخص"
+    assert classify_fund(item) == "نامشخص"
