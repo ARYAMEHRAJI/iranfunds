@@ -231,7 +231,7 @@ def score_breakdown(scored, fund_id):
     return pd.DataFrame(rows)
 
 
-def exclusion_report(scored, portfolio, targets, min_coverage=35, max_funds=5, min_weight=0.01, exclude_sector=False):
+def exclusion_report(scored, portfolio, targets, min_coverage=35, max_funds=5, min_weight=0.01, exclude_sector=False, conservative=False):
     """علت کنارماندن گروه‌ها و تک‌تک صندوق‌ها را بر اساس قواعد واقعی انتخاب توضیح می‌دهد."""
     data = scored.copy()
     coverage = pd.to_numeric(data["پوشش داده ٪"], errors="coerce")
@@ -239,6 +239,10 @@ def exclusion_report(scored, portfolio, targets, min_coverage=35, max_funds=5, m
     eligible = data[(coverage >= min_coverage) & score.notna()].copy()
     if exclude_sector:
         eligible = eligible[~eligible.apply(_is_sector_fund, axis=1)].copy()
+    if conservative:
+        stock = pd.to_numeric(eligible["stock_pct"], errors="coerce")
+        risky_mixed = (eligible["نوع دارایی"] == "مختلط") & (stock.isna() | (stock > 25))
+        eligible = eligible[~risky_mixed].copy()
     raw_counts = data["نوع دارایی"].value_counts().to_dict()
     eligible_counts = eligible["نوع دارایی"].value_counts().to_dict()
     active = {
@@ -325,7 +329,7 @@ def exclusion_report(scored, portfolio, targets, min_coverage=35, max_funds=5, m
             reason = f"پوشش داده {0 if pd.isna(cov) else cov:.0f}٪ است و به حداقل {min_coverage}٪ نمی‌رسد."
         elif pd.isna(val):
             reason = "امتیاز چندمعیاره به دلیل نبود داده معتبر کافی محاسبه نشده است."
-        elif exclude_sector and kind == "مختلط" and (pd.isna(stock_pct) or stock_pct > 25):
+        elif conservative and kind == "مختلط" and (pd.isna(stock_pct) or stock_pct > 25):
             reason = "ترکیب دارایی صندوق مختلط نامشخص است یا سهم سهام آن بیش از ۲۵٪ است، بنابراین برای سبد محافظه‌کار انتخاب نمی‌شود."
         elif target <= 0:
             reason = "برای این گروه در ترکیب هدف این سطح ریسک وزن در نظر گرفته نشده است."
