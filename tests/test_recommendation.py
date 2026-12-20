@@ -1,6 +1,6 @@
 import pandas as pd
 
-from iranfunds.recommendation import classify_fund, fund_strategy, exclusion_report, make_portfolio, score_breakdown
+from iranfunds.recommendation import classify_fund, fund_strategy, fund_peer_group, exclusion_report, make_portfolio, score_breakdown
 
 
 def sample_funds():
@@ -144,3 +144,10 @@ def test_special_fund_categories_are_classified_without_guessing():
     assert classify_fund({"name": "صندوق کالایی", "category_name": "در اوراق بهادار مبتنی بر سپرده کالایی"}) == "سایر کالایی"
     assert classify_fund({"name": "صندوق شاخصی درآمد ثابت", "category_name": "شاخصی درآمد ثابت"}) == "درآمد ثابت"
     assert classify_fund({"name": "صندوق زمین و ساختمان", "category_name": "زمین و ساختمان"}) == "املاک و مستغلات"
+
+
+def test_funds_are_compared_with_similar_strategies_and_sectors():
+    assert fund_peer_group({"name": "صندوق شاخصی", "category_name": "در سهام-شاخصی"}) == "سهامی شاخصی"
+    assert fund_peer_group({"name": "صندوق اهرمی", "category_name": "در سهام-سهامی اهرمی"}) == "سهامی اهرمـی"
+    assert fund_peer_group({"name": "صندوق بخشی فلزات اساسی", "category_name": "در سهام-بخشی"}) == "سهامی بخشی فلزات"
+    assert fund_peer_group({"name": "صندوق بخشی بانکی", "category_name": "در سهام-بخشی"}) == "سهامی بخشی بانکی"
