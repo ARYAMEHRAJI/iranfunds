@@ -17,47 +17,49 @@ CRITERIA = [
 ]
 
 
-def classify_fund(row):
-    """نوع صندوق را با اولویت برچسب‌های مشخص منبع تشخیص می‌دهد."""
+def fund_strategy(row):
+    """استراتژی صندوق را جدا از کلاس دارایی تشخیص می‌دهد."""
     category = str(row.get("category_name") or "").strip().lower()
     name = str(row.get("name") or "").strip().lower()
     label = f"{category} {name}"
-    tokens = label.replace("،", " ").split()
+    if any(x in label for x in ["بازارگردانی", "market making"]): return "بازارگردانی"
+    if any(x in label for x in ["خصوصی", "private"]): return "خصوصی"
+    if any(x in label for x in ["پروژه", "خورشیدی", "انرژی تجدیدپذیر"]): return "پروژه‌ای"
+    if any(x in label for x in ["اهرم", "leveraged"]): return "اهرمـی"
+    if any(x in label for x in ["شاخصی", "index fund", "index-based"]): return "شاخصی"
+    if any(x in label for x in ["بخشی", "صنعت", "پتروشیمی", "فلزات", "پالایشی", "بانکی", "دارویی", "سیمانی", "زراعت", "خودرو", "فناوری", "برق"]): return "بخشی"
+    if any(x in label for x in ["نقره", "silver"]): return "نقره"
+    if any(x in label for x in ["طلا", "سکه", "gold"]): return "طلا"
+    if any(x in label for x in ["درآمد ثابت", "اوراق", "ثابت"]): return "درآمد ثابت"
+    if "مختلط" in label: return "مختلط"
+    if any(x in label for x in ["کالایی", "کالا", "commodity", "انرژی", "نفت", "زراعی"]): return "سایر کالایی"
+    if any(x in label for x in ["املاک", "مستغلات", "real estate"]): return "املاک و مستغلات"
+    return "سهامی متنوع"
 
-    if any(token.startswith(("خصوصی", "private")) for token in tokens):
-        return "خصوصی"
-    if any(token.startswith(("پروژه", "خورشیدی")) for token in tokens) or "انرژی تجدیدپذیر" in label:
-        return "پروژه‌ای"
-    if any(token.startswith(("نقره", "silver")) for token in tokens):
-        return "نقره"
-    if any(token.startswith(("طلا", "سکه", "gold")) for token in tokens):
-        return "طلا"
 
-    # صندوق اهرمی باید مستقل از سهامی عادی ارزیابی شود.
-    if "اهرم" in category or "اهرم" in name or "leveraged" in label:
-        return "سهامی اهرمی"
-
-    if any(word in category for word in ["کالایی", "کالا", "commodity"]):
-        return "سایر کالایی"
-    if any(word in category for word in ["درآمد ثابت", "اوراق", "ثابت"]):
-        return "درآمد ثابت"
-    if "مختلط" in category:
-        return "مختلط"
-    if any(word in category for word in ["سهام", "شاخصی", "بخشی"]):
-        return "سهامی"
-
+def classify_fund(row):
+    """کلاس دارایی صندوق را برای تعیین وزن سبد مشخص می‌کند."""
+    strategy = fund_strategy(row)
+    if strategy in ["خصوصی", "پروژه‌ای", "بازارگردانی", "املاک و مستغلات", "نامشخص"]:
+        return strategy
+    if strategy in ["نقره", "طلا", "درآمد ثابت", "مختلط", "سایر کالایی"]:
+        return strategy
     stock = pd.to_numeric(row.get("stock_pct"), errors="coerce")
     bond = pd.to_numeric(row.get("bond_pct"), errors="coerce")
     deposit = pd.to_numeric(row.get("deposit_pct"), errors="coerce")
     fixed = sum(value for value in [bond, deposit] if pd.notna(value))
-    if (pd.notna(bond) or pd.notna(deposit)) and fixed >= 55:
-        return "درآمد ثابت"
-    if pd.notna(stock) and stock >= 50:
+    if strategy == "مختلط": return "مختلط"
+    if strategy in ["سهامی متنوع", "شاخصی", "بخشی", "اهرمـی"]:
+        if strategy == "سهامی متنوع" and (pd.notna(bond) or pd.notna(deposit)) and fixed >= 55:
+            return "درآمد ثابت"
+        if strategy == "سهامی متنوع" and pd.notna(stock) and 20 <= stock < 50 and 20 <= fixed < 55:
+            return "مختلط"
         return "سهامی"
+    if (pd.notna(bond) or pd.notna(deposit)) and fixed >= 55: return "درآمد ثابت"
+    if pd.notna(stock) and stock >= 50: return "سهامی"
     if pd.notna(stock) and (pd.notna(bond) or pd.notna(deposit)) and 20 <= stock < 50 and 20 <= fixed < 55:
         return "مختلط"
     return "نامشخص"
-
 
 def _is_sector_fund(row):
     """صندوق‌های متمرکز بر یک صنعت را حتی بدون واژه بخشی شناسایی می‌کند."""
