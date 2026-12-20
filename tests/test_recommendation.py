@@ -151,3 +151,10 @@ def test_funds_are_compared_with_similar_strategies_and_sectors():
     assert fund_peer_group({"name": "صندوق اهرمی", "category_name": "در سهام-سهامی اهرمی"}) == "سهامی اهرمـی"
     assert fund_peer_group({"name": "صندوق بخشی فلزات اساسی", "category_name": "در سهام-بخشی"}) == "سهامی بخشی فلزات"
     assert fund_peer_group({"name": "صندوق بخشی بانکی", "category_name": "در سهام-بخشی"}) == "سهامی بخشی بانکی"
+
+
+def test_official_sector_category_overrides_commodity_words_in_fund_name():
+    item = {"name": "نفتو داریوش", "category_name": "در سهام-بخشی"}
+    assert fund_strategy(item) == "بخشی"
+    assert classify_fund(item) == "سهامی"
+    assert fund_peer_group(item) == "سهامی بخشی سایر"
