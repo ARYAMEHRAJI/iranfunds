@@ -135,3 +135,12 @@ def test_unknown_category_is_not_guessed_as_equity():
     item = {"name": "صندوق ناشناخته", "category_name": None}
     assert fund_strategy(item) == "نامشخص"
     assert classify_fund(item) == "نامشخص"
+
+
+def test_special_fund_categories_are_classified_without_guessing():
+    assert classify_fund({"name": "صندوق جسورانه", "category_name": "جسورانه"}) == "جسورانه"
+    assert classify_fund({"name": "صندوق در صندوق", "category_name": "صندوق در صندوق"}) == "صندوق در صندوق"
+    assert classify_fund({"name": "صندوق تضمین اصل سرمایه", "category_name": "با تضمین اصل مبلغ سرمایه گذاری"}) == "تضمین اصل سرمایه"
+    assert classify_fund({"name": "صندوق کالایی", "category_name": "در اوراق بهادار مبتنی بر سپرده کالایی"}) == "سایر کالایی"
+    assert classify_fund({"name": "صندوق شاخصی درآمد ثابت", "category_name": "شاخصی درآمد ثابت"}) == "درآمد ثابت"
+    assert classify_fund({"name": "صندوق زمین و ساختمان", "category_name": "زمین و ساختمان"}) == "املاک و مستغلات"
