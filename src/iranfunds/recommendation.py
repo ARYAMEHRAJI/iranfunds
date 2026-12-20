@@ -102,7 +102,9 @@ def make_portfolio(scored, targets, min_coverage=35, max_funds=5, min_weight=8):
     for kind, target_weight in active.items():
         group = groups[kind]
         count = 2 if kind in split_kinds else 1
-        shares = [target_weight * 0.6, target_weight * 0.4] if count == 2 else [target_weight]
+        # اگر فقط یک صندوق مناسب در گروه وجود دارد، بیش از ۴۰٪ کل سبد به آن نمی‌دهیم.
+        # باقی‌مانده تخصیص‌نیافته می‌ماند تا ریسک تمرکز پنهان نشود.
+        shares = [target_weight * 0.6, target_weight * 0.4] if count == 2 else [min(target_weight, 40)]
         for position, (_, fund) in enumerate(group.head(count).iterrows()):
             picks.append({
                 "id": int(fund["id"]),
