@@ -287,8 +287,11 @@ def exclusion_report(scored, portfolio, targets, min_coverage=35, min_score=50, 
             reason = "این گروه با حفظ وزن هدف و سقف ۴۰٪ هر صندوق وارد سبد شده است."
         else:
             reason = "این گروه در ظرفیت نهایی سبد جا نگرفت."
+        styles = data.loc[data["نوع دارایی"].eq(kind), "سبک صندوق"] if "سبک صندوق" in data else pd.Series(dtype=str)
+        style_summary = "، ".join(f"{label} ({count})" for label, count in styles.value_counts().items())
         category_rows.append({
-            "گروه دارایی": kind, "وزن هدف اولیه ٪": round(float(target), 2),
+            "گروه دارایی": kind, "سبک‌های موجود": style_summary,
+            "وزن هدف اولیه ٪": round(float(target), 2),
             "تعداد صندوق‌ها": raw_count, "واجد شرایط": eligible_count,
             "ردشده به‌دلیل امتیاز پایین": int(low_score_counts.get(kind, 0)),
             "منتخب": int(selected_counts.get(kind, 0)), "دلیل وضعیت": reason,
@@ -300,8 +303,15 @@ def exclusion_report(scored, portfolio, targets, min_coverage=35, min_score=50, 
         cov, val = pd.to_numeric(row.get("پوشش داده ٪"), errors="coerce"), pd.to_numeric(row.get("امتیاز"), errors="coerce")
         target = float(targets.get(kind, 0))
         stock_pct = pd.to_numeric(row.get("stock_pct"), errors="coerce")
-        if exclude_sector and _is_sector_fund(row):
-            reason = "صندوق بخشی یا متمرکز بر یک صنعت است و برای پروفایل محافظه‌کار انتخاب نمی‌شود."
+        strategy = row.get("سبک صندوق", fund_strategy(row))
+        if strategy in ["خصوصی", "پروژه‌ای", "بازارگردانی", "املاک و مستغلات"]:
+            reason = "این نوع صندوق در چارچوب فعلی سبد سرمایه‌گذاری قابل اتکا و هم‌جنس با وزن‌های پایه نیست."
+        elif strategy == "مختلط":
+            reason = "ترکیب واقعی دارایی صندوق برای تفکیک سهم سهام و درآمد ثابت هنوز به‌طور کامل تحلیل نشده است."
+        elif strategy == "بخشی" and (exclude_sector or conservative):
+            reason = "صندوق بخشی به‌دلیل تمرکز صنعتی برای سطح ریسک محافظه‌کار وارد سبد نمی‌شود."
+        elif strategy == "اهرمـی" and not (risk_level == "ریسک‌پذیر" and experienced and horizon in ["۱ تا ۳ سال", "بیش از ۳ سال"]):
+            reason = "صندوق اهرمی فقط برای سطح ریسک‌پذیر، سرمایه‌گذار باتجربه و افق حداقل یک‌ساله مجاز است."
         elif pd.isna(cov) or cov < min_coverage:
             reason = f"پوشش داده {0 if pd.isna(cov) else cov:.0f}٪ است و به حداقل {min_coverage}٪ نمی‌رسد."
         elif pd.isna(val):
@@ -320,6 +330,7 @@ def exclusion_report(scored, portfolio, targets, min_coverage=35, min_score=50, 
             reason = "این گروه در ترکیب هدف یا ظرفیت پنج‌صندوقی سبد قرار نگرفت."
         excluded_rows.append({
             "نماد": row.get("symbol"), "نام صندوق": row.get("name"), "گروه تحلیلی": kind,
+            "سبک صندوق": strategy,
             "امتیاز": round(float(val), 2) if pd.notna(val) else None,
             "پوشش داده ٪": round(float(cov), 1) if pd.notna(cov) else None,
             "دلیل انتخاب‌نشدن": reason,
