@@ -117,7 +117,59 @@ def make_portfolio(scored, targets, min_coverage=35, max_funds=5, min_weight=8):
                 "سهم پیشنهادی ٪": float(shares[position]),
             })
 
-    result = pd.DataFrame(picks).sort_values(
+    result = pd.DataFrame(picks)
+
+    # اگر وزن بعضی گروه‌ها به‌دلیل نبود صندوق مناسب خالی ماند،
+    # صندوق‌های واجد شرایط دیگر را تا سقف پنج انتخاب اضافه می‌کنیم.
+    investable = {"درآمد ثابت", "طلا", "نقره", "سایر کالایی", "سهامی", "مختلط"}
+    candidates = eligible[eligible["نوع دارایی"].isin(investable)].copy()
+    candidates["امتیاز"] = pd.to_numeric(candidates["امتیاز"], errors="coerce")
+    candidates = candidates.sort_values(
+        ["امتیاز", "پوشش داده ٪"], ascending=[False, False]
+    )
+    selected_ids = set(result["id"].tolist()) if not result.empty else set()
+
+    for _, fund in candidates.iterrows():
+        if len(result) >= max_funds:
+            break
+        fund_id = int(fund["id"])
+        if fund_id in selected_ids:
+            continue
+        result = pd.concat([result, pd.DataFrame([{
+            "id": fund_id,
+            "symbol": fund.get("symbol"),
+            "name": fund["name"],
+            "category_name": fund.get("category_name"),
+            "نوع دارایی": fund["نوع دارایی"],
+            "امتیاز": float(fund["امتیاز"]),
+            "پوشش داده ٪": float(fund["پوشش داده ٪"]),
+            "سهم پیشنهادی ٪": 0.0,
+        }])], ignore_index=True)
+        selected_ids.add(fund_id)
+
+    # وزن باقی‌مانده را بین صندوق‌های منتخب پخش می‌کنیم تا جمع سبد ۱۰۰٪ شود.
+    # سقف هر صندوق ۴۰٪ است، مگر اینکه تعداد صندوق‌های موجود کمتر باشد.
+    if not result.empty:
+        cap = max(40.0, 100.0 / len(result))
+        remaining = max(0.0, 100.0 - float(result["سهم پیشنهادی ٪"].sum()))
+        for _ in range(len(result) + 1):
+            if remaining <= 0.000001:
+                break
+            capacity = (cap - result["سهم پیشنهادی ٪"]).clip(lower=0)
+            available_rows = capacity[capacity > 0.000001].index.tolist()
+            if not available_rows:
+                break
+            scores = result.loc[available_rows, "امتیاز"].clip(lower=0)
+            if float(scores.sum()) <= 0:
+                shares = pd.Series(1.0, index=available_rows)
+            else:
+                shares = scores
+            additions = remaining * shares / float(shares.sum())
+            additions = pd.concat([additions, capacity.loc[available_rows]], axis=1).min(axis=1)
+            result.loc[available_rows, "سهم پیشنهادی ٪"] += additions
+            remaining = max(0.0, 100.0 - float(result["سهم پیشنهادی ٪"].sum()))
+
+    result = result[result["سهم پیشنهادی ٪"] > 0].sort_values(
         "سهم پیشنهادی ٪", ascending=False
     ).reset_index(drop=True)
     return result, missing
