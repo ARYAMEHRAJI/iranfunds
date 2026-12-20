@@ -22,12 +22,13 @@ def classify_fund(row):
     name = str(row.get("name") or "").strip().lower()
     label = f"{category} {name}"
 
-    # صندوق‌های پروژه‌ای و انرژی، صندوق مختلط یا سهامی نیستند.
-    if any(word in label for word in ["پروژه", "خورشیدی", "برق", "انرژی تجدیدپذیر"]):
+    # فقط نشانه‌های مشخص پروژه‌ای را ملاک قرار می‌دهیم؛ «برق» به‌تنهایی
+    # کافی نیست، چون صندوق‌های سهامی صنعت برق هم وجود دارند.
+    if any(word in label for word in ["پروژه", "خورشیدی", "انرژی تجدیدپذیر"]):
         return "پروژه‌ای"
-    if any(word in category for word in ["نقره", "silver"]):
+    if any(word in label for word in ["نقره", "silver"]):
         return "نقره"
-    if any(word in category for word in ["طلا", "سکه", "gold"]):
+    if any(word in label for word in ["طلا", "سکه", "gold"]):
         return "طلا"
     if any(word in category for word in ["کالایی", "کالا", "commodity"]):
         return "سایر کالایی"
