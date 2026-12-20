@@ -26,6 +26,7 @@ def fund_strategy(row):
     if any(x in label for x in ["پروژه", "خورشیدی", "انرژی تجدیدپذیر"]): return "پروژه‌ای"
     if any(x in label for x in ["نقره", "silver"]): return "نقره"
     if any(x in label for x in ["طلا", "سکه", "gold"]): return "طلا"
+    if "سپرده کالایی" in label: return "سایر کالایی"
     if any(x in label for x in ["درآمد ثابت", "اوراق", "ثابت"]): return "درآمد ثابت"
     if "مختلط" in label: return "مختلط"
     if any(x in label for x in ["کالایی", "کالا", "commodity", "انرژی", "نفت", "زراعی"]): return "سایر کالایی"
