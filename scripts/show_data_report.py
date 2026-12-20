@@ -53,7 +53,7 @@ def main():
         rows = db.execute(
             "SELECT name, category_name FROM funds WHERE active = 1 ORDER BY category_name, name"
         ).fetchall()
-    print("\\nدسته‌بندی‌های واقعی ثبت‌شده در دیتابیس")
+    print()\n    print("دسته‌بندی‌های واقعی ثبت‌شده در دیتابیس")
     print("-" * 36)
     category_counts = {}
     for _, category in rows:
@@ -62,7 +62,7 @@ def main():
     for label, count in sorted(category_counts.items(), key=lambda item: item[1], reverse=True):
         print(f"{label}: {count:,} صندوق")
 
-    print("\\nخروجی طبقه‌بندی تحلیلی ایران‌فاندز")
+    print()\n    print("خروجی طبقه‌بندی تحلیلی ایران‌فاندز")
     print("-" * 36)
     asset_counts, strategy_counts = {}, {}
     for name, category in rows:
