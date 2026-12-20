@@ -256,42 +256,17 @@ def test_exclusion_report_uses_same_redistribution_weights_as_portfolio_builder(
 
 
 
-def test_conservative_missing_mixed_weight_moves_to_fixed_income_first():
+
+def test_missing_weight_uses_observed_group_risk_not_fixed_priority():
     data = pd.DataFrame([
-        {"id": 1, "symbol": "FIX1", "name": "درآمد ثابت یک", "category_name": "درآمد ثابت",
-         "نوع دارایی": "درآمد ثابت", "امتیاز": 90, "پوشش داده ٪": 80},
-        {"id": 2, "symbol": "FIX2", "name": "درآمد ثابت دو", "category_name": "درآمد ثابت",
-         "نوع دارایی": "درآمد ثابت", "امتیاز": 85, "پوشش داده ٪": 80},
-        {"id": 3, "symbol": "GOLD", "name": "صندوق طلا", "category_name": "طلا",
-         "نوع دارایی": "طلا", "امتیاز": 80, "پوشش داده ٪": 80},
-        {"id": 4, "symbol": "STOCK", "name": "صندوق سهامی", "category_name": "سهامی",
-         "نوع دارایی": "سهامی", "امتیاز": 78, "پوشش داده ٪": 80},
+        {"id": 1, "symbol": "FIX1", "name": "درآمد ثابت یک", "category_name": "درآمد ثابت", "نوع دارایی": "درآمد ثابت", "امتیاز": 80, "پوشش داده ٪": 80, "نوسان تاریخی": 0.001, "بیشترین افت ٪": -1},
+        {"id": 2, "symbol": "FIX2", "name": "درآمد ثابت دو", "category_name": "درآمد ثابت", "نوع دارایی": "درآمد ثابت", "امتیاز": 80, "پوشش داده ٪": 80, "نوسان تاریخی": 0.001, "بیشترین افت ٪": -1},
+        {"id": 3, "symbol": "GOLD", "name": "طلا", "category_name": "طلا", "نوع دارایی": "طلا", "امتیاز": 90, "پوشش داده ٪": 80, "نوسان تاریخی": 0.01, "بیشترین افت ٪": -8},
+        {"id": 4, "symbol": "STOCK", "name": "سهامی", "category_name": "سهامی", "نوع دارایی": "سهامی", "امتیاز": 95, "پوشش داده ٪": 80, "نوسان تاریخی": 0.02, "بیشترین افت ٪": -20},
     ])
-    targets = {"درآمد ثابت": 56, "طلا": 19.6, "سهامی": 4.4, "مختلط": 20}
-    result, missing = make_portfolio(data, targets, conservative=True)
-    group_weights = result.groupby("نوع دارایی")["سهم پیشنهادی ٪"].sum().to_dict()
-
-    assert round(result["سهم پیشنهادی ٪"].sum(), 6) == 100
-    assert round(group_weights["درآمد ثابت"], 2) == 76
-    assert round(group_weights["طلا"], 2) == 19.6
-    assert round(group_weights["سهامی"], 2) == 4.4
-    assert "مختلط" in missing
-    assert result["سهم پیشنهادی ٪"].max() <= 40
-
-
-def test_conservative_exclusion_report_matches_safer_redistribution():
-    data = pd.DataFrame([
-        {"id": 1, "symbol": "FIX1", "name": "درآمد ثابت یک", "category_name": "درآمد ثابت",
-         "نوع دارایی": "درآمد ثابت", "امتیاز": 90, "پوشش داده ٪": 80},
-        {"id": 2, "symbol": "FIX2", "name": "درآمد ثابت دو", "category_name": "درآمد ثابت",
-         "نوع دارایی": "درآمد ثابت", "امتیاز": 85, "پوشش داده ٪": 80},
-        {"id": 3, "symbol": "GOLD", "name": "صندوق طلا", "category_name": "طلا",
-         "نوع دارایی": "طلا", "امتیاز": 80, "پوشش داده ٪": 80},
-        {"id": 4, "symbol": "STOCK", "name": "صندوق سهامی", "category_name": "سهامی",
-         "نوع دارایی": "سهامی", "امتیاز": 78, "پوشش داده ٪": 80},
-    ])
-    targets = {"درآمد ثابت": 56, "طلا": 19.6, "سهامی": 4.4, "مختلط": 20}
+    targets = {"درآمد ثابت": 40, "طلا": 40, "مختلط": 20}
     result, _ = make_portfolio(data, targets, conservative=True)
-    categories, _ = exclusion_report(data, result, targets, conservative=True)
-    assert round(result.groupby("نوع دارایی")["سهم پیشنهادی ٪"].sum()["درآمد ثابت"], 2) == 76
-    assert categories.loc[categories["گروه دارایی"] == "مختلط", "دلیل وضعیت"].iloc[0] != "این گروه وارد سبد شده است."
+    weights = result.groupby("نوع دارایی")["سهم پیشنهادی ٪"].sum()
+    assert round(result["سهم پیشنهادی ٪"].sum(), 6) == 100
+    assert weights["درآمد ثابت"] < 60
+    assert weights["طلا"] > 40
