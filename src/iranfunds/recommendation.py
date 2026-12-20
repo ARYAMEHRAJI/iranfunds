@@ -23,6 +23,10 @@ def classify_fund(row):
     label = f"{category} {name}"
     tokens = label.replace("،", " ").split()
 
+    # صندوق خصوصی نباید به‌دلیل برچسب عمومی منبع، درآمد ثابت یا مختلط فرض شود.
+    if any(token.startswith(("خصوصی", "private")) for token in tokens):
+        return "خصوصی"
+
     # فقط نشانه‌های مشخص پروژه‌ای را ملاک قرار می‌دهیم؛ «برق» به‌تنهایی
     # کافی نیست، چون صندوق‌های سهامی صنعت برق هم وجود دارند.
     if any(token.startswith(("پروژه", "خورشیدی")) for token in tokens) or "انرژی تجدیدپذیر" in label:
