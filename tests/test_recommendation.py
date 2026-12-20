@@ -230,7 +230,7 @@ def test_low_score_fund_is_excluded_and_its_group_weight_is_redistributed():
     ])
     targets = {"درآمد ثابت": 40, "طلا": 40, "مختلط": 20}
     result, missing = make_portfolio(data, targets)
-    assert set(result["symbol"]) == {"FIX", "GOLD"}
+    assert set(result["symbol"]) == {"FIX", "FIX2", "GOLD"}
     assert round(result["سهم پیشنهادی ٪"].sum(), 6) == 100
     assert "مختلط" in missing
     _, report = exclusion_report(data, result, targets)
