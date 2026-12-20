@@ -629,7 +629,7 @@ if menu == "معرفی سبد سرمایه‌گذاری":
                     allocation_rows.append({"گروه دارایی": kind, "وزن پایه ٪": float(target_weight), "وزن نهایی ٪": actual_weight})
             st.markdown("**وزن پایه هر دارایی در برابر وزن نهایی سبد**")
             st.dataframe(pd.DataFrame(allocation_rows).round(2), hide_index=True, use_container_width=True)
-            if "ذخیره شد" in result["save_message"]
+            if "ذخیره شد" in result["save_message"]:
                 st.success(result["save_message"])
             else:
                 st.warning(result["save_message"])
