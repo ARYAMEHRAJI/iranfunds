@@ -110,7 +110,11 @@ def _redistribute_by_risk(active, amount, eligible, targets):
         dd_risk = min(1.0, float(dd) / 60) if pd.notna(dd) else 0.5
         observed = 0.6 * vol_risk + 0.4 * dd_risk
         fit = max(0.05, 1 - abs(observed - appetite))
-        scores[kind] = max(1.0, float(quality) if pd.notna(quality) else 1.0) * fit
+        quality_score = max(1.0, float(quality) if pd.notna(quality) else 1.0)
+        # گروهی که ظرفیت صندوقی آن پر شده، وزن جدید دریافت نمی‌کند.
+        capacity = min(len(group), 5) * 40.0
+        remaining_capacity = max(0.0, capacity - float(active[kind]))
+        scores[kind] = quality_score * fit * remaining_capacity
     total_score = sum(scores.values())
     if total_score:
         for kind, score in scores.items():
