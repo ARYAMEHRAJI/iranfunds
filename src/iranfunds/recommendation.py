@@ -214,3 +214,115 @@ def score_breakdown(scored, fund_id):
             "سهم در امتیاز نهایی": weighted_points / (float(coverage) / 100),
         })
     return pd.DataFrame(rows)
+
+
+def exclusion_report(scored, portfolio, targets, min_coverage=35, max_funds=5, min_weight=8):
+    """علت کنارماندن گروه‌ها و تک‌تک صندوق‌ها را بر اساس قواعد واقعی انتخاب توضیح می‌دهد."""
+    data = scored.copy()
+    coverage = pd.to_numeric(data["پوشش داده ٪"], errors="coerce")
+    score = pd.to_numeric(data["امتیاز"], errors="coerce")
+    eligible = data[(coverage >= min_coverage) & score.notna()].copy()
+    raw_counts = data["نوع دارایی"].value_counts().to_dict()
+    eligible_counts = eligible["نوع دارایی"].value_counts().to_dict()
+    active = {
+        name: float(weight) for name, weight in targets.items()
+        if name in eligible_counts and weight >= min_weight
+    }
+    group_reasons = {}
+
+    # همان محدودیت‌های تابع ساخت سبد را مرحله‌به‌مرحله اعمال می‌کنیم.
+    while len(active) >= 2:
+        total_target = sum(active.values())
+        cap = 50.0 if len(active) == 2 and all(
+            weight * 100 / total_target <= 50 for weight in active.values()
+        ) else 40.0
+        required = {
+            kind: max(1, int(math.ceil((weight / total_target * 100) / cap)))
+            for kind, weight in active.items()
+        }
+        too_large = [
+            kind for kind, count in required.items()
+            if eligible_counts.get(kind, 0) < count
+        ]
+        if not too_large and sum(required.values()) <= max_funds:
+            break
+        if too_large:
+            removed = min(too_large, key=active.get)
+            group_reasons[removed] = (
+                f"برای پوشش وزن هدف این گروه با سقف {cap:.0f}٪، "
+                f"حداقل {required[removed]} صندوق لازم بود، اما فقط "
+                f"{eligible_counts.get(removed, 0)} صندوق واجد شرایط وجود داشت."
+            )
+        else:
+            removed = min(active, key=active.get)
+            group_reasons[removed] = (
+                f"با حفظ این گروه، تعداد صندوق‌های لازم از سقف {max_funds} صندوق بیشتر می‌شد؛ "
+                "بنابراین گروه با وزن هدف کوچک‌تر کنار گذاشته شد."
+            )
+        active.pop(removed)
+
+    selected_ids = set()
+    selected_counts = {}
+    if not portfolio.empty:
+        selected_ids = set(pd.to_numeric(portfolio["id"], errors="coerce").dropna().astype(int))
+        selected_counts = portfolio["نوع دارایی"].value_counts().to_dict()
+
+    category_rows = []
+    for kind, target in targets.items():
+        raw_count = int(raw_counts.get(kind, 0))
+        eligible_count = int(eligible_counts.get(kind, 0))
+        if target < min_weight:
+            reason = f"وزن هدف این گروه فقط {target:.1f}٪ است و از حداقل {min_weight}٪ لازم برای ورود به سبد کمتر است."
+        elif raw_count == 0:
+            reason = "در داده‌های فعلی هیچ صندوقی به این گروه تحلیلی طبقه‌بندی نشده است."
+        elif eligible_count == 0:
+            low_coverage = int((data["نوع دارایی"].eq(kind) & (coverage < min_coverage)).sum())
+            no_score = int((data["نوع دارایی"].eq(kind) & score.isna()).sum())
+            reason = (
+                f"صندوق واجد شرایطی باقی نماند. {low_coverage} صندوق پوشش داده کمتر از "
+                f"{min_coverage}٪ دارند و {no_score} صندوق امتیاز معتبر ندارند."
+            )
+        elif kind in group_reasons:
+            reason = group_reasons[kind]
+        elif kind not in active:
+            reason = "این گروه در ترکیب هدف یا ظرفیت نهایی سبد قرار نگرفت."
+        else:
+            reason = "این گروه وارد سبد شده است."
+        category_rows.append({
+            "گروه دارایی": kind, "وزن هدف اولیه ٪": round(float(target), 2),
+            "تعداد صندوق‌ها": raw_count, "واجد شرایط": eligible_count,
+            "منتخب": int(selected_counts.get(kind, 0)), "دلیل وضعیت": reason,
+        })
+
+    selected = data[data["id"].isin(selected_ids)]
+    excluded_rows = []
+    for _, row in data[~data["id"].isin(selected_ids)].iterrows():
+        kind = row["نوع دارایی"]
+        cov = pd.to_numeric(row.get("پوشش داده ٪"), errors="coerce")
+        val = pd.to_numeric(row.get("امتیاز"), errors="coerce")
+        target = float(targets.get(kind, 0))
+        if pd.isna(cov) or cov < min_coverage:
+            reason = f"پوشش داده {0 if pd.isna(cov) else cov:.0f}٪ است و به حداقل {min_coverage}٪ نمی‌رسد."
+        elif pd.isna(val):
+            reason = "امتیاز چندمعیاره به دلیل نبود داده معتبر کافی محاسبه نشده است."
+        elif target <= 0:
+            reason = "برای این گروه در ترکیب هدف این سطح ریسک وزن در نظر گرفته نشده است."
+        elif target < min_weight:
+            reason = f"وزن هدف گروه ({target:.1f}٪) کمتر از حداقل {min_weight}٪ ورود به سبد است."
+        elif kind in group_reasons:
+            reason = group_reasons[kind]
+        elif kind in active:
+            reason = (
+                f"در گروه {kind}، صندوق‌های منتخب امتیاز و/یا پوشش داده بالاتری داشتند "
+                "و ظرفیت سبد حداکثر ۵ صندوق است."
+            )
+        else:
+            reason = "این گروه پس از اعمال محدودیت‌های ترکیب و تمرکز وارد سبد نهایی نشد."
+        excluded_rows.append({
+            "نماد": row.get("symbol"), "نام صندوق": row.get("name"),
+            "گروه تحلیلی": kind, "امتیاز": round(float(val), 2) if pd.notna(val) else None,
+            "پوشش داده ٪": round(float(cov), 1) if pd.notna(cov) else None,
+            "دلیل انتخاب‌نشدن": reason,
+        })
+
+    return pd.DataFrame(category_rows), pd.DataFrame(excluded_rows)
