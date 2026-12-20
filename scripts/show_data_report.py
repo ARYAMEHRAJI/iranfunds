@@ -80,6 +80,21 @@ def main():
     for label, count in sorted(strategy_counts.items(), key=lambda item: item[1], reverse=True):
         print(f"- {label}: {count:,}")
 
+    print()
+    print("موارد نیازمند بازبینی دسته‌بندی")
+    mismatches = []
+    for name, category in rows:
+        item = {"name": name, "category_name": category}
+        strategy = fund_strategy(item)
+        label = category or ""
+        if ("بخشی" in label and strategy != "بخشی") or ("شاخصی" in label and strategy != "شاخصی") or ("اهرم" in label and strategy != "اهرمـی"):
+            mismatches.append((name, category, strategy))
+    if mismatches:
+        for name, category, strategy in mismatches:
+            print(f"- {name} | {category} | تشخیص: {strategy}")
+    else:
+        print("مغایرتی در دسته‌های بخشی، شاخصی و اهرمی پیدا نشد.")
+
 
 if __name__ == "__main__":
     main()
