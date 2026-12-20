@@ -13,7 +13,7 @@ import streamlit as st
 # معرفی مسیر پوشه src پیش از وارد کردن ماژول‌های پروژه
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 
-from iranfunds.recommendation import make_portfolio, score_breakdown
+from iranfunds.recommendation import classify_fund, make_portfolio, score_breakdown
 
 pio.templates["iranfunds"] = pio.templates["plotly_white"]
 pio.templates["iranfunds"].layout.font = dict(family="Vazirmatn", size=13, color="#26384d")
@@ -109,27 +109,7 @@ def load_history():
 
 
 def fund_class(row):
-    name = str(row.get("category_name") or "")
-    if any(x in name for x in ["نقره", "silver"]):
-        return "نقره"
-    if any(x in name for x in ["طلا", "سکه", "gold"]):
-        return "طلا"
-    if any(x in name for x in ["کالایی", "کالا", "commodity"]):
-        return "سایر کالایی"
-    if any(x in name for x in ["درآمد ثابت", "اوراق", "ثابت"]):
-        return "درآمد ثابت"
-    if "مختلط" in name:
-        return "مختلط"
-    if any(x in name for x in ["سهام", "اهرم", "شاخصی", "بخشی"]):
-        return "سهامی"
-    stock = pd.to_numeric(row.get("stock_pct"), errors="coerce")
-    fixed_values = [pd.to_numeric(row.get(k), errors="coerce") for k in ["bond_pct", "deposit_pct"]]
-    fixed = sum(value for value in fixed_values if pd.notna(value))
-    if fixed >= 55:
-        return "درآمد ثابت"
-    if pd.notna(stock) and stock >= 50:
-        return "سهامی"
-    return "مختلط"
+    return classify_fund(row)
 
 
 def risk_metrics(funds, history):
@@ -617,7 +597,10 @@ if menu == "معرفی سبد سرمایه‌گذاری":
         if portfolio.empty:
             st.warning("با داده‌های فعلی، صندوق واجد شرایط کافی برای ساخت سبد پیدا نشد.")
         else:
-            st.success(result["save_message"]) if "ذخیره شد" in result["save_message"] else st.warning(result["save_message"])
+            if "ذخیره شد" in result["save_message"]:
+                st.success(result["save_message"])
+            else:
+                st.warning(result["save_message"])
             st.metric("تعداد صندوق‌های پیشنهادی", len(portfolio))
             st.dataframe(portfolio, hide_index=True, use_container_width=True)
             portfolio = portfolio.copy()
