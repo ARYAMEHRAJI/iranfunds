@@ -167,7 +167,7 @@ def test_single_candidate_cannot_break_concentration_limit():
 
 
 
-def test_conservative_portfolio_keeps_missing_weight_unallocated():
+def test_conservative_portfolio_redistributes_missing_weight():
     data = pd.DataFrame([
         {"id": 1, "symbol": "FIX1", "name": "درآمد ثابت یک", "category_name": "درآمد ثابت",
          "نوع دارایی": "درآمد ثابت", "امتیاز": 90, "پوشش داده ٪": 80},
@@ -203,7 +203,7 @@ def test_conservative_portfolio_rejects_risky_or_unknown_mixed_funds():
     ])
     result, _ = make_portfolio(
         data, {"درآمد ثابت": 55, "مختلط": 8},
-        conservative=True, redistribute_missing=False,
+        conservative=True, redistribute_missing=True,
     )
     assert "MIX3" in result["symbol"].tolist()
     assert "MIX1" not in result["symbol"].tolist()
