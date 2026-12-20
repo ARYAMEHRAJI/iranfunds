@@ -194,7 +194,7 @@ def score_funds(funds, history, risk_level):
 def portfolio_targets(risk_level, inflation_hedge, horizon, experienced=False):
     # ترکیب پایه هر سطح ریسک؛ سهم دارایی‌های ضدتورمی با افزایش ریسک بیشتر می‌شود.
     targets = {
-        "محافظه‌کار": {"درآمد ثابت": 60, "طلا": 25, "نقره": 0, "سایر کالایی": 0, "سهامی": 5, "مختلط": 10},
+        "محافظه‌کار": {"درآمد ثابت": 50, "طلا": 25, "نقره": 0, "سایر کالایی": 0, "سهامی": 5, "مختلط": 20},
         "متوسط": {"درآمد ثابت": 30, "طلا": 25, "نقره": 5, "سایر کالایی": 5, "سهامی": 25, "مختلط": 10},
         "رشدگرا": {"درآمد ثابت": 10, "طلا": 20, "نقره": 5, "سایر کالایی": 5, "سهامی": 45, "مختلط": 15},
         "ریسک‌پذیر": {"درآمد ثابت": 5, "طلا": 15, "نقره": 5, "سایر کالایی": 5, "سهامی": 55, "مختلط": 15},
@@ -217,14 +217,14 @@ def portfolio_targets(risk_level, inflation_hedge, horizon, experienced=False):
         targets["طلا"] += shift * .6
         targets["سهامی"] += shift * .4
     elif inflation_hedge == "کم":
-        shift = min(5, targets["طلا"])
+        shift = min(3, targets["طلا"])
         targets["طلا"] -= shift
         targets["درآمد ثابت"] += shift
 
     if horizon == "کمتر از ۶ ماه":
-        shift = 5
-    elif horizon == "۶ تا ۱۲ ماه":
         shift = 3
+    elif horizon == "۶ تا ۱۲ ماه":
+        shift = 2
     else:
         shift = 0
     risky = ["سهامی", "طلا", "نقره", "سایر کالایی"]
