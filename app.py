@@ -575,10 +575,30 @@ if menu == "معرفی سبد سرمایه‌گذاری":
             except Exception as error:
                 save_message = f"ذخیره تاریخچه انجام نشد: {error}"
 
+        personality = {
+            "محافظه‌کار": "حفظ‌کننده سرمایه",
+            "متوسط": "متعادل و سنجیده",
+            "رشدگرا": "فرصت‌جوی بلندمدت",
+            "ریسک‌پذیر": "جست‌وجوگر رشد",
+        }[risk_level]
+        reasons = []
+        if q1 == "کمتر از ۶ ماه":
+            reasons.append("افق زمانی کوتاه، نیاز به محدودکردن نوسان را پررنگ می‌کند.")
+        if q4 == "بیشترِ پول را ممکن است لازم داشته باشم":
+            reasons.append("نیاز بالای نقدینگی، اولویت دسترسی به سرمایه را افزایش می‌دهد.")
+        if q3 == "احتمالاً می‌فروشم تا بیشتر ضرر نکنم":
+            reasons.append("واکنش احتمالی به افت بازار نشان می‌دهد تحمل زیان محدود است.")
+        if q5 in ["سهم قابل‌توجهی را به دارایی‌های ضدتورمی اختصاص می‌دهم",
+                  "برای حفظ قدرت خرید، نوسان زیاد طلا و سهام را هم می‌پذیرم"]:
+            reasons.append("پاسخ مربوط به تورم، اهمیت حفظ قدرت خرید را در ترکیب سبد افزایش می‌دهد.")
+        if not reasons:
+            reasons.append("نتیجه از مجموع افق زمانی، هدف سرمایه‌گذاری، واکنش به افت و نیاز نقدینگی به دست آمده است.")
+
         st.session_state["portfolio_result"] = {
-            "risk_level": risk_level, "targets": targets, "scored": scored,
-            "portfolio": portfolio, "missing": missing, "amount": amount,
-            "experience": experience, "save_message": save_message,
+            "risk_level": risk_level, "personality": personality, "reasons": reasons,
+            "targets": targets, "scored": scored, "portfolio": portfolio,
+            "missing": missing, "amount": amount, "experience": experience,
+            "save_message": save_message,
         }
         st.session_state.pop("portfolio_score_fund", None)
 
@@ -591,9 +611,20 @@ if menu == "معرفی سبد سرمایه‌گذاری":
         portfolio = result["portfolio"]
         missing = result["missing"]
         st.divider()
-        st.subheader(f"نتیجه تحلیل: سطح ریسک {risk_level}")
-        st.caption(f"سطح آشنایی با سرمایه‌گذاری: {result['experience']}")
-        st.caption("ترکیب پیشنهادی، تورم و نیاز نقدینگی را در نظر می‌گیرد. این خروجی رتبه‌بندی داده‌محور است، نه تضمین بازده.")
+        st.header("نتیجه شخصیت سرمایه‌گذاری تو")
+        cols = st.columns(3)
+        cols[0].metric("شخصیت سرمایه‌گذاری", result.get("personality", "متعادل و سنجیده"))
+        cols[1].metric("سطح ریسک‌پذیری", risk_level)
+        cols[2].metric("تجربه سرمایه‌گذاری", result["experience"])
+        st.info("این نتیجه بر اساس پاسخ‌های رفتاری، افق زمانی و نیاز نقدینگی تو محاسبه شده است.")
+        st.markdown("**چرا به این نتیجه رسیدیم؟**")
+        for reason in result.get("reasons", []):
+            st.write("• " + reason)
+        st.markdown("**راهبرد پیشنهادی:** ترکیب دارایی‌ها با توجه به سطح ریسک، حفظ قدرت خرید در برابر تورم و نیاز احتمالی به نقدینگی تنظیم شده است.")
+
+        st.divider()
+        st.header("سبد سرمایه‌گذاری پیشنهادی")
+        st.caption("هر صندوق بر اساس امتیاز چندمعیاره و تناسب گروه دارایی آن با سبد انتخاب شده است.")
         if portfolio.empty:
             st.warning("با داده‌های فعلی، صندوق واجد شرایط کافی برای ساخت سبد پیدا نشد.")
         else:
@@ -601,37 +632,55 @@ if menu == "معرفی سبد سرمایه‌گذاری":
                 st.success(result["save_message"])
             else:
                 st.warning(result["save_message"])
-            st.metric("تعداد صندوق‌های پیشنهادی", len(portfolio))
-            st.dataframe(portfolio, hide_index=True, use_container_width=True)
-            portfolio = portfolio.copy()
-            portfolio["عنوان صندوق"] = portfolio["symbol"].fillna(portfolio["name"])
-            score_fig = px.bar(
-                portfolio, x="عنوان صندوق", y="امتیاز", color="نوع دارایی",
-                text_auto=".1f", title="امتیاز صندوق‌های منتخب از ۱۰۰"
-            )
-            score_fig.update_layout(template="iranfunds", height=360, margin=dict(l=20, r=20, t=55, b=35))
-            st.plotly_chart(score_fig, use_container_width=True, config={"displayModeBar": False, "responsive": True})
-            weight_fig = px.pie(
-                portfolio, names="عنوان صندوق", values="سهم پیشنهادی ٪",
-                hole=0.62, title="وزن هر صندوق در سبد پیشنهادی"
-            )
+
+            for _, item in portfolio.iterrows():
+                with st.container(border=True):
+                    cols = st.columns([3, 1, 1])
+                    cols[0].markdown("### " + str(item["name"]))
+                    cols[1].metric("امتیاز صندوق", f'{item["امتیاز"]:.1f} از ۱۰۰')
+                    cols[2].metric("وزن در سبد", f'{item["سهم پیشنهادی ٪"]:.1f}٪')
+                    st.caption(f'گروه دارایی: {item["نوع دارایی"]} | پوشش داده: {item["پوشش داده ٪"]:.0f}٪')
+                    details = score_breakdown(scored, int(item["id"]))
+                    if not details.empty:
+                        strongest = details.sort_values("امتیاز معیار از ۱۰۰", ascending=False).head(3)
+                        st.markdown("**سه معیار با امتیاز بالاتر:**")
+                        st.write("، ".join(f'{r["معیار"]} ({r["امتیاز معیار از ۱۰۰"]:.0f})' for _, r in strongest.iterrows()))
+                    if result["amount"]:
+                        st.caption(f'مبلغ پیشنهادی تقریبی: {item["سهم پیشنهادی ٪"] * result["amount"] / 100:,.0f} تومان')
+
+            st.subheader("توزیع سبد پیشنهادی")
+            weight_fig = px.pie(portfolio, names="name", values="سهم پیشنهادی ٪", hole=0.58,
+                                title="سهم هر صندوق از کل سرمایه")
             weight_fig.update_traces(textposition="inside", textinfo="label+percent")
-            weight_fig.update_layout(template="iranfunds", height=390, margin=dict(l=15, r=15, t=55, b=20))
-            st.plotly_chart(weight_fig, use_container_width=True, config={"displayModeBar": False, "responsive": True})
-            actual_targets = portfolio.groupby("نوع دارایی")["سهم پیشنهادی ٪"].sum().reset_index()
-            st.plotly_chart(
-                px.pie(actual_targets, names="نوع دارایی", values="سهم پیشنهادی ٪",
-                       hole=0.58, title="توزیع وزن سبد بین گروه‌های دارایی"),
-                use_container_width=True,
-            )
-            portfolio_score_panel(portfolio, scored)
-            if missing:
-                st.info(
-                    "این گروه‌ها به دلیل نبود صندوق واجد شرایط یا وزن هدف کمتر از ۸٪، "
-                    "به‌صورت مستقل وارد سبد نشده‌اند و وزن آن‌ها بین گروه‌های منتخب بازتوزیع شده است: "
-                    + "، ".join(missing)
+            weight_fig.update_layout(template="iranfunds", height=390)
+            st.plotly_chart(weight_fig, use_container_width=True)
+
+            st.subheader("مقایسه امتیاز معیارهای صندوق‌های منتخب")
+            all_details = []
+            for _, item in portfolio.iterrows():
+                details = score_breakdown(scored, int(item["id"]))
+                if not details.empty:
+                    details.insert(0, "صندوق", item["name"])
+                    all_details.append(details)
+            if all_details:
+                comparison = pd.concat(all_details, ignore_index=True)
+                fig = px.bar(comparison, x="معیار", y="امتیاز معیار از ۱۰۰", color="صندوق",
+                             barmode="group", text_auto=".0f",
+                             hover_data=["وزن معیار ٪", "سهم در امتیاز نهایی"],
+                             title="امتیاز هر معیار از صفر تا صد")
+                fig.update_layout(template="iranfunds", height=470, yaxis_range=[0, 100],
+                                  margin=dict(l=20, r=20, t=55, b=100))
+                fig.update_xaxes(tickangle=-25)
+                st.plotly_chart(fig, use_container_width=True)
+                st.dataframe(
+                    comparison[["صندوق", "معیار", "امتیاز معیار از ۱۰۰", "وزن معیار ٪", "سهم در امتیاز نهایی"]].round(2),
+                    hide_index=True, use_container_width=True
                 )
-            st.caption("سبد حداکثر ۵ صندوق دارد. برای جلوگیری از سهم‌های ناچیز، گروه‌های با وزن کمتر از ۸٪ جداگانه انتخاب نمی‌شوند. حداقل پوشش داده هر صندوق ۳۵٪ است.")
+                st.caption("امتیاز معیار از ۱۰۰، وزن معیار در مدل و سهم واقعی آن در امتیاز نهایی در جدول آمده است.")
+
+            if missing:
+                st.warning("گروه‌های فاقد صندوق واجد شرایط یا دارای وزن هدف کمتر از حد انتخاب مستقل: " + "، ".join(missing) + ". وزن آن‌ها میان گروه‌های منتخب بازتوزیع شده است.")
+            st.caption("سبد حداکثر ۵ صندوق دارد. حداقل پوشش داده هر صندوق ۳۵٪ است.")
         st.caption("امتیازها نسبی و آزمایشی‌اند و تضمین‌کننده بازده آینده نیستند.")
 
 
