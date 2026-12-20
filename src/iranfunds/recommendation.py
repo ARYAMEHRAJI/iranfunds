@@ -1,6 +1,5 @@
 """منطق مستقل و قابل‌آزمون برای انتخاب صندوق و نمایش امتیاز معیارها."""
 
-import math
 import pandas as pd
 
 
@@ -69,15 +68,6 @@ def classify_fund(row):
     if pd.notna(stock) and (pd.notna(bond) or pd.notna(deposit)) and 20 <= stock < 50 and 20 <= fixed < 55:
         return "مختلط"
     return "نامشخص"
-
-def _is_sector_fund(row):
-    """صندوق‌های متمرکز بر یک صنعت را حتی بدون واژه بخشی شناسایی می‌کند."""
-    category = str(row.get("category_name") or "").strip().lower()
-    name = str(row.get("name") or "").strip().lower()
-    markers = ["بخشی", "صنعت", "پتروشیمی", "فلزات", "پالایشی", "بانکی",
-               "دارویی", "سیمانی", "زراعت", "خودرو", "فناوری", "برق"]
-    return any(word in category or word in name for word in markers)
-
 
 def _allocate_with_cap(weights, total_weight, cap):
     """وزن یک گروه را متناسب با امتیاز پخش می‌کند و سقف هر صندوق را رعایت می‌کند."""
