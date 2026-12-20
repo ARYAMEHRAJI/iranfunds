@@ -26,18 +26,19 @@ def sample_funds():
     return pd.DataFrame(rows)
 
 
-def test_portfolio_selects_one_best_fund_per_class_and_limits_count():
+def test_portfolio_keeps_four_main_classes_and_avoids_tiny_weights():
     targets = {
         "درآمد ثابت": 45, "طلا": 15, "نقره": 5,
         "سایر کالایی": 5, "سهامی": 10, "مختلط": 20,
     }
     result, missing = make_portfolio(sample_funds(), targets)
 
-    assert len(result) == 6
-    assert result["نوع دارایی"].nunique() == 6
-    assert set(result["id"].tolist()) == {1, 2, 3, 4, 5, 6}
+    assert len(result) == 4
+    assert result["نوع دارایی"].nunique() == 4
+    assert set(result["id"].tolist()) == {1, 2, 5, 6}
     assert round(result["سهم پیشنهادی ٪"].sum(), 6) == 100
-    assert missing == []
+    assert result["سهم پیشنهادی ٪"].min() >= 10
+    assert set(missing) == {"نقره", "سایر کالایی"}
 
 
 def test_portfolio_redistributes_missing_classes_and_excludes_low_coverage():
@@ -50,6 +51,7 @@ def test_portfolio_redistributes_missing_classes_and_excludes_low_coverage():
     assert round(result["سهم پیشنهادی ٪"].sum(), 6) == 100
     assert "طلا" in missing
     assert 99 not in result["id"].tolist()
+    assert result["سهم پیشنهادی ٪"].min() >= 10
 
 
 def test_score_breakdown_matches_weighted_final_score():
