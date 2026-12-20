@@ -552,7 +552,7 @@ if menu == "معرفی سبد سرمایه‌گذاری":
             risk_level, inflation_hedge, q1, experienced
         )
         scored = score_funds(funds, history, risk_level)
-        portfolio, missing = make_portfolio(scored, targets)
+        portfolio, missing = make_portfolio(scored, targets, exclude_sector=(risk_level == "محافظه‌کار"))
 
         experience = {
             "تجربه جدی ندارم و بیشتر پس‌انداز نقدی داشته‌ام": "تازه‌کار",
@@ -740,7 +740,7 @@ if menu == "معرفی سبد سرمایه‌گذاری":
                     **محدودیت مهم:** رتبه نسبی به معنی تضمین بازده نیست. رتبه صندوق‌ها با تغییر ترکیب صندوق‌های هم‌گروه و داده‌های جدید ممکن است تغییر کند. این مدل باید با داده تاریخی و آزمون عملکرد ارزیابی شود.
                     """)
 
-            category_report, fund_report = exclusion_report(scored, portfolio, targets)
+            category_report, fund_report = exclusion_report(scored, portfolio, targets, exclude_sector=(risk_level == "محافظه‌کار"))
             st.subheader("چرا بعضی گروه‌های دارایی وارد سبد نشدند؟")
             st.caption("علت هر گروه بر اساس وزن هدف، تعداد صندوق‌های موجود، پوشش داده، امتیاز معتبر و محدودیت‌های واقعی ساخت سبد محاسبه شده است.")
             st.dataframe(category_report, hide_index=True, use_container_width=True)
