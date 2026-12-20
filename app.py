@@ -508,15 +508,18 @@ if menu == "معرفی سبد سرمایه‌گذاری":
                 st.caption("تجربه به‌تنهایی ریسک‌پذیری را تعیین نمی‌کند، اما در توضیح پیچیدگی پیشنهاد کمک می‌کند.")
                 q6 = st.radio("تجربه سرمایه‌گذاری", ["تجربه جدی ندارم و بیشتر پس‌انداز نقدی داشته‌ام", "بیشتر طلا، ارز یا سپرده بانکی داشته‌ام", "صندوق‌ها یا بورس را تجربه کرده‌ام", "چند دوره صعود و افت بازار را تجربه کرده‌ام و سبد متنوع داشته‌ام"], horizontal=False, key="q6", label_visibility="collapsed")
         amount_input = st.number_input(
-            "مبلغ سرمایه‌گذاری به تومان", min_value=0, value=0, step=1000,
-            format="%d", key="amount_input",
-            help="این کادر فقط مقدار عددی می‌پذیرد و هنگام باز شدن روی تبلت، صفحه‌کلید عددی نمایش داده می‌شود."
+            "مبلغ سرمایه‌گذاری به تومان", min_value=1, value=None, step=1000,
+            format="%d", key="amount_input", placeholder="مبلغ را به تومان وارد کن",
+            help="وارد کردن مبلغ سرمایه‌گذاری الزامی است. این کادر فقط مقدار عددی می‌پذیرد."
         )
-        st.caption(f"مبلغ با جداکننده سه‌رقمی: {amount_input:,.0f} تومان")
+        if amount_input is not None and amount_input > 0:
+            st.caption(f"مبلغ با جداکننده سه‌رقمی: {amount_input:,.0f} تومان")
         submitted = st.form_submit_button("تحلیل پاسخ‌ها و معرفی سبد", type="primary", use_container_width=True)
 
-    if submitted:
-        amount = int(amount_input or 0)
+    if submitted and (amount_input is None or amount_input <= 0):
+        st.error("برای دریافت پیشنهاد سبد، ابتدا مبلغ سرمایه‌گذاری را وارد کن.")
+    if submitted and amount_input is not None and amount_input > 0:
+        amount = int(amount_input)
 
         points = (
             {"کمتر از ۶ ماه": 0, "۶ تا ۱۲ ماه": 1, "۱ تا ۳ سال": 2, "بیش از ۳ سال": 3}[q1]
@@ -753,6 +756,31 @@ if menu == "معرفی سبد سرمایه‌گذاری":
         if q1 == "کمتر از ۶ ماه":
             st.info("به‌دلیل افق کوتاه، سهم دارایی‌های پرنوسان در ترکیب هدف کاهش یافته و وزن بیشتری به درآمد ثابت اختصاص پیدا می‌کند.")
         st.caption("امتیازها نسبی و آزمایشی‌اند و تضمین‌کننده بازده آینده نیستند.")
+
+        st.divider()
+        st.subheader("مبنای امتیازدهی هر صندوق منتخب")
+        st.caption("در این بخش می‌توانی ببینی امتیاز نهایی هر صندوق دقیقاً از کدام معیارها ساخته شده، هر معیار چه امتیازی گرفته و چه وزنی در محاسبه داشته است.")
+        for _, item in portfolio.iterrows():
+            fund_label = str(item.get("symbol") or "").strip() or str(item["name"])
+            with st.expander(f'{fund_label} — امتیاز نهایی {item["امتیاز"]:.1f} از ۱۰۰'):
+                fund_details = score_breakdown(scored, int(item["id"]))
+                if fund_details.empty:
+                    st.info("برای این صندوق جزئیات معیارهای معتبر در دسترس نیست.")
+                else:
+                    st.dataframe(
+                        fund_details[["معیار", "امتیاز معیار از ۱۰۰", "وزن معیار ٪", "سهم در امتیاز نهایی"]]
+                        .rename(columns={
+                            "امتیاز معیار از ۱۰۰": "امتیاز معیار از ۱۰۰",
+                            "وزن معیار ٪": "وزن مؤثر در محاسبه ٪",
+                            "سهم در امتیاز نهایی": "سهم از امتیاز کل",
+                        }).round(2),
+                        hide_index=True, use_container_width=True
+                    )
+                    st.caption(
+                        f'پوشش داده این صندوق {item["پوشش داده ٪"]:.0f}٪ است. '
+                        "معیارهای فاقد داده معتبر از محاسبه کنار گذاشته شده‌اند و وزن معیارهای موجود متناسب‌سازی شده است. "
+                        "امتیازها در مقایسه با صندوق‌های هم‌گروه محاسبه می‌شوند."
+                    )
 
 
 elif menu == "مقایسه صندوق‌ها":
