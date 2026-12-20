@@ -106,54 +106,37 @@ def make_portfolio(scored, targets, min_coverage=35, min_score=50, max_funds=5, 
         risky_mixed = (eligible["نوع دارایی"] == "مختلط") & (stock.isna() | (stock > 25))
         eligible = eligible[~risky_mixed].copy()
 
-    # صندوق مختلط تا زمانی که ترکیب واقعی آن به اجزای دارایی تفکیک نشده، انتخاب نمی‌شود.
+    # صندوق مختلط تا زمان تفکیک ترکیب واقعی دارایی‌هایش وارد سبد نمی‌شود.
     eligible = eligible[~eligible["نوع دارایی"].isin(["مختلط", "نامشخص", "خصوصی", "پروژه‌ای"])].copy()
     available = set(eligible["نوع دارایی"].dropna())
     active = {kind: float(weight) for kind, weight in targets.items()
               if float(weight) >= min_weight and kind in available}
     missing = [kind for kind, weight in targets.items()
                if float(weight) >= min_weight and kind not in active]
-
     if not active:
-        return pd.DataFrame(), list(targets)
+        return pd.DataFrame(), list(dict.fromkeys(missing))
 
-    # اگر گروهی صندوق مناسب نداشت، وزن آن فقط بین گروه‌های واجد شرایط و
-    # متناسب با وزن هدف آن‌ها پخش می‌شود؛ گروه‌های فاقد صندوق وزن نمی‌گیرند.
-    if redistribute_missing:
-        total = sum(active.values())
-        active = {kind: weight * 100 / total for kind, weight in active.items()}
-
-    # سقف تعداد صندوق‌ها و سقف ۴۰ درصد برای هر صندوق هم‌زمان رعایت می‌شوند.
+    # گروه‌های فاقد ظرفیت یا صندوق کافی حذف می‌شوند و وزنشان میان گروه‌های
+    # باقی‌مانده، متناسب با وزن هدف و با رعایت سقف ۴۰٪ هر صندوق توزیع می‌شود.
     while active:
-        counts = {
-            kind: min(len(eligible[eligible["نوع دارایی"] == kind]),
-                      max(1, int(math.ceil(weight / 40.0))))
-            for kind, weight in active.items()
-        }
-        while sum(counts.values()) > max_funds:
+        capacities = pd.Series({kind: min(100.0,
+            len(eligible[eligible["نوع دارایی"] == kind]) * 40.0) for kind in active})
+        if float(capacities.sum()) < 99.999:
             removed = min(active, key=active.get)
             active.pop(removed)
             missing.append(removed)
-            if not active:
-                return pd.DataFrame(), list(dict.fromkeys(missing))
-            total = sum(active.values())
-            active = {kind: weight * 100 / total for kind, weight in active.items()}
-            counts = {
-                kind: min(len(eligible[eligible["نوع دارایی"] == kind]),
-                          max(1, int(math.ceil(weight / 40.0))))
-                for kind, weight in active.items()
-            }
-        # اگر ظرفیت یک گروه به سقف ۴۰٪ رسید، باقیمانده بین سایر گروه‌ها توزیع می‌شود.
-        capacities = {kind: counts[kind] * 40.0 for kind in active}
-        if sum(capacities.values()) >= 100:
+            continue
+        allocations = _allocate_with_cap(pd.Series(active), 100.0, capacities)
+        counts = {kind: int(math.ceil(weight / 40.0 - 1e-9))
+                  for kind, weight in allocations.items() if weight > 0}
+        if sum(counts.values()) <= max_funds:
+            active = allocations.to_dict()
             break
         removed = min(active, key=active.get)
         active.pop(removed)
         missing.append(removed)
-        if not active:
-            return pd.DataFrame(), list(dict.fromkeys(missing))
-        total = sum(active.values())
-        active = {kind: weight * 100 / total for kind, weight in active.items()}
+    if not active:
+        return pd.DataFrame(), list(dict.fromkeys(missing))
 
     picks = []
     for kind, group_weight in active.items():
@@ -178,7 +161,6 @@ def make_portfolio(scored, targets, min_coverage=35, min_score=50, max_funds=5, 
     result = pd.DataFrame(picks)
     if result.empty:
         return result, list(dict.fromkeys(missing))
-    # خطای اعشاری اصلاح می‌شود تا مجموع سبد دقیقاً ۱۰۰ درصد باشد.
     difference = 100.0 - float(result["سهم پیشنهادی ٪"].sum())
     if abs(difference) > 0.000001:
         index = result["سهم پیشنهادی ٪"].idxmax()
