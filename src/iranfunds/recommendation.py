@@ -92,7 +92,7 @@ def _allocate_with_cap(weights, total_weight, cap):
 
 def make_portfolio(scored, targets, min_coverage=35, max_funds=5, min_weight=0.01,
                    exclude_sector=False, conservative=False, redistribute_missing=True):
-    """سبد را با سقف تمرکز می‌سازد؛ در حالت محافظه‌کار وزن گروه‌های غایب نقد می‌ماند."""
+    """سبد را با سقف تمرکز می‌سازد و وزن گروه‌های فاقد گزینه را بازتوزیع می‌کند."""
     eligible = scored[
         (pd.to_numeric(scored["پوشش داده ٪"], errors="coerce") >= min_coverage)
         & pd.to_numeric(scored["امتیاز"], errors="coerce").notna()
@@ -117,11 +117,16 @@ def make_portfolio(scored, targets, min_coverage=35, max_funds=5, min_weight=0.0
     missing = [name for name, weight in targets.items() if weight > 0 and name not in active]
 
     # اگر بازتوزیع خاموش باشد، وزن گروه‌های فاقد صندوق به گروه‌های دیگر منتقل نمی‌شود.
-    while len(active) >= 2:
+    while active:
         total_target = sum(active.values()) if redistribute_missing else 100.0
-        cap = 50.0 if redistribute_missing and len(active) == 2 and all(
-            weight * 100 / total_target <= 50 for weight in active.values()
-        ) else 40.0
+        if len(active) == 1:
+            only_kind = next(iter(active))
+            available_count = len(eligible[eligible["نوع دارایی"] == only_kind])
+            cap = 50.0 if available_count == 2 else 40.0
+        else:
+            cap = 50.0 if redistribute_missing and len(active) == 2 and all(
+                weight * 100 / total_target <= 50 for weight in active.values()
+            ) else 40.0
         required = {
             kind: max(1, int(math.ceil((weight / total_target * 100) / cap)))
             for kind, weight in active.items()
@@ -137,7 +142,7 @@ def make_portfolio(scored, targets, min_coverage=35, max_funds=5, min_weight=0.0
         if removed not in missing:
             missing.append(removed)
 
-    if len(active) < 2:
+    if not active:
         return pd.DataFrame(), missing
 
     total_target = sum(active.values()) if redistribute_missing else 100.0
@@ -145,9 +150,13 @@ def make_portfolio(scored, targets, min_coverage=35, max_funds=5, min_weight=0.0
         kind: (weight * 100 / total_target if redistribute_missing else weight)
         for kind, weight in active.items()
     }
-    group_cap = 50.0 if redistribute_missing and len(group_weights) == 2 and all(
-        weight <= 50 for weight in group_weights.values()
-    ) else 40.0
+    if len(group_weights) == 1:
+        only_kind = next(iter(group_weights))
+        group_cap = 50.0 if len(eligible[eligible["نوع دارایی"] == only_kind]) == 2 else 40.0
+    else:
+        group_cap = 50.0 if redistribute_missing and len(group_weights) == 2 and all(
+            weight <= 50 for weight in group_weights.values()
+        ) else 40.0
     counts = {
         kind: max(1, int(math.ceil(weight / group_cap)))
         for kind, weight in group_weights.items()
