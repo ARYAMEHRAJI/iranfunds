@@ -13,7 +13,7 @@ import streamlit as st
 # معرفی مسیر پوشه src پیش از وارد کردن ماژول‌های پروژه
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 
-from iranfunds.recommendation import classify_fund, make_portfolio, score_breakdown
+from iranfunds.recommendation import classify_fund, make_portfolio, score_breakdown, exclusion_report
 
 pio.templates["iranfunds"] = pio.templates["plotly_white"]
 pio.templates["iranfunds"].layout.font = dict(family="Vazirmatn", size=13, color="#26384d")
@@ -740,8 +740,15 @@ if menu == "معرفی سبد سرمایه‌گذاری":
                     **محدودیت مهم:** رتبه نسبی به معنی تضمین بازده نیست. رتبه صندوق‌ها با تغییر ترکیب صندوق‌های هم‌گروه و داده‌های جدید ممکن است تغییر کند. این مدل باید با داده تاریخی و آزمون عملکرد ارزیابی شود.
                     """)
 
-            if missing:
-                st.info("این گروه‌ها به‌دلیل نبود صندوق واجد شرایط یا محدودیت تمرکز وارد سبد نشدند: " + "، ".join(missing) + ".")
+            category_report, fund_report = exclusion_report(scored, portfolio, targets)
+            st.subheader("چرا بعضی گروه‌های دارایی وارد سبد نشدند؟")
+            st.caption("علت هر گروه بر اساس وزن هدف، تعداد صندوق‌های موجود، پوشش داده، امتیاز معتبر و محدودیت‌های واقعی ساخت سبد محاسبه شده است.")
+            st.dataframe(category_report, hide_index=True, use_container_width=True)
+            with st.expander(f"مشاهده دلیل انتخاب‌نشدن صندوق‌ها ({len(fund_report)} صندوق)"):
+                if not fund_report.empty:
+                    st.dataframe(fund_report, hide_index=True, use_container_width=True)
+                else:
+                    st.success("تمام صندوق‌های بررسی‌شده در سبد انتخاب شده‌اند.")
             st.caption("سبد حداکثر ۵ صندوق دارد. حداقل پوشش داده هر صندوق ۳۵٪ است. سقف وزن هر صندوق ۴۰٪ است، مگر در سبد دوصندوقی که سقف ۵۰٪ اعمال می‌شود. امتیاز هر صندوق نسبت به صندوق‌های هم‌گروه محاسبه می‌شود، نه کل ۳۸۲ صندوق.")
         if q1 == "کمتر از ۶ ماه":
             st.info("به‌دلیل افق کوتاه، سهم دارایی‌های پرنوسان در ترکیب هدف کاهش یافته و وزن بیشتری به درآمد ثابت اختصاص پیدا می‌کند.")
