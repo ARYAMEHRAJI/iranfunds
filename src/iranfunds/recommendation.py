@@ -105,7 +105,7 @@ def make_portfolio(scored, targets, min_coverage=35, max_funds=5, min_weight=0.0
 
     if conservative:
         # صندوق مختلط بدون اطلاعات ترکیب دارایی یا با سهام بیش از ۲۵٪، کم‌ریسک فرض نمی‌شود.
-        stock = pd.to_numeric(eligible["stock_pct"], errors="coerce")
+        stock = pd.to_numeric(eligible.get("stock_pct", pd.Series(index=eligible.index, dtype=float)), errors="coerce")
         risky_mixed = (eligible["نوع دارایی"] == "مختلط") & (stock.isna() | (stock > 25))
         eligible = eligible[~risky_mixed].copy()
 
@@ -145,8 +145,11 @@ def make_portfolio(scored, targets, min_coverage=35, max_funds=5, min_weight=0.0
         kind: (weight * 100 / total_target if redistribute_missing else weight)
         for kind, weight in active.items()
     }
+    group_cap = 50.0 if redistribute_missing and len(group_weights) == 2 and all(
+        weight <= 50 for weight in group_weights.values()
+    ) else 40.0
     counts = {
-        kind: max(1, int(math.ceil(weight / 40.0)))
+        kind: max(1, int(math.ceil(weight / group_cap)))
         for kind, weight in group_weights.items()
     }
 
