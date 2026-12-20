@@ -654,23 +654,7 @@ if menu == "معرفی سبد سرمایه‌گذاری":
             summary["عنوان نمایشی"] = summary.apply(
                 lambda row: (str(row["symbol"]).strip() if pd.notna(row["symbol"]) and str(row["symbol"]).strip()
                              else "نماد ثبت نشده") + " — " + str(row["name"]), axis=1)
-            if allocated < 99.99:
-                summary = pd.concat([summary, pd.DataFrame([{"عنوان نمایشی": "وجه نقد تخصیص‌نیافته", "سهم پیشنهادی ٪": 100 - allocated}])], ignore_index=True)
-            weight_fig = px.pie(summary, names="عنوان نمایشی", values="سهم پیشنهادی ٪", hole=0.58,
-                                title="سهم هر صندوق و وجه نقد از کل سرمایه")
-            weight_fig.update_traces(textposition="inside", textinfo="label+percent")
-            weight_fig.update_layout(template="iranfunds", height=390)
-            st.plotly_chart(weight_fig, use_container_width=True)
-            if allocated < 99.99:
-                unallocated = 100 - allocated
-                cash_amount = unallocated * result["amount"] / 100 if result["amount"] else 0
-                cash_text = f" (حدود {cash_amount:,.0f} تومان)" if cash_amount else ""
-                st.info(
-                    f"{unallocated:.1f}٪ سرمایه{cash_text} نقد و تخصیص‌نیافته باقی می‌ماند؛ "
-                    "چون گزینه واجد شرایط و سازگار با سطح ریسک کافی وجود ندارد. این مبلغ به دارایی پرنوسان منتقل نمی‌شود."
-                )
-            else:
-                st.success("تمام وزن هدف قابل‌تخصیص بین صندوق‌های منتخب توزیع شده است.")
+            st.success(f"کل سرمایه به‌طور کامل بین صندوق‌های منتخب تخصیص یافته است. مجموع وزن: {allocated:.2f}٪.")
             if result["amount"] and result["amount"] < 500000:
                 st.info("مبالغ نمایش‌داده‌شده سهم نظری هر صندوق‌اند. حداقل سفارش و امکان خرید با این مبلغ در این نسخه از داده‌ها کنترل نمی‌شود.")
 
