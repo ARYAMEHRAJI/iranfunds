@@ -118,8 +118,8 @@ def risk_metrics(funds, history):
         part = history[history["asset_id"] == row["investats_id"]]
         daily = pd.to_numeric(part["return_1d"], errors="coerce").dropna()
         prices = pd.to_numeric(part["close"], errors="coerce").dropna()
-        vol = daily.std() if len(daily) >= 5 else np.nan
-        dd = ((prices / prices.cummax() - 1).min() * 100) if len(prices) >= 5 else np.nan
+        vol = daily.std() if len(daily) >= 60 else np.nan
+        dd = ((prices / prices.cummax() - 1).min() * 100) if len(prices) >= 60 else np.nan
         result[row["id"]] = {"نوسان تاریخی": vol, "بیشترین افت ٪": dd}
     return pd.DataFrame.from_dict(result, orient="index")
 
@@ -127,13 +127,16 @@ def risk_metrics(funds, history):
 @st.cache_data
 def score_funds(funds, history, risk_level):
     data = funds.copy().set_index("id")
+    data["نوع دارایی"] = [fund_class(row) for _, row in data.iterrows()]
     data = data.join(risk_metrics(funds, history))
     total = pd.Series(0.0, index=data.index)
     weight_sum = pd.Series(0.0, index=data.index)
 
     def add_score(values, weight, label, higher=True):
         values = pd.to_numeric(values, errors="coerce")
-        ranked = values.rank(pct=True) * 100 if higher else values.rank(ascending=False, pct=True) * 100
+        grouped = values.groupby(data["نوع دارایی"])
+        ranked = (grouped.rank(pct=True) if higher
+                  else grouped.rank(ascending=False, pct=True)) * 100
         data[label] = ranked
         total.loc[ranked.notna()] += ranked.dropna() * weight
         weight_sum.loc[ranked.notna()] += weight
@@ -143,7 +146,7 @@ def score_funds(funds, history, risk_level):
     return_weights = pd.Series(0.0, index=data.index)
     for column, weight in {"return_year": .35, "return_six_month": .30,
                            "return_quarter": .20, "return_month": .15}.items():
-        ranked = pd.to_numeric(data[column], errors="coerce").rank(pct=True) * 100
+        ranked = pd.to_numeric(data[column], errors="coerce").groupby(data["نوع دارایی"]).rank(pct=True) * 100
         returns.loc[ranked.notna()] += ranked.dropna() * weight
         return_weights.loc[ranked.notna()] += weight
     add_score(returns / return_weights.replace(0, np.nan), 25, "امتیاز بازدهی")
@@ -179,7 +182,6 @@ def score_funds(funds, history, risk_level):
 
     data["امتیاز"] = total / weight_sum.replace(0, np.nan)
     data["پوشش داده ٪"] = weight_sum
-    data["نوع دارایی"] = [fund_class(row) for _, row in data.iterrows()]
     return data.reset_index()
 
 
@@ -636,8 +638,10 @@ if menu == "معرفی سبد سرمایه‌گذاری":
             for _, item in portfolio.iterrows():
                 with st.container(border=True):
                     cols = st.columns([3, 1, 1])
-                    cols[0].markdown("### " + str(item["name"]))
-                    cols[1].metric("امتیاز صندوق", f'{item["امتیاز"]:.1f} از ۱۰۰')
+                    symbol = str(item.get("symbol") or "").strip()
+                    cols[0].markdown("### " + (symbol if symbol else "نماد ثبت نشده"))
+                    cols[0].caption(str(item["name"]))
+                    cols[1].metric("امتیاز نسبی صندوق", f'{item["امتیاز"]:.1f} از ۱۰۰')
                     cols[2].metric("وزن در سبد", f'{item["سهم پیشنهادی ٪"]:.1f}٪')
                     st.caption(f'گروه دارایی: {item["نوع دارایی"]} | پوشش داده: {item["پوشش داده ٪"]:.0f}٪')
                     details = score_breakdown(scored, int(item["id"]))
