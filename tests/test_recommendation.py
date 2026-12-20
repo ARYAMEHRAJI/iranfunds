@@ -161,3 +161,5 @@ def test_single_candidate_cannot_break_concentration_limit():
     )
     assert result.empty
     assert "درآمد ثابت" in missing
+
+# آزمون‌های کنترل ریسک و تفکیک صندوق‌های اهرمی.
