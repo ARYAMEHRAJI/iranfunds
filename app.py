@@ -618,7 +618,15 @@ if menu == "معرفی سبد سرمایه‌گذاری":
         if portfolio.empty:
             st.warning("با داده‌های فعلی، صندوق واجد شرایط کافی برای ساخت سبد پیدا نشد.")
         else:
-            if "ذخیره شد" in result["save_message"]:
+            actual_groups = portfolio.groupby("نوع دارایی")["سهم پیشنهادی ٪"].sum()
+            allocation_rows = []
+            for kind, target_weight in targets.items():
+                actual_weight = float(actual_groups.get(kind, 0))
+                if float(target_weight) > 0 or actual_weight > 0:
+                    allocation_rows.append({"گروه دارایی": kind, "وزن پایه ٪": float(target_weight), "وزن نهایی ٪": actual_weight})
+            st.markdown("**وزن پایه هر دارایی در برابر وزن نهایی سبد**")
+            st.dataframe(pd.DataFrame(allocation_rows).round(2), hide_index=True, use_container_width=True)
+            if "ذخیره شد" in result["save_message"]
                 st.success(result["save_message"])
             else:
                 st.warning(result["save_message"])
