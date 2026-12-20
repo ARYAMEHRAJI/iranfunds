@@ -18,44 +18,37 @@ def sample_funds():
     return pd.DataFrame(rows)
 
 
-def test_conservative_budget_is_not_redistributed_to_risky_assets():
+def test_portfolio_fully_allocates_all_four_asset_groups():
     data = sample_funds()
-    targets = {"درآمد ثابت": 92, "طلا": 4, "سهامی": 4}
+    targets = {"درآمد ثابت": 35, "طلا": 40, "سهامی": 15, "نقره": 6, "سایر کالایی": 4}
     result, _ = make_portfolio(data, targets, conservative=True)
-    weights = result.groupby("نوع دارایی")["سهم پیشنهادی ٪"].sum()
-    assert weights["درآمد ثابت"] == 92
-    assert weights["طلا"] == 4
-    assert weights["سهامی"] == 4
-    assert result["سهم پیشنهادی ٪"].sum() == 100
+    assert round(result["سهم پیشنهادی ٪"].sum(), 6) == 100
     assert result["سهم پیشنهادی ٪"].max() <= 40
+    assert set(result["نوع دارایی"]).issubset(set(targets))
 
 
-def test_missing_capacity_remains_unallocated():
+def test_missing_asset_group_is_redistributed_without_cash():
     data = sample_funds()
-    data = data[data["نوع دارایی"] == "درآمد ثابت"].head(2)
-    result, missing = make_portfolio(data, {"درآمد ثابت": 92, "طلا": 8}, conservative=True)
-    assert result["سهم پیشنهادی ٪"].sum() == 80
+    data = data[data["نوع دارایی"] != "طلا"]
+    targets = {"درآمد ثابت": 35, "طلا": 40, "سهامی": 15, "نقره": 6, "سایر کالایی": 4}
+    result, missing = make_portfolio(data, targets)
     assert "طلا" in missing
-    assert result["سهم پیشنهادی ٪"].max() == 40
-
-
-def test_single_asset_group_is_allowed_when_profile_requires_it():
-    data = sample_funds()
-    data = data[data["نوع دارایی"] == "درآمد ثابت"].head(2)
-    result, _ = make_portfolio(data, {"درآمد ثابت": 92})
-    assert not result.empty
-    assert result["سهم پیشنهادی ٪"].sum() == 80
+    assert round(result["سهم پیشنهادی ٪"].sum(), 6) == 100
     assert result["سهم پیشنهادی ٪"].max() <= 40
 
 
-def test_five_fund_limit_drops_lowest_target_groups_without_redistribution():
+def test_mixed_funds_are_not_selected_without_asset_decomposition():
+    data = sample_funds()
+    result, _ = make_portfolio(data, {"درآمد ثابت": 35, "طلا": 40, "سهامی": 15, "نقره": 6, "سایر کالایی": 4})
+    assert "مختلط" not in result["نوع دارایی"].tolist()
+
+
+def test_five_fund_limit_preserves_full_allocation_when_capacity_exists():
     data = sample_funds()
     targets = {"درآمد ثابت": 80, "طلا": 10, "سهامی": 7, "مختلط": 1, "نقره": 2}
-    result, missing = make_portfolio(data, targets)
+    result, _ = make_portfolio(data, targets)
     assert len(result) <= 5
-    assert result["سهم پیشنهادی ٪"].sum() <= 100
-    assert "مختلط" in missing
-
+    assert round(result["سهم پیشنهادی ٪"].sum(), 6) == 100
 
 def test_score_breakdown_matches_final_score():
     row = {
