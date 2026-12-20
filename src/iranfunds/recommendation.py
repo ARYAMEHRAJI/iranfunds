@@ -25,15 +25,15 @@ def fund_strategy(row):
     if any(x in label for x in ["بازارگردانی", "market making"]): return "بازارگردانی"
     if any(x in label for x in ["خصوصی", "private"]): return "خصوصی"
     if any(x in label for x in ["پروژه", "خورشیدی", "انرژی تجدیدپذیر"]): return "پروژه‌ای"
-    if any(x in label for x in ["اهرم", "leveraged"]): return "اهرمـی"
-    if any(x in label for x in ["شاخصی", "index fund", "index-based"]): return "شاخصی"
-    if any(x in label for x in ["بخشی", "صنعت", "پتروشیمی", "فلزات", "پالایشی", "بانکی", "دارویی", "سیمانی", "زراعت", "خودرو", "فناوری", "برق"]): return "بخشی"
     if any(x in label for x in ["نقره", "silver"]): return "نقره"
     if any(x in label for x in ["طلا", "سکه", "gold"]): return "طلا"
     if any(x in label for x in ["درآمد ثابت", "اوراق", "ثابت"]): return "درآمد ثابت"
     if "مختلط" in label: return "مختلط"
     if any(x in label for x in ["کالایی", "کالا", "commodity", "انرژی", "نفت", "زراعی"]): return "سایر کالایی"
     if any(x in label for x in ["املاک", "مستغلات", "real estate"]): return "املاک و مستغلات"
+    if any(x in label for x in ["اهرم", "leveraged"]): return "اهرمـی"
+    if any(x in label for x in ["شاخصی", "index fund", "index-based"]): return "شاخصی"
+    if any(x in label for x in ["بخشی", "صنعت", "پتروشیمی", "فلزات", "پالایشی", "بانکی", "دارویی", "سیمانی", "زراعت", "خودرو", "فناوری", "برق"]): return "بخشی"
     return "سهامی متنوع"
 
 
