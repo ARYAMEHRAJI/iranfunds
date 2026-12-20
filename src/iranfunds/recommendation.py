@@ -29,7 +29,10 @@ def fund_strategy(row):
     if any(x in label for x in ["درآمد ثابت", "اوراق", "ثابت"]): return "درآمد ثابت"
     if "مختلط" in label: return "مختلط"
     if any(x in label for x in ["کالایی", "کالا", "commodity", "انرژی", "نفت", "زراعی"]): return "سایر کالایی"
-    if any(x in label for x in ["املاک", "مستغلات", "real estate"]): return "املاک و مستغلات"
+    if any(x in label for x in ["املاک", "مستغلات", "real estate", "زمین و ساختمان"]): return "املاک و مستغلات"
+    if "جسورانه" in label or "venture" in label: return "جسورانه"
+    if "صندوق در صندوق" in label or "fund of funds" in label: return "صندوق در صندوق"
+    if "تضمین اصل" in label or "guaranteed principal" in label: return "تضمین اصل سرمایه"
     if any(x in label for x in ["اهرم", "leveraged"]): return "اهرمـی"
     if any(x in label for x in ["شاخصی", "index fund", "index-based"]): return "شاخصی"
     if any(x in label for x in ["بخشی", "صنعت", "پتروشیمی", "فلزات", "پالایشی", "بانکی", "دارویی", "سیمانی", "زراعت", "خودرو", "فناوری", "برق"]): return "بخشی"
@@ -48,7 +51,7 @@ def fund_strategy(row):
 def classify_fund(row):
     """کلاس دارایی صندوق را برای تعیین وزن سبد مشخص می‌کند."""
     strategy = fund_strategy(row)
-    if strategy in ["خصوصی", "پروژه‌ای", "بازارگردانی", "املاک و مستغلات", "نامشخص"]:
+    if strategy in ["خصوصی", "پروژه‌ای", "بازارگردانی", "املاک و مستغلات", "جسورانه", "صندوق در صندوق", "تضمین اصل سرمایه", "نامشخص"]:
         return strategy
     if strategy in ["نقره", "طلا", "درآمد ثابت", "مختلط", "سایر کالایی"]:
         return strategy
@@ -105,7 +108,7 @@ def make_portfolio(scored, targets, min_coverage=35, min_score=50, max_funds=5, 
     eligible["پوشش داده ٪"] = pd.to_numeric(eligible["پوشش داده ٪"], errors="coerce")
     if "سبک صندوق" not in eligible:
         eligible["سبک صندوق"] = eligible.apply(fund_strategy, axis=1)
-    excluded = ["مختلط", "نامشخص", "خصوصی", "پروژه‌ای", "بازارگردانی", "املاک و مستغلات"]
+    excluded = ["مختلط", "نامشخص", "خصوصی", "پروژه‌ای", "بازارگردانی", "املاک و مستغلات", "جسورانه", "صندوق در صندوق", "تضمین اصل سرمایه"]
     eligible = eligible[~eligible["نوع دارایی"].isin(excluded)].copy()
     if exclude_sector or conservative:
         eligible = eligible[eligible["سبک صندوق"] != "بخشی"].copy()
@@ -303,7 +306,7 @@ def exclusion_report(scored, portfolio, targets, min_coverage=35, min_score=50, 
         target = float(targets.get(kind, 0))
         stock_pct = pd.to_numeric(row.get("stock_pct"), errors="coerce")
         strategy = row.get("سبک صندوق", fund_strategy(row))
-        if strategy in ["خصوصی", "پروژه‌ای", "بازارگردانی", "املاک و مستغلات"]:
+        if strategy in ["خصوصی", "پروژه‌ای", "بازارگردانی", "املاک و مستغلات", "جسورانه", "صندوق در صندوق", "تضمین اصل سرمایه"]:
             reason = "این نوع صندوق در چارچوب فعلی سبد سرمایه‌گذاری قابل اتکا و هم‌جنس با وزن‌های پایه نیست."
         elif strategy == "مختلط":
             reason = "ترکیب واقعی دارایی صندوق برای تفکیک سهم سهام و درآمد ثابت هنوز به‌طور کامل تحلیل نشده است."
