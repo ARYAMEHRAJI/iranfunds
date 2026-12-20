@@ -90,14 +90,29 @@ def _allocate_with_cap(weights, total_weight, cap):
     return result
 
 
-def _add_conservative_weight(active, amount):
-    """وزن آزاد را با اولویت گروه‌های کم‌ریسک‌تر به گروه موجود منتقل می‌کند."""
-    if amount <= 0:
+def _redistribute_by_risk(active, amount, eligible, targets):
+    """وزن آزاد را با توجه به ریسک واقعی و کیفیت گروه‌های باقی‌مانده پخش می‌کند."""
+    if amount <= 0 or not active:
         return
-    for kind in ["درآمد ثابت", "مختلط", "طلا", "نقره", "سایر کالایی", "سهامی"]:
-        if kind in active:
-            active[kind] += float(amount)
-            return
+    levels = {"درآمد ثابت": 0.05, "مختلط": 0.40, "طلا": 0.55, "نقره": 0.75,
+              "سایر کالایی": 0.70, "سهامی": 0.85, "سهامی اهرمی": 1.0}
+    total = sum(float(v) for v in targets.values())
+    appetite = sum(float(v) * levels.get(k, 0.65) for k, v in targets.items()) / total if total else 0.5
+    scores = {}
+    for kind in active:
+        group = eligible[eligible["نوع دارایی"] == kind]
+        quality = pd.to_numeric(group["امتیاز"], errors="coerce").median()
+        vol = pd.to_numeric(group.get("نوسان تاریخی"), errors="coerce").median()
+        dd = pd.to_numeric(group.get("بیشترین افت ٪"), errors="coerce").abs().median()
+        vol_risk = min(1.0, float(vol) * math.sqrt(252) / 0.60) if pd.notna(vol) else 0.5
+        dd_risk = min(1.0, float(dd) / 60) if pd.notna(dd) else 0.5
+        observed = 0.6 * vol_risk + 0.4 * dd_risk
+        fit = max(0.05, 1 - abs(observed - appetite))
+        scores[kind] = max(1.0, float(quality) if pd.notna(quality) else 1.0) * fit
+    total_score = sum(scores.values())
+    if total_score:
+        for kind, score in scores.items():
+            active[kind] += float(amount) * score / total_score
 
 
 def make_portfolio(scored, targets, min_coverage=35, min_score=50, max_funds=5, min_weight=0.01,
@@ -128,7 +143,7 @@ def make_portfolio(scored, targets, min_coverage=35, min_score=50, max_funds=5, 
 
     # در پروفایل محافظه‌کار، وزن گروه فاقد گزینه ابتدا به درآمد ثابت منتقل می‌شود.
     if conservative and redistribute_missing:
-        _add_conservative_weight(active, sum(float(targets[k]) for k in missing))
+        _redistribute_by_risk(active, sum(float(targets[k]) for k in missing), eligible, targets)
 
     # برای جلوگیری از تمرکز کامل، سبد باید دست‌کم دو گروه دارایی داشته باشد.
     if len(active) < 2:
@@ -157,8 +172,8 @@ def make_portfolio(scored, targets, min_coverage=35, min_score=50, max_funds=5, 
             break
         removed = min(too_large, key=active.get) if too_large else min(active, key=active.get)
         removed_weight = float(active.pop(removed))
-        if conservative and redistribute_missing:
-            _add_conservative_weight(active, removed_weight)
+        if redistribute_missing:
+            _redistribute_by_risk(active, removed_weight, eligible, targets)
         if removed not in missing:
             missing.append(removed)
 
@@ -287,7 +302,7 @@ def exclusion_report(scored, portfolio, targets, min_coverage=35, min_score=50, 
     }
     missing = [name for name, weight in targets.items() if weight > 0 and name not in active]
     if conservative and redistribute_missing:
-        _add_conservative_weight(active, sum(float(targets[k]) for k in missing))
+        _redistribute_by_risk(active, sum(float(targets[k]) for k in missing), eligible, targets)
     group_reasons = {}
 
     # همان محدودیت‌های تابع ساخت سبد را مرحله‌به‌مرحله اعمال می‌کنیم.
@@ -320,8 +335,8 @@ def exclusion_report(scored, portfolio, targets, min_coverage=35, min_score=50, 
                 "بنابراین گروه با وزن هدف کوچک‌تر کنار گذاشته شد."
             )
         removed_weight = float(active.pop(removed))
-        if conservative and redistribute_missing:
-            _add_conservative_weight(active, removed_weight)
+        if redistribute_missing:
+            _redistribute_by_risk(active, removed_weight, eligible, targets)
 
     if len(active) < 2:
         for kind in active:
