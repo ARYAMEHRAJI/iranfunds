@@ -116,8 +116,12 @@ def make_portfolio(scored, targets, min_coverage=35, max_funds=5, min_weight=0.0
     }
     missing = [name for name, weight in targets.items() if weight > 0 and name not in active]
 
-    # اگر بازتوزیع خاموش باشد، وزن گروه‌های فاقد صندوق به گروه‌های دیگر منتقل نمی‌شود.
-    while active:
+    # برای جلوگیری از تمرکز کامل، سبد باید دست‌کم دو گروه دارایی داشته باشد.
+    if len(active) < 2:
+        return pd.DataFrame(), missing
+
+    # وزن گروه‌های فاقد صندوق واجد شرایط میان گروه‌های باقی‌مانده بازتوزیع می‌شود.
+    while len(active) >= 2:
         total_target = sum(active.values()) if redistribute_missing else 100.0
         if len(active) == 1:
             only_kind = next(iter(active))
