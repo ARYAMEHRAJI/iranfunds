@@ -90,6 +90,16 @@ def _allocate_with_cap(weights, total_weight, cap):
     return result
 
 
+def _add_conservative_weight(active, amount):
+    """وزن آزاد را با اولویت گروه‌های کم‌ریسک‌تر به گروه موجود منتقل می‌کند."""
+    if amount <= 0:
+        return
+    for kind in ["درآمد ثابت", "مختلط", "طلا", "نقره", "سایر کالایی", "سهامی"]:
+        if kind in active:
+            active[kind] += float(amount)
+            return
+
+
 def make_portfolio(scored, targets, min_coverage=35, min_score=50, max_funds=5, min_weight=0.01,
                    exclude_sector=False, conservative=False, redistribute_missing=True):
     """سبد را با سقف تمرکز می‌سازد و وزن گروه‌های فاقد گزینه را بازتوزیع می‌کند."""
@@ -115,6 +125,10 @@ def make_portfolio(scored, targets, min_coverage=35, min_score=50, max_funds=5, 
         if name in available and weight >= min_weight
     }
     missing = [name for name, weight in targets.items() if weight > 0 and name not in active]
+
+    # در پروفایل محافظه‌کار، وزن گروه فاقد گزینه ابتدا به درآمد ثابت منتقل می‌شود.
+    if conservative and redistribute_missing:
+        _add_conservative_weight(active, sum(float(targets[k]) for k in missing))
 
     # برای جلوگیری از تمرکز کامل، سبد باید دست‌کم دو گروه دارایی داشته باشد.
     if len(active) < 2:
@@ -142,7 +156,9 @@ def make_portfolio(scored, targets, min_coverage=35, min_score=50, max_funds=5, 
         if not too_large and sum(required.values()) <= max_funds:
             break
         removed = min(too_large, key=active.get) if too_large else min(active, key=active.get)
-        active.pop(removed)
+        removed_weight = float(active.pop(removed))
+        if conservative and redistribute_missing:
+            _add_conservative_weight(active, removed_weight)
         if removed not in missing:
             missing.append(removed)
 
@@ -250,7 +266,7 @@ def score_breakdown(scored, fund_id):
     return pd.DataFrame(rows)
 
 
-def exclusion_report(scored, portfolio, targets, min_coverage=35, min_score=50, max_funds=5, min_weight=0.01, exclude_sector=False, conservative=False):
+def exclusion_report(scored, portfolio, targets, min_coverage=35, min_score=50, max_funds=5, min_weight=0.01, exclude_sector=False, conservative=False, redistribute_missing=True):
     """علت کنارماندن گروه‌ها و تک‌تک صندوق‌ها را بر اساس قواعد واقعی انتخاب توضیح می‌دهد."""
     data = scored.copy()
     coverage = pd.to_numeric(data["پوشش داده ٪"], errors="coerce")
@@ -269,6 +285,9 @@ def exclusion_report(scored, portfolio, targets, min_coverage=35, min_score=50, 
         name: float(weight) for name, weight in targets.items()
         if name in eligible_counts and weight >= min_weight
     }
+    missing = [name for name, weight in targets.items() if weight > 0 and name not in active]
+    if conservative and redistribute_missing:
+        _add_conservative_weight(active, sum(float(targets[k]) for k in missing))
     group_reasons = {}
 
     # همان محدودیت‌های تابع ساخت سبد را مرحله‌به‌مرحله اعمال می‌کنیم.
@@ -300,7 +319,9 @@ def exclusion_report(scored, portfolio, targets, min_coverage=35, min_score=50, 
                 f"با حفظ این گروه، تعداد صندوق‌های لازم از سقف {max_funds} صندوق بیشتر می‌شد؛ "
                 "بنابراین گروه با وزن هدف کوچک‌تر کنار گذاشته شد."
             )
-        active.pop(removed)
+        removed_weight = float(active.pop(removed))
+        if conservative and redistribute_missing:
+            _add_conservative_weight(active, removed_weight)
 
     if len(active) < 2:
         for kind in active:
