@@ -198,17 +198,51 @@ def score_funds(funds, history, risk_level):
 
 def portfolio_targets(risk_level, inflation_hedge, horizon, experienced=False,
                      priority=None, behavior=None, max_loss=None, experience=None):
-    """وزن ثابت چهار گروه دارایی را متناسب با سطح ریسک برمی‌گرداند."""
-    # سهم کالا میان صندوق نقره و سایر صندوق‌های کالایی تقسیم شده است.
+    """وزن پایه را با افق، ظرفیت زیان و رفتار واقعی سرمایه‌گذار تعدیل می‌کند."""
     allocations = {
         "محافظه‌کار": {"درآمد ثابت": 35, "طلا": 40, "سهامی": 15, "نقره": 6, "سایر کالایی": 4},
         "متوسط": {"درآمد ثابت": 25, "طلا": 35, "سهامی": 25, "نقره": 9, "سایر کالایی": 6},
         "رشدگرا": {"درآمد ثابت": 15, "طلا": 35, "سهامی": 35, "نقره": 9, "سایر کالایی": 6},
         "ریسک‌پذیر": {"درآمد ثابت": 10, "طلا": 30, "سهامی": 40, "نقره": 12, "سایر کالایی": 8},
     }
-    return allocations[risk_level].copy()
+    result = allocations[risk_level].copy()
 
+    # سقف مجموع دارایی‌های نوسانی با محدودیت زمانی و تحمل زیان تعیین می‌شود.
+    horizon_caps = {
+        "کمتر از ۶ ماه": 15, "۶ تا ۱۲ ماه": 25,
+        "۱ تا ۳ سال": 55, "بیش از ۳ سال": 75,
+    }
+    loss_caps = {
+        "کمتر از ۵ درصد": 15, "۵ تا ۱۰ درصد": 30,
+        "۱۰ تا ۲۰ درصد": 55, "بیش از ۲۰ درصد": 75,
+    }
+    max_risky = min(horizon_caps.get(horizon, 55), loss_caps.get(max_loss, 55))
 
+    # رفتار فروش در افت و اولویت حفظ اصل سرمایه محدودیت محافظه‌کارانه اضافه می‌کند.
+    if behavior == "احتمالاً می‌فروشم تا بیشتر ضرر نکنم":
+        max_risky = min(max_risky, 15 if horizon == "کمتر از ۶ ماه" else 25)
+    if priority == "اصل پولم کمتر در معرض نوسان باشد":
+        max_risky = min(max_risky, 25)
+    if not experienced:
+        max_risky = min(max_risky, 40)
+
+    # ترجیح پوشش تورمی نمی‌تواند محدودیت افق و تحمل زیان را خنثی کند.
+    current_risky = 100 - result["درآمد ثابت"]
+    desired_risky = min(current_risky, max_risky)
+    if inflation_hedge == "زیاد" and horizon in ["۱ تا ۳ سال", "بیش از ۳ سال"]:
+        desired_risky = min(current_risky + 5, max_risky)
+
+    risky_keys = ["طلا", "سهامی", "نقره", "سایر کالایی"]
+    risky_total = sum(result[key] for key in risky_keys)
+    if risky_total > 0:
+        for key in risky_keys:
+            result[key] = desired_risky * result[key] / risky_total
+    result["درآمد ثابت"] = 100 - desired_risky
+
+    for key in result:
+        result[key] = round(float(result[key]), 2)
+    result["درآمد ثابت"] += round(100 - sum(result.values()), 2)
+    return result
 def sort_chart(data, category, value):
     """مرتب‌سازی دسته‌ها بر اساس بیشترین مقدار قدرمطلق."""
     if data.empty or category not in data.columns or value not in data.columns:
@@ -663,14 +697,14 @@ if menu == "معرفی سبد سرمایه‌گذاری":
 
             allocated = float(portfolio["سهم پیشنهادی ٪"].sum())
             st.subheader("توزیع سبد پیشنهادی")
-            st.caption("وزن هر گروه از الگوی ثابت سطح ریسک می‌آید. اگر گروهی صندوق واجد شرایط نداشته باشد، وزن آن با رعایت ظرفیت صندوق‌ها میان گروه‌های واجد شرایط بازتوزیع می‌شود.")
+            st.caption("وزن پایه بر اساس سطح ریسک تعیین و سپس با افق سرمایه‌گذاری، حداکثر افت قابل‌تحمل، رفتار هنگام ریزش و تجربه تعدیل می‌شود. ترجیح پوشش تورمی نمی‌تواند محدودیت تحمل زیان را خنثی کند. اگر گروهی صندوق واجد شرایط نداشته باشد، وزن آن با رعایت ظرفیت صندوق‌ها بازتوزیع می‌شود.")
             summary = portfolio.copy()
             summary["عنوان نمایشی"] = summary.apply(
                 lambda row: (str(row["symbol"]).strip() if pd.notna(row["symbol"]) and str(row["symbol"]).strip()
                              else "نماد ثبت نشده") + " — " + str(row["name"]), axis=1)
             st.success(f"کل سرمایه به‌طور کامل بین صندوق‌های منتخب تخصیص یافته است. مجموع وزن: {allocated:.2f}٪.")
-            if result["amount"] and result["amount"] < 500000:
-                st.info("مبالغ نمایش‌داده‌شده سهم نظری هر صندوق‌اند. حداقل سفارش و امکان خرید با این مبلغ در این نسخه از داده‌ها کنترل نمی‌شود.")
+            if result["amount"]:
+                st.info("مبالغ هر صندوق سهم نظری از سرمایه‌اند. حداقل سفارش، قیمت روز واحدها و امکان خرید دقیق با این مبلغ در این نسخه کنترل نمی‌شود. پیش از معامله، امکان اجرای سفارش را در سامانه کارگزاری بررسی کن.")
 
             st.subheader("مقایسه امتیاز معیارهای صندوق‌های منتخب")
             all_details = []
@@ -744,7 +778,7 @@ if menu == "معرفی سبد سرمایه‌گذاری":
             )
         if risk_level == "محافظه‌کار":
             st.info(
-                "به‌دلیل افق کوتاه یا ظرفیت تحمل افت پایین، وزن دارایی‌های نوسانی محدود شده است. "
+                "وزن دارایی‌های نوسانی با توجه به افق زمانی، حداکثر افت قابل‌تحمل و واکنش به ریزش محدود شده است. "
                 "اگر گروهی صندوق واجد شرایط کافی نداشته باشد، وزن آن با رعایت سقف ریسک میان گروه‌های واجد شرایط بازتوزیع می‌شود."
             )
         st.caption("امتیازها نسبی و آزمایشی‌اند و تضمین‌کننده بازده آینده نیستند.")
