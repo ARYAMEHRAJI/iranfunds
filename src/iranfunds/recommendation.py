@@ -90,180 +90,66 @@ def _allocate_with_cap(weights, total_weight, cap):
     return result
 
 
-def _redistribute_by_risk(active, amount, eligible, targets, max_group_weight=70):
-    """وزن آزاد را با توجه به ریسک واقعی و کیفیت گروه‌های باقی‌مانده پخش می‌کند."""
-    if amount <= 0 or not active:
-        return
-    levels = {"درآمد ثابت": 0.05, "مختلط": 0.40, "طلا": 0.55, "نقره": 0.75,
-              "سایر کالایی": 0.70, "سهامی": 0.85, "سهامی اهرمی": 1.0}
-    total = sum(float(v) for v in targets.values())
-    appetite = sum(float(v) * levels.get(k, 0.65) for k, v in targets.items()) / total if total else 0.5
-    scores = {}
-    for kind in active:
-        group = eligible[eligible["نوع دارایی"] == kind]
-        quality = pd.to_numeric(group["امتیاز"], errors="coerce").median()
-        vol_data = group["نوسان تاریخی"] if "نوسان تاریخی" in group else pd.Series(dtype=float)
-        dd_data = group["بیشترین افت ٪"] if "بیشترین افت ٪" in group else pd.Series(dtype=float)
-        vol = pd.to_numeric(vol_data, errors="coerce").median()
-        dd = pd.to_numeric(dd_data, errors="coerce").abs().median()
-        vol_risk = min(1.0, float(vol) * math.sqrt(252) / 0.60) if pd.notna(vol) else 0.5
-        dd_risk = min(1.0, float(dd) / 60) if pd.notna(dd) else 0.5
-        observed = 0.6 * vol_risk + 0.4 * dd_risk
-        fit = max(0.05, 1 - abs(observed - appetite))
-        quality_score = max(1.0, float(quality) if pd.notna(quality) else 1.0)
-        # گروهی که ظرفیت صندوقی آن پر شده، وزن جدید دریافت نمی‌کند.
-        capacity = min(len(group), 5) * 40.0
-        fund_capacity = max(0.0, capacity - float(active[kind]))
-        group_capacity = max(0.0, max_group_weight - float(active[kind]))
-        scores[kind] = quality_score * fit * min(fund_capacity, group_capacity)
-    total_score = sum(scores.values())
-    if total_score:
-        for kind, score in scores.items():
-            active[kind] += float(amount) * score / total_score
-
-
-def _cap_group_weights(active, eligible, targets, cap):
-    """تمرکز هر گروه را محدود و وزن اضافه را بین گروه‌های دیگر پخش می‌کند."""
-    for kind in list(active):
-        extra = max(0.0, float(active[kind]) - cap)
-        if extra:
-            active[kind] = cap
-            _redistribute_by_risk(active, extra, eligible, targets, cap)
-
-
 def make_portfolio(scored, targets, min_coverage=35, min_score=50, max_funds=5, min_weight=0.01,
-                   exclude_sector=False, conservative=False, redistribute_missing=True):
-    """سبد را با سقف تمرکز می‌سازد و وزن گروه‌های فاقد گزینه را بازتوزیع می‌کند."""
+                   exclude_sector=False, conservative=False, redistribute_missing=False):
+    """سبد را با حفظ بودجه ریسک می‌سازد و وزن نامطمئن را نقدِ تخصیص‌نیافته نگه می‌دارد."""
     eligible = scored[
         (pd.to_numeric(scored["پوشش داده ٪"], errors="coerce") >= min_coverage)
         & (pd.to_numeric(scored["امتیاز"], errors="coerce") >= min_score)
     ].copy()
     eligible["امتیاز"] = pd.to_numeric(eligible["امتیاز"], errors="coerce")
     eligible["پوشش داده ٪"] = pd.to_numeric(eligible["پوشش داده ٪"], errors="coerce")
-
     if exclude_sector:
         eligible = eligible[~eligible.apply(_is_sector_fund, axis=1)].copy()
-
     if conservative:
-        # صندوق مختلط بدون اطلاعات ترکیب دارایی یا با سهام بیش از ۲۵٪، کم‌ریسک فرض نمی‌شود.
         stock = pd.to_numeric(eligible.get("stock_pct", pd.Series(index=eligible.index, dtype=float)), errors="coerce")
         risky_mixed = (eligible["نوع دارایی"] == "مختلط") & (stock.isna() | (stock > 25))
         eligible = eligible[~risky_mixed].copy()
 
-    available = set(eligible["نوع دارایی"].dropna())
     active = {
-        name: float(weight) for name, weight in targets.items()
-        if name in available and weight >= min_weight
+        kind: float(weight) for kind, weight in targets.items()
+        if float(weight) >= min_weight and not eligible[eligible["نوع دارایی"] == kind].empty
     }
-    missing = [name for name, weight in targets.items() if weight > 0 and name not in active]
-    max_group_weight = 80.0 if conservative else 70.0
-    _cap_group_weights(active, eligible, targets, max_group_weight)
+    missing = [kind for kind, weight in targets.items() if float(weight) >= min_weight and kind not in active]
+    counts, weights = {}, {}
+    for kind, weight in active.items():
+        available = len(eligible[eligible["نوع دارایی"] == kind])
+        counts[kind] = min(available, max(1, int(math.ceil(weight / 40.0))))
+        weights[kind] = min(weight, counts[kind] * 40.0)
 
-    # وزن گروه‌های فاقد گزینه بر اساس ریسک و کیفیت گروه‌های در دسترس بازتوزیع می‌شود.
-    if redistribute_missing:
-        _redistribute_by_risk(active, sum(float(targets[k]) for k in missing), eligible, targets, max_group_weight)
-
-    # برای جلوگیری از تمرکز کامل، سبد باید دست‌کم دو گروه دارایی داشته باشد.
-    if len(active) < 2:
-        return pd.DataFrame(), missing
-
-    # وزن گروه‌های فاقد صندوق واجد شرایط میان گروه‌های باقی‌مانده بازتوزیع می‌شود.
-    while len(active) >= 2:
-        total_target = sum(active.values()) if redistribute_missing else 100.0
-        if len(active) == 1:
-            only_kind = next(iter(active))
-            available_count = len(eligible[eligible["نوع دارایی"] == only_kind])
-            cap = 50.0 if available_count == 2 else 40.0
-        else:
-            cap = 50.0 if redistribute_missing and len(active) == 2 and all(
-                weight * 100 / total_target <= 50 for weight in active.values()
-            ) else 40.0
-        required = {
-            kind: max(1, int(math.ceil((weight / total_target * 100) / cap)))
-            for kind, weight in active.items()
-        }
-        too_large = [
-            kind for kind, count in required.items()
-            if len(eligible[eligible["نوع دارایی"] == kind]) < count
-        ]
-        if not too_large and sum(required.values()) <= max_funds:
-            break
-        removed = min(too_large, key=active.get) if too_large else min(active, key=active.get)
-        removed_weight = float(active.pop(removed))
-        if redistribute_missing:
-            _redistribute_by_risk(active, removed_weight, eligible, targets, max_group_weight)
+    # سقف پنج صندوق رعایت می‌شود و گروه‌های کم‌وزن‌تر حذف می‌شوند.
+    while sum(counts.values()) > max_funds:
+        removed = min(counts, key=lambda kind: weights[kind])
+        counts.pop(removed)
+        weights.pop(removed)
         if removed not in missing:
             missing.append(removed)
 
-    if len(active) < 2:
-        missing.extend(kind for kind in active if kind not in missing)
-        return pd.DataFrame(), missing
-
-    total_target = sum(active.values()) if redistribute_missing else 100.0
-    group_weights = {
-        kind: (weight * 100 / total_target if redistribute_missing else weight)
-        for kind, weight in active.items()
-    }
-    if len(group_weights) == 1:
-        only_kind = next(iter(group_weights))
-        group_cap = 50.0 if len(eligible[eligible["نوع دارایی"] == only_kind]) == 2 else 40.0
-    else:
-        group_cap = 50.0 if redistribute_missing and len(group_weights) == 2 and all(
-            weight <= 50 for weight in group_weights.values()
-        ) else 40.0
-    counts = {
-        kind: max(1, int(math.ceil(weight / group_cap)))
-        for kind, weight in group_weights.items()
-    }
-
-    # ظرفیت خالی فقط برای تنوع‌بخشی به گروه‌های بزرگ و صندوق‌های هم‌امتیاز استفاده می‌شود.
-    slots = max_funds - sum(counts.values())
-    optional = []
-    for kind, weight in group_weights.items():
-        group = eligible[eligible["نوع دارایی"] == kind].sort_values(
-            ["امتیاز", "پوشش داده ٪"], ascending=[False, False]
-        )
-        if counts[kind] == 1 and weight >= 20 and len(group) >= 2:
-            gap = float(group.iloc[0]["امتیاز"] - group.iloc[1]["امتیاز"])
-            if gap <= 15:
-                optional.append(kind)
-    for kind in optional:
-        if slots <= 0:
-            break
-        counts[kind] += 1
-        slots -= 1
-
-    # سقف هر صندوق ۴۰٪ است. فقط در سبد دوصندوقیِ بازتوزیع‌شده، سقف ۵۰٪ مجاز است.
-    cap = 50.0 if redistribute_missing and sum(counts.values()) == 2 else 40.0
     picks = []
-    for kind, group_weight in group_weights.items():
+    for kind, group_weight in weights.items():
         group = eligible[eligible["نوع دارایی"] == kind].sort_values(
             ["امتیاز", "پوشش داده ٪"], ascending=[False, False]
         ).head(counts[kind])
-        if len(group) < counts[kind]:
-            continue
         fund_weights = _allocate_with_cap(
             group["امتیاز"].clip(lower=0).set_axis(group["id"].astype(int)),
-            total_weight=group_weight,
-            cap=cap,
+            total_weight=group_weight, cap=40.0,
         )
         for _, fund in group.iterrows():
             fund_id = int(fund["id"])
-            picks.append({
-                "id": fund_id, "symbol": fund.get("symbol"), "name": fund["name"],
-                "category_name": fund.get("category_name"), "نوع دارایی": kind,
-                "امتیاز": float(fund["امتیاز"]),
-                "پوشش داده ٪": float(fund["پوشش داده ٪"]),
-                "سهم پیشنهادی ٪": float(fund_weights.loc[fund_id]),
-            })
-
+            weight = float(fund_weights.loc[fund_id])
+            if weight > 0:
+                picks.append({
+                    "id": fund_id, "symbol": fund.get("symbol"), "name": fund["name"],
+                    "category_name": fund.get("category_name"), "نوع دارایی": kind,
+                    "امتیاز": float(fund["امتیاز"]),
+                    "پوشش داده ٪": float(fund["پوشش داده ٪"]),
+                    "سهم پیشنهادی ٪": weight,
+                })
     result = pd.DataFrame(picks)
     if result.empty:
         return result, missing
-    result = result[result["سهم پیشنهادی ٪"] > 0].sort_values(
-        "سهم پیشنهادی ٪", ascending=False
-    ).reset_index(drop=True)
-    return result, missing
+    return result.sort_values("سهم پیشنهادی ٪", ascending=False).reset_index(drop=True), missing
+
 
 def score_breakdown(scored, fund_id):
     """امتیاز معیارها و سهم وزنی آن‌ها را دقیقاً از خروجی مدل می‌سازد."""
@@ -299,8 +185,8 @@ def score_breakdown(scored, fund_id):
     return pd.DataFrame(rows)
 
 
-def exclusion_report(scored, portfolio, targets, min_coverage=35, min_score=50, max_funds=5, min_weight=0.01, exclude_sector=False, conservative=False, redistribute_missing=True):
-    """علت کنارماندن گروه‌ها و تک‌تک صندوق‌ها را بر اساس قواعد واقعی انتخاب توضیح می‌دهد."""
+def exclusion_report(scored, portfolio, targets, min_coverage=35, min_score=50, max_funds=5, min_weight=0.01, exclude_sector=False, conservative=False, redistribute_missing=False):
+    """دلیل ورود یا کنارماندن گروه‌ها و صندوق‌ها را با قواعد ساخت سبد هماهنگ می‌کند."""
     data = scored.copy()
     coverage = pd.to_numeric(data["پوشش داده ٪"], errors="coerce")
     score = pd.to_numeric(data["امتیاز"], errors="coerce")
@@ -311,90 +197,43 @@ def exclusion_report(scored, portfolio, targets, min_coverage=35, min_score=50, 
         stock = pd.to_numeric(eligible.get("stock_pct", pd.Series(index=eligible.index, dtype=float)), errors="coerce")
         risky_mixed = (eligible["نوع دارایی"] == "مختلط") & (stock.isna() | (stock > 25))
         eligible = eligible[~risky_mixed].copy()
+
     raw_counts = data["نوع دارایی"].value_counts().to_dict()
     eligible_counts = eligible["نوع دارایی"].value_counts().to_dict()
     low_score_counts = data[(coverage >= min_coverage) & score.notna() & (score < min_score)]["نوع دارایی"].value_counts().to_dict()
-    active = {
-        name: float(weight) for name, weight in targets.items()
-        if name in eligible_counts and weight >= min_weight
-    }
-    missing = [name for name, weight in targets.items() if weight > 0 and name not in active]
-    max_group_weight = 80.0 if conservative else 70.0
-    _cap_group_weights(active, eligible, targets, max_group_weight)
-    if redistribute_missing:
-        _redistribute_by_risk(active, sum(float(targets[k]) for k in missing), eligible, targets, max_group_weight)
+    selected_counts = portfolio["نوع دارایی"].value_counts().to_dict() if not portfolio.empty else {}
+    selected_ids = set(pd.to_numeric(portfolio["id"], errors="coerce").dropna().astype(int)) if not portfolio.empty else set()
+    selected_groups = set(selected_counts)
     group_reasons = {}
-
-    # همان محدودیت‌های تابع ساخت سبد را مرحله‌به‌مرحله اعمال می‌کنیم.
-    while len(active) >= 2:
-        total_target = sum(active.values())
-        cap = 50.0 if len(active) == 2 and all(
-            weight * 100 / total_target <= 50 for weight in active.values()
-        ) else 40.0
-        required = {
-            kind: max(1, int(math.ceil((weight / total_target * 100) / cap)))
-            for kind, weight in active.items()
-        }
-        too_large = [
-            kind for kind, count in required.items()
-            if eligible_counts.get(kind, 0) < count
-        ]
-        if not too_large and sum(required.values()) <= max_funds:
-            break
-        if too_large:
-            removed = min(too_large, key=active.get)
-            group_reasons[removed] = (
-                f"برای پوشش وزن هدف این گروه با سقف {cap:.0f}٪، "
-                f"حداقل {required[removed]} صندوق لازم بود، اما فقط "
-                f"{eligible_counts.get(removed, 0)} صندوق واجد شرایط وجود داشت."
-            )
+    for kind, target in targets.items():
+        if float(target) < min_weight or kind in selected_groups or eligible_counts.get(kind, 0) == 0:
+            continue
+        if len(portfolio) >= max_funds:
+            group_reasons[kind] = "ظرفیت پنج صندوق تکمیل شده و این گروه نسبت به گروه‌های منتخب وزن هدف کمتری داشته است."
+        elif eligible_counts[kind] * 40 < float(target):
+            group_reasons[kind] = "ظرفیت صندوق‌های واجد شرایط برای پوشش وزن هدف کافی نبود؛ کمبود به گروه پرریسک‌تر منتقل نشد."
         else:
-            removed = min(active, key=active.get)
-            group_reasons[removed] = (
-                f"با حفظ این گروه، تعداد صندوق‌های لازم از سقف {max_funds} صندوق بیشتر می‌شد؛ "
-                "بنابراین گروه با وزن هدف کوچک‌تر کنار گذاشته شد."
-            )
-        removed_weight = float(active.pop(removed))
-        if redistribute_missing:
-            _redistribute_by_risk(active, removed_weight, eligible, targets, max_group_weight)
-
-    if len(active) < 2:
-        for kind in active:
-            group_reasons[kind] = (
-                "پس از اعمال حداقل کیفیت و محدودیت تمرکز، کمتر از دو گروه مستقل باقی ماند؛ "
-                "برای جلوگیری از تمرکز، سبد متنوع تشکیل نشد."
-            )
-        active.clear()
-
-    selected_ids = set()
-    selected_counts = {}
-    if not portfolio.empty:
-        selected_ids = set(pd.to_numeric(portfolio["id"], errors="coerce").dropna().astype(int))
-        selected_counts = portfolio["نوع دارایی"].value_counts().to_dict()
+            group_reasons[kind] = "این گروه به‌دلیل محدودیت تعداد صندوق‌ها و اولویت وزن هدف انتخاب نشد."
 
     category_rows = []
     for kind, target in targets.items():
         raw_count = int(raw_counts.get(kind, 0))
         eligible_count = int(eligible_counts.get(kind, 0))
-        if target <= 0:
-            reason = "در ترکیب هدف این سطح ریسک، وزنی برای این گروه تعیین نشده است."
+        if float(target) < min_weight:
+            reason = "وزن هدف این گروه کمتر از حداقل قابل تخصیص است."
         elif raw_count == 0:
             reason = "در داده‌های فعلی هیچ صندوقی به این گروه تحلیلی طبقه‌بندی نشده است."
         elif eligible_count == 0:
             low_coverage = int((data["نوع دارایی"].eq(kind) & (coverage < min_coverage)).sum())
             no_score = int((data["نوع دارایی"].eq(kind) & score.isna()).sum())
-            low_quality = int(low_score_counts.get(kind, 0))
-            reason = (
-                f"صندوق واجد شرایطی باقی نماند. {low_coverage} صندوق پوشش داده کمتر از "
-                f"{min_coverage}٪ دارند، {no_score} صندوق امتیاز معتبر ندارند و "
-                f"{low_quality} صندوق امتیاز کمتر از حداقل {min_score} گرفته‌اند."
-            )
+            reason = (f"صندوق واجد شرایطی باقی نماند. {low_coverage} صندوق پوشش کمتر از {min_coverage}٪ دارند، "
+                      f"{no_score} صندوق امتیاز معتبر ندارند و {int(low_score_counts.get(kind, 0))} صندوق امتیاز کمتر از {min_score} گرفته‌اند.")
         elif kind in group_reasons:
             reason = group_reasons[kind]
-        elif kind not in active:
-            reason = "این گروه در ترکیب هدف یا ظرفیت نهایی سبد قرار نگرفت."
+        elif kind in selected_groups:
+            reason = "این گروه با حفظ وزن هدف و سقف ۴۰٪ هر صندوق وارد سبد شده است."
         else:
-            reason = "این گروه وارد سبد شده است."
+            reason = "این گروه در ظرفیت نهایی سبد جا نگرفت."
         category_rows.append({
             "گروه دارایی": kind, "وزن هدف اولیه ٪": round(float(target), 2),
             "تعداد صندوق‌ها": raw_count, "واجد شرایط": eligible_count,
@@ -402,12 +241,10 @@ def exclusion_report(scored, portfolio, targets, min_coverage=35, min_score=50, 
             "منتخب": int(selected_counts.get(kind, 0)), "دلیل وضعیت": reason,
         })
 
-    selected = data[data["id"].isin(selected_ids)]
     excluded_rows = []
     for _, row in data[~data["id"].isin(selected_ids)].iterrows():
         kind = row["نوع دارایی"]
-        cov = pd.to_numeric(row.get("پوشش داده ٪"), errors="coerce")
-        val = pd.to_numeric(row.get("امتیاز"), errors="coerce")
+        cov, val = pd.to_numeric(row.get("پوشش داده ٪"), errors="coerce"), pd.to_numeric(row.get("امتیاز"), errors="coerce")
         target = float(targets.get(kind, 0))
         stock_pct = pd.to_numeric(row.get("stock_pct"), errors="coerce")
         if exclude_sector and _is_sector_fund(row):
@@ -419,23 +256,19 @@ def exclusion_report(scored, portfolio, targets, min_coverage=35, min_score=50, 
         elif val < min_score:
             reason = f"امتیاز {val:.1f} کمتر از حداقل کیفیت {min_score} است و وارد سبد نمی‌شود."
         elif conservative and kind == "مختلط" and (pd.isna(stock_pct) or stock_pct > 25):
-            reason = "ترکیب دارایی صندوق مختلط نامشخص است یا سهم سهام آن بیش از ۲۵٪ است، بنابراین برای سبد محافظه‌کار انتخاب نمی‌شود."
-        elif target <= 0:
-            reason = "برای این گروه در ترکیب هدف این سطح ریسک وزن در نظر گرفته نشده است."
+            reason = "ترکیب دارایی صندوق مختلط نامشخص است یا سهم سهام آن بیش از ۲۵٪ است."
+        elif target < min_weight:
+            reason = "وزن هدف این گروه برای این شخصیت سرمایه‌گذاری ناچیز است."
         elif kind in group_reasons:
             reason = group_reasons[kind]
-        elif kind in active:
-            reason = (
-                f"در گروه {kind}، صندوق‌های منتخب امتیاز و/یا پوشش داده بالاتری داشتند "
-                "و ظرفیت سبد حداکثر ۵ صندوق است."
-            )
+        elif kind in selected_groups:
+            reason = "صندوق‌های منتخب همین گروه امتیاز یا پوشش داده بالاتری داشته‌اند و ظرفیت سبد محدود است."
         else:
-            reason = "این گروه پس از اعمال محدودیت‌های ترکیب و تمرکز وارد سبد نهایی نشد."
+            reason = "این گروه در ترکیب هدف یا ظرفیت پنج‌صندوقی سبد قرار نگرفت."
         excluded_rows.append({
-            "نماد": row.get("symbol"), "نام صندوق": row.get("name"),
-            "گروه تحلیلی": kind, "امتیاز": round(float(val), 2) if pd.notna(val) else None,
+            "نماد": row.get("symbol"), "نام صندوق": row.get("name"), "گروه تحلیلی": kind,
+            "امتیاز": round(float(val), 2) if pd.notna(val) else None,
             "پوشش داده ٪": round(float(cov), 1) if pd.notna(cov) else None,
             "دلیل انتخاب‌نشدن": reason,
         })
-
     return pd.DataFrame(category_rows), pd.DataFrame(excluded_rows)
