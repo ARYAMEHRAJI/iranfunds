@@ -277,13 +277,15 @@ def show_bar(data, x, y, title, color=None, horizontal=False):
 @st.fragment
 def portfolio_score_panel(portfolio, scored):
     st.subheader("بررسی امتیاز معیارهای هر صندوق")
-    chosen = st.selectbox(
-        "صندوق مورد بررسی", portfolio["id"].tolist(),
-        format_func=lambda fund_id: portfolio.loc[
-            portfolio["id"] == fund_id, "name"
-        ].iloc[0],
-        key="portfolio_score_fund",
-    )
+    with st.form("portfolio_score_form"):
+        chosen = st.selectbox(
+            "صندوق مورد بررسی", portfolio["id"].tolist(),
+            format_func=lambda fund_id: portfolio.loc[
+                portfolio["id"] == fund_id, "name"
+            ].iloc[0],
+            key="portfolio_score_fund",
+        )
+        st.form_submit_button("نمایش امتیاز معیارها", type="primary")
     details = score_breakdown(scored, int(chosen))
     if details.empty:
         st.warning("برای این صندوق داده کافی جهت نمایش جزئیات امتیاز وجود ندارد.")
@@ -303,11 +305,20 @@ def portfolio_score_panel(portfolio, scored):
         yaxis={"categoryorder": "total ascending"},
         margin=dict(l=20, r=20, t=55, b=25),
     )
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False, "responsive": True})
+    st.dataframe(
+        details[["معیار", "امتیاز معیار از ۱۰۰", "وزن معیار ٪", "سهم در امتیاز نهایی"]]
+        .rename(columns={
+            "امتیاز معیار از ۱۰۰": "امتیاز از ۱۰۰",
+            "وزن معیار ٪": "وزن اولیه ٪",
+            "سهم در امتیاز نهایی": "سهم نهایی",
+        }).round(2),
+        hide_index=True, use_container_width=True,
+    )
     final_score = scored.loc[scored["id"] == chosen, "امتیاز"].iloc[0]
     st.caption(
-        f"مجموع سهم‌های وزنی معیارهای موجود، امتیاز نهایی {final_score:.1f} از ۱۰۰ را می‌سازد. "
-        "معیار فاقد داده از محاسبه حذف می‌شود و وزن معیارهای موجود متناسب‌سازی می‌شود."
+        f"امتیاز نهایی این صندوق {final_score:.1f} از ۱۰۰ است. "
+        "وزن معیارهای فاقد داده حذف و وزن معیارهای موجود متناسب‌سازی شده است."
     )
 
 
@@ -408,6 +419,45 @@ h2, h3 { color:#1d3b5b !important; font-weight:700 !important; }
     border:0 !important; color:#fff !important;
 }
 hr { border-color:#dfe7ef !important; }
+/* طراحی یکپارچه‌تر داشبورد و کنترل‌ها */
+[data-testid="stAppViewContainer"] {
+    background: radial-gradient(circle at 8% 2%, #e8f1f8 0, transparent 26%), #f4f7fb !important;
+}
+[data-testid="stMainBlockContainer"] { max-width: 1320px !important; }
+.st-key-main_menu {
+    background:#fff; border:1px solid #dce6ef; border-radius:16px;
+    padding:10px 14px; margin:4px 0 24px;
+    box-shadow:0 6px 20px rgba(20,48,78,.045);
+}
+.st-key-main_menu [role="radiogroup"] { justify-content:space-between; }
+.st-key-main_menu [role="radio"] {
+    border:1px solid transparent !important; border-radius:11px !important;
+    padding:10px 16px !important; background:#f4f7fa !important;
+    font-weight:700 !important; min-height:42px;
+}
+.st-key-main_menu [role="radio"][aria-checked="true"] {
+    background:#173f60 !important; color:#fff !important;
+    border-color:#173f60 !important; box-shadow:0 4px 10px rgba(23,63,96,.18);
+}
+[data-testid="stVerticalBlockBorderWrapper"] {
+    border-color:#dce5ef !important; border-radius:18px !important;
+    box-shadow:0 7px 22px rgba(20,48,78,.045) !important;
+}
+[data-testid="stPlotlyChart"] {
+    border-radius:18px !important; border-color:#e1e9f1 !important;
+    box-shadow:0 5px 16px rgba(20,48,78,.035);
+}
+[data-testid="stDataFrame"] {
+    border:1px solid #e1e9f1; border-radius:14px; overflow:hidden;
+}
+[data-testid="stFormSubmitButton"] button {
+    background:#e9f2f7 !important; color:#164565 !important;
+    border:1px solid #cbdce8 !important;
+}
+[data-testid="stFormSubmitButton"] button:hover {
+    background:#dcecf4 !important; border-color:#8fb4c9 !important;
+}
+[data-testid="stCaptionContainer"] p { color:#66788b !important; line-height:1.9 !important; }
 @media (max-width: 700px) {
     [data-testid="stHorizontalBlock"] { flex-wrap:wrap !important; }
     [data-testid="stHorizontalBlock"] > div {
@@ -432,7 +482,7 @@ if funds.empty:
 history = load_history()
 menu = st.radio("بخش موردنظر", [
     "معرفی سبد سرمایه‌گذاری", "مقایسه صندوق‌ها", "مشاهده تک‌صندوق"
-], horizontal=True, label_visibility="collapsed")
+], horizontal=True, label_visibility="collapsed", key="main_menu")
 st.caption(f"📊 {len(funds):,} صندوق در پایگاه داده")
 
 if menu == "معرفی سبد سرمایه‌گذاری":
@@ -530,7 +580,7 @@ if menu == "معرفی سبد سرمایه‌گذاری":
                     db.execute("PRAGMA foreign_keys=ON")
                     profile_id = db.execute(
                         "INSERT INTO investor_profiles (risk_level, investment_amount) VALUES (?, ?)",
-                        (RISK_KEYS[risk_level], amount * 10 or None)).lastrowid
+                        (RISK_KEYS[risk_level], amount or None)).lastrowid
                     rec_id = db.execute(
                         "INSERT INTO recommendations (profile_id) VALUES (?)",
                         (profile_id,)).lastrowid
@@ -569,16 +619,21 @@ if menu == "معرفی سبد سرمایه‌گذاری":
             st.success(result["save_message"]) if "ذخیره شد" in result["save_message"] else st.warning(result["save_message"])
             st.metric("تعداد صندوق‌های پیشنهادی", len(portfolio))
             st.dataframe(portfolio, hide_index=True, use_container_width=True)
-            st.plotly_chart(
-                px.bar(portfolio, x="symbol", y="امتیاز", color="نوع دارایی",
-                       text_auto=".1f", title="امتیاز صندوق‌های منتخب از ۱۰۰"),
-                use_container_width=True,
+            portfolio = portfolio.copy()
+            portfolio["عنوان صندوق"] = portfolio["symbol"].fillna(portfolio["name"])
+            score_fig = px.bar(
+                portfolio, x="عنوان صندوق", y="امتیاز", color="نوع دارایی",
+                text_auto=".1f", title="امتیاز صندوق‌های منتخب از ۱۰۰"
             )
-            st.plotly_chart(
-                px.pie(portfolio, names="symbol", values="سهم پیشنهادی ٪",
-                       hole=0.58, title="وزن صندوق‌ها در سبد پیشنهادی"),
-                use_container_width=True,
+            score_fig.update_layout(template="iranfunds", height=360, margin=dict(l=20, r=20, t=55, b=35))
+            st.plotly_chart(score_fig, use_container_width=True, config={"displayModeBar": False, "responsive": True})
+            weight_fig = px.pie(
+                portfolio, names="عنوان صندوق", values="سهم پیشنهادی ٪",
+                hole=0.62, title="وزن هر صندوق در سبد پیشنهادی"
             )
+            weight_fig.update_traces(textposition="inside", textinfo="label+percent")
+            weight_fig.update_layout(template="iranfunds", height=390, margin=dict(l=15, r=15, t=55, b=20))
+            st.plotly_chart(weight_fig, use_container_width=True, config={"displayModeBar": False, "responsive": True})
             actual_targets = portfolio.groupby("نوع دارایی")["سهم پیشنهادی ٪"].sum().reset_index()
             st.plotly_chart(
                 px.pie(actual_targets, names="نوع دارایی", values="سهم پیشنهادی ٪",
@@ -587,11 +642,12 @@ if menu == "معرفی سبد سرمایه‌گذاری":
             )
             portfolio_score_panel(portfolio, scored)
             if missing:
-                st.warning(
-                    "برای این گروه‌ها صندوق با پوشش داده کافی پیدا نشد و وزن آن‌ها بین گروه‌های موجود بازتوزیع شد: "
+                st.info(
+                    "این گروه‌ها به دلیل نبود صندوق واجد شرایط یا وزن هدف کمتر از ۸٪، "
+                    "به‌صورت مستقل وارد سبد نشده‌اند و وزن آن‌ها بین گروه‌های منتخب بازتوزیع شده است: "
                     + "، ".join(missing)
                 )
-            st.caption("حداکثر شش صندوق، از هر گروه یک صندوق برتر. حداقل پوشش داده برای ورود به پیشنهاد ۳۵٪ است.")
+            st.caption("سبد حداکثر ۵ صندوق دارد. برای جلوگیری از سهم‌های ناچیز، گروه‌های با وزن کمتر از ۸٪ جداگانه انتخاب نمی‌شوند. حداقل پوشش داده هر صندوق ۳۵٪ است.")
         st.caption("امتیازها نسبی و آزمایشی‌اند و تضمین‌کننده بازده آینده نیستند.")
 
 
