@@ -21,14 +21,15 @@ def classify_fund(row):
     category = str(row.get("category_name") or "").strip().lower()
     name = str(row.get("name") or "").strip().lower()
     label = f"{category} {name}"
+    tokens = label.replace("،", " ").split()
 
     # فقط نشانه‌های مشخص پروژه‌ای را ملاک قرار می‌دهیم؛ «برق» به‌تنهایی
     # کافی نیست، چون صندوق‌های سهامی صنعت برق هم وجود دارند.
-    if any(word in label for word in ["پروژه", "خورشیدی", "انرژی تجدیدپذیر"]):
+    if any(token.startswith(("پروژه", "خورشیدی")) for token in tokens) or "انرژی تجدیدپذیر" in label:
         return "پروژه‌ای"
-    if any(word in label for word in ["نقره", "silver"]):
+    if any(token.startswith(("نقره", "silver")) for token in tokens):
         return "نقره"
-    if any(word in label for word in ["طلا", "سکه", "gold"]):
+    if any(token.startswith(("طلا", "سکه", "gold")) for token in tokens):
         return "طلا"
     if any(word in category for word in ["کالایی", "کالا", "commodity"]):
         return "سایر کالایی"
