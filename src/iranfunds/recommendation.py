@@ -147,6 +147,7 @@ def make_portfolio(scored, targets, min_coverage=35, min_score=50, max_funds=5, 
             missing.append(removed)
 
     if len(active) < 2:
+        missing.extend(kind for kind in active if kind not in missing)
         return pd.DataFrame(), missing
 
     total_target = sum(active.values()) if redistribute_missing else 100.0
@@ -301,6 +302,14 @@ def exclusion_report(scored, portfolio, targets, min_coverage=35, min_score=50, 
             )
         active.pop(removed)
 
+    if len(active) < 2:
+        for kind in active:
+            group_reasons[kind] = (
+                "پس از اعمال حداقل کیفیت و محدودیت تمرکز، کمتر از دو گروه مستقل باقی ماند؛ "
+                "برای جلوگیری از تمرکز، سبد متنوع تشکیل نشد."
+            )
+        active.clear()
+
     selected_ids = set()
     selected_counts = {}
     if not portfolio.empty:
@@ -333,6 +342,7 @@ def exclusion_report(scored, portfolio, targets, min_coverage=35, min_score=50, 
         category_rows.append({
             "گروه دارایی": kind, "وزن هدف اولیه ٪": round(float(target), 2),
             "تعداد صندوق‌ها": raw_count, "واجد شرایط": eligible_count,
+            "ردشده به‌دلیل امتیاز پایین": int(low_score_counts.get(kind, 0)),
             "منتخب": int(selected_counts.get(kind, 0)), "دلیل وضعیت": reason,
         })
 
