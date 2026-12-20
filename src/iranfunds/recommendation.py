@@ -101,7 +101,7 @@ def make_portfolio(scored, targets, min_coverage=35, max_funds=5, min_weight=8):
     # فقط گروه‌هایی می‌مانند که تعداد صندوق کافی برای رعایت سقف تمرکز دارند.
     while len(active) >= 2:
         total_target = sum(active.values())
-        cap = 50.0 if len(active) == 2 else 40.0
+        cap = 50.0 if len(active) == 2 and all(weight * 100 / total_target <= 50 for weight in active.values()) else 40.0
         required = {
             kind: max(1, int(math.ceil((weight / total_target * 100) / cap)))
             for kind, weight in active.items()
@@ -124,7 +124,7 @@ def make_portfolio(scored, targets, min_coverage=35, max_funds=5, min_weight=8):
 
     total_target = sum(active.values())
     group_weights = {kind: weight * 100 / total_target for kind, weight in active.items()}
-    cap = 50.0 if len(active) == 2 else 40.0
+    cap = 50.0 if len(active) == 2 and all(weight <= 50 for weight in group_weights.values()) else 40.0
     counts = {
         kind: max(1, int(math.ceil(weight / cap)))
         for kind, weight in group_weights.items()
@@ -141,12 +141,13 @@ def make_portfolio(scored, targets, min_coverage=35, max_funds=5, min_weight=8):
             gap = float(group.iloc[0]["امتیاز"] - group.iloc[1]["امتیاز"])
             if gap <= 15:
                 optional.append(kind)
-    for kind in optional:
+    for kind in optional if sum(counts.values()) > 2 else []:
         if slots <= 0:
             break
         counts[kind] += 1
         slots -= 1
 
+    cap = 50.0 if sum(counts.values()) == 2 else 40.0
     picks = []
     for kind, group_weight in group_weights.items():
         group = eligible[eligible["نوع دارایی"] == kind].sort_values(
