@@ -112,8 +112,9 @@ def make_portfolio(scored, targets, min_coverage=35, max_funds=5, min_weight=8):
         ]
         if not too_large and sum(required.values()) <= max_funds:
             break
-        # حذف کوچک‌ترین گروه کم‌پوشش‌تر از شکستن سقف ریسک بهتر است.
-        removed = min(active, key=active.get)
+        # اگر یک گروه صندوق کافی برای رعایت سقف ندارد، همان گروه حذف می‌شود.
+        # در غیر این صورت کوچک‌ترین گروه برای جا شدن در سقف تعداد حذف می‌شود.
+        removed = min(too_large, key=active.get) if too_large else min(active, key=active.get)
         active.pop(removed)
         if removed not in missing:
             missing.append(removed)
