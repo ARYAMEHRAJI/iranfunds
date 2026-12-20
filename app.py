@@ -674,7 +674,9 @@ if menu == "معرفی سبد سرمایه‌گذاری":
             for _, item in portfolio.iterrows():
                 details = score_breakdown(scored, int(item["id"]))
                 if not details.empty:
-                    details.insert(0, "صندوق", item["name"])
+                    label = str(item.get("symbol") or "").strip() or "نماد ثبت نشده"
+                    details.insert(0, "صندوق", label)
+                    details.insert(1, "نام کامل صندوق", item["name"])
                     all_details.append(details)
             if all_details:
                 comparison = pd.concat(all_details, ignore_index=True)
@@ -687,14 +689,14 @@ if menu == "معرفی سبد سرمایه‌گذاری":
                 fig.update_xaxes(tickangle=-25)
                 st.plotly_chart(fig, use_container_width=True)
                 st.dataframe(
-                    comparison[["صندوق", "معیار", "امتیاز معیار از ۱۰۰", "وزن معیار ٪", "سهم در امتیاز نهایی"]].round(2),
+                    comparison[["صندوق", "نام کامل صندوق", "معیار", "امتیاز معیار از ۱۰۰", "وزن معیار ٪", "سهم در امتیاز نهایی"]].round(2),
                     hide_index=True, use_container_width=True
                 )
-                st.caption("امتیاز معیار از ۱۰۰، وزن معیار در مدل و سهم واقعی آن در امتیاز نهایی در جدول آمده است.")
+                st.caption("امتیاز هر معیار به‌صورت نسبی در گروه دارایی همان صندوق محاسبه شده است. به‌دلیل تفاوت گروه‌ها، مقایسه مستقیم امتیاز نهایی صندوق‌های طلا و سهامی به معنی مقایسه هم‌جنس نیست.")
 
             if missing:
                 st.warning("گروه‌های فاقد صندوق واجد شرایط یا دارای وزن هدف کمتر از حد انتخاب مستقل: " + "، ".join(missing) + ". وزن آن‌ها میان گروه‌های منتخب بازتوزیع شده است.")
-            st.caption("سبد حداکثر ۵ صندوق دارد. حداقل پوشش داده هر صندوق ۳۵٪ است.")
+            st.caption("سبد حداکثر ۵ صندوق دارد. حداقل پوشش داده هر صندوق ۳۵٪ است. امتیاز هر صندوق نسبت به صندوق‌های هم‌گروه محاسبه می‌شود، نه کل ۳۸۲ صندوق.")
         st.caption("امتیازها نسبی و آزمایشی‌اند و تضمین‌کننده بازده آینده نیستند.")
 
 
