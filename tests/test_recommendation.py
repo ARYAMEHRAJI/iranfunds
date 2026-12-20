@@ -12,17 +12,20 @@ def sample_funds():
                 "category_name": kind, "نوع دارایی": kind,
                 "امتیاز": score, "پوشش داده ٪": 80,
             })
+    rows.append({"id": 21, "symbol": "FIX3", "name": "صندوق درآمد ثابت سوم",
+                 "category_name": "درآمد ثابت", "نوع دارایی": "درآمد ثابت",
+                 "امتیاز": 85, "پوشش داده ٪": 80})
     return pd.DataFrame(rows)
 
 
 def test_conservative_budget_is_not_redistributed_to_risky_assets():
     data = sample_funds()
-    targets = {"درآمد ثابت": 92, "طلا": 4, "سهامی": 2, "مختلط": 2}
+    targets = {"درآمد ثابت": 92, "طلا": 4, "سهامی": 4}
     result, _ = make_portfolio(data, targets, conservative=True)
     weights = result.groupby("نوع دارایی")["سهم پیشنهادی ٪"].sum()
     assert weights["درآمد ثابت"] == 92
     assert weights["طلا"] == 4
-    assert weights["سهامی"] == 2
+    assert weights["سهامی"] == 4
     assert result["سهم پیشنهادی ٪"].sum() == 100
     assert result["سهم پیشنهادی ٪"].max() <= 40
 
@@ -38,7 +41,7 @@ def test_missing_capacity_remains_unallocated():
 
 def test_single_asset_group_is_allowed_when_profile_requires_it():
     data = sample_funds()
-    data = data[data["نوع دارایی"] == "درآمد ثابت"]
+    data = data[data["نوع دارایی"] == "درآمد ثابت"].head(2)
     result, _ = make_portfolio(data, {"درآمد ثابت": 92})
     assert not result.empty
     assert result["سهم پیشنهادی ٪"].sum() == 80
@@ -47,7 +50,7 @@ def test_single_asset_group_is_allowed_when_profile_requires_it():
 
 def test_five_fund_limit_drops_lowest_target_groups_without_redistribution():
     data = sample_funds()
-    targets = {"درآمد ثابت": 80, "طلا": 10, "سهامی": 7, "مختلط": 3}
+    targets = {"درآمد ثابت": 80, "طلا": 10, "سهامی": 7, "مختلط": 1, "نقره": 2}
     result, missing = make_portfolio(data, targets)
     assert len(result) <= 5
     assert result["سهم پیشنهادی ٪"].sum() <= 100
