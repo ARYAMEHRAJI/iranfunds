@@ -221,11 +221,11 @@ def test_low_score_fund_is_excluded_and_its_group_weight_is_redistributed():
     data = pd.DataFrame([
         {"id": 1, "symbol": "FIX", "name": "درآمد ثابت", "category_name": "درآمد ثابت",
          "نوع دارایی": "درآمد ثابت", "امتیاز": 80, "پوشش داده ٪": 80},
-        {"id": 3, "symbol": "FIX2", "name": "درآمد ثابت دوم", "category_name": "درآمد ثابت",
+        {"id": 4, "symbol": "FIX2", "name": "درآمد ثابت دوم", "category_name": "درآمد ثابت",
          "نوع دارایی": "درآمد ثابت", "امتیاز": 78, "پوشش داده ٪": 80},
         {"id": 2, "symbol": "GOLD", "name": "طلا", "category_name": "طلا",
          "نوع دارایی": "طلا", "امتیاز": 75, "پوشش داده ٪": 80},
-        {"id": 3, "symbol": "MIX", "name": "مختلط ضعیف", "category_name": "مختلط",
+        {"id": 5, "symbol": "MIX", "name": "مختلط ضعیف", "category_name": "مختلط",
          "نوع دارایی": "مختلط", "امتیاز": 47, "پوشش داده ٪": 80},
     ])
     targets = {"درآمد ثابت": 40, "طلا": 40, "مختلط": 20}
