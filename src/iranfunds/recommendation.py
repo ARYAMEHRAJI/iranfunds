@@ -232,18 +232,21 @@ def score_breakdown(scored, fund_id):
     return pd.DataFrame(rows)
 
 
-def exclusion_report(scored, portfolio, targets, min_coverage=35, min_score=50, max_funds=5, min_weight=0.01, exclude_sector=False, conservative=False, redistribute_missing=False):
+def exclusion_report(scored, portfolio, targets, min_coverage=35, min_score=50, max_funds=5, min_weight=0.01, exclude_sector=False, conservative=False, redistribute_missing=False, risk_level="متوسط", experienced=False, horizon=None):
     """دلیل ورود یا کنارماندن گروه‌ها و صندوق‌ها را با قواعد ساخت سبد هماهنگ می‌کند."""
     data = scored.copy()
     coverage = pd.to_numeric(data["پوشش داده ٪"], errors="coerce")
     score = pd.to_numeric(data["امتیاز"], errors="coerce")
     eligible = data[(coverage >= min_coverage) & (score >= min_score)].copy()
-    if exclude_sector:
-        eligible = eligible[~eligible.apply(_is_sector_fund, axis=1)].copy()
-    if conservative:
-        stock = pd.to_numeric(eligible.get("stock_pct", pd.Series(index=eligible.index, dtype=float)), errors="coerce")
-        risky_mixed = (eligible["نوع دارایی"] == "مختلط") & (stock.isna() | (stock > 25))
-        eligible = eligible[~risky_mixed].copy()
+    if "سبک صندوق" not in eligible:
+        eligible["سبک صندوق"] = eligible.apply(fund_strategy, axis=1)
+    eligible = eligible[~eligible["نوع دارایی"].isin(["مختلط", "نامشخص", "خصوصی", "پروژه‌ای", "بازارگردانی", "املاک و مستغلات"])].copy()
+    if exclude_sector or conservative:
+        eligible = eligible[eligible["سبک صندوق"] != "بخشی"].copy()
+    leverage_ok = (risk_level == "ریسک‌پذیر" and experienced
+                   and horizon in ["۱ تا ۳ سال", "بیش از ۳ سال"])
+    if not leverage_ok:
+        eligible = eligible[eligible["سبک صندوق"] != "اهرمـی"].copy()
 
     raw_counts = data["نوع دارایی"].value_counts().to_dict()
     eligible_counts = eligible["نوع دارایی"].value_counts().to_dict()
