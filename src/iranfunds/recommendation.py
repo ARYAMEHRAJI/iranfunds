@@ -90,12 +90,12 @@ def _allocate_with_cap(weights, total_weight, cap):
     return result
 
 
-def make_portfolio(scored, targets, min_coverage=35, max_funds=5, min_weight=0.01,
+def make_portfolio(scored, targets, min_coverage=35, min_score=50, max_funds=5, min_weight=0.01,
                    exclude_sector=False, conservative=False, redistribute_missing=True):
     """سبد را با سقف تمرکز می‌سازد و وزن گروه‌های فاقد گزینه را بازتوزیع می‌کند."""
     eligible = scored[
         (pd.to_numeric(scored["پوشش داده ٪"], errors="coerce") >= min_coverage)
-        & pd.to_numeric(scored["امتیاز"], errors="coerce").notna()
+        & (pd.to_numeric(scored["امتیاز"], errors="coerce") >= min_score)
     ].copy()
     eligible["امتیاز"] = pd.to_numeric(eligible["امتیاز"], errors="coerce")
     eligible["پوشش داده ٪"] = pd.to_numeric(eligible["پوشش داده ٪"], errors="coerce")
@@ -146,7 +146,7 @@ def make_portfolio(scored, targets, min_coverage=35, max_funds=5, min_weight=0.0
         if removed not in missing:
             missing.append(removed)
 
-    if not active:
+    if len(active) < 2:
         return pd.DataFrame(), missing
 
     total_target = sum(active.values()) if redistribute_missing else 100.0
@@ -249,12 +249,12 @@ def score_breakdown(scored, fund_id):
     return pd.DataFrame(rows)
 
 
-def exclusion_report(scored, portfolio, targets, min_coverage=35, max_funds=5, min_weight=0.01, exclude_sector=False, conservative=False):
+def exclusion_report(scored, portfolio, targets, min_coverage=35, min_score=50, max_funds=5, min_weight=0.01, exclude_sector=False, conservative=False):
     """علت کنارماندن گروه‌ها و تک‌تک صندوق‌ها را بر اساس قواعد واقعی انتخاب توضیح می‌دهد."""
     data = scored.copy()
     coverage = pd.to_numeric(data["پوشش داده ٪"], errors="coerce")
     score = pd.to_numeric(data["امتیاز"], errors="coerce")
-    eligible = data[(coverage >= min_coverage) & score.notna()].copy()
+    eligible = data[(coverage >= min_coverage) & (score >= min_score)].copy()
     if exclude_sector:
         eligible = eligible[~eligible.apply(_is_sector_fund, axis=1)].copy()
     if conservative:
@@ -263,6 +263,7 @@ def exclusion_report(scored, portfolio, targets, min_coverage=35, max_funds=5, m
         eligible = eligible[~risky_mixed].copy()
     raw_counts = data["نوع دارایی"].value_counts().to_dict()
     eligible_counts = eligible["نوع دارایی"].value_counts().to_dict()
+    low_score_counts = data[(coverage >= min_coverage) & score.notna() & (score < min_score)]["نوع دارایی"].value_counts().to_dict()
     active = {
         name: float(weight) for name, weight in targets.items()
         if name in eligible_counts and weight >= min_weight
@@ -271,8 +272,8 @@ def exclusion_report(scored, portfolio, targets, min_coverage=35, max_funds=5, m
 
     # همان محدودیت‌های تابع ساخت سبد را مرحله‌به‌مرحله اعمال می‌کنیم.
     while len(active) >= 2:
-        total_target = 100.0 if conservative else sum(active.values())
-        cap = 50.0 if not conservative and len(active) == 2 and all(
+        total_target = sum(active.values())
+        cap = 50.0 if len(active) == 2 and all(
             weight * 100 / total_target <= 50 for weight in active.values()
         ) else 40.0
         required = {
@@ -317,9 +318,11 @@ def exclusion_report(scored, portfolio, targets, min_coverage=35, max_funds=5, m
         elif eligible_count == 0:
             low_coverage = int((data["نوع دارایی"].eq(kind) & (coverage < min_coverage)).sum())
             no_score = int((data["نوع دارایی"].eq(kind) & score.isna()).sum())
+            low_quality = int(low_score_counts.get(kind, 0))
             reason = (
                 f"صندوق واجد شرایطی باقی نماند. {low_coverage} صندوق پوشش داده کمتر از "
-                f"{min_coverage}٪ دارند و {no_score} صندوق امتیاز معتبر ندارند."
+                f"{min_coverage}٪ دارند، {no_score} صندوق امتیاز معتبر ندارند و "
+                f"{low_quality} صندوق امتیاز کمتر از حداقل {min_score} گرفته‌اند."
             )
         elif kind in group_reasons:
             reason = group_reasons[kind]
@@ -347,6 +350,8 @@ def exclusion_report(scored, portfolio, targets, min_coverage=35, max_funds=5, m
             reason = f"پوشش داده {0 if pd.isna(cov) else cov:.0f}٪ است و به حداقل {min_coverage}٪ نمی‌رسد."
         elif pd.isna(val):
             reason = "امتیاز چندمعیاره به دلیل نبود داده معتبر کافی محاسبه نشده است."
+        elif val < min_score:
+            reason = f"امتیاز {val:.1f} کمتر از حداقل کیفیت {min_score} است و وارد سبد نمی‌شود."
         elif conservative and kind == "مختلط" and (pd.isna(stock_pct) or stock_pct > 25):
             reason = "ترکیب دارایی صندوق مختلط نامشخص است یا سهم سهام آن بیش از ۲۵٪ است، بنابراین برای سبد محافظه‌کار انتخاب نمی‌شود."
         elif target <= 0:
