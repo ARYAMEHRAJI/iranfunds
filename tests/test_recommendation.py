@@ -69,22 +69,15 @@ def test_fund_classification_handles_gold_and_leverage():
     assert classify_fund({"name": "پروژه برق خورشیدی", "category_name": "صندوق پروژه"}) == "پروژه‌ای"
 
 
-def test_conservative_profile_excludes_unknown_or_high_equity_mixed_funds():
+def test_mixed_funds_are_excluded_until_their_assets_are_decomposed():
     data = pd.DataFrame([
-        {"id": 1, "symbol": "FIX", "name": "درآمد ثابت", "category_name": "درآمد ثابت",
-         "نوع دارایی": "درآمد ثابت", "امتیاز": 90, "پوشش داده ٪": 80},
-        {"id": 2, "symbol": "MIX1", "name": "مختلط پرسهام", "category_name": "مختلط",
-         "نوع دارایی": "مختلط", "امتیاز": 99, "پوشش داده ٪": 80, "stock_pct": 45},
-        {"id": 3, "symbol": "MIX2", "name": "مختلط نامشخص", "category_name": "مختلط",
-         "نوع دارایی": "مختلط", "امتیاز": 98, "پوشش داده ٪": 80, "stock_pct": None},
-        {"id": 4, "symbol": "MIX3", "name": "مختلط کم‌سهام", "category_name": "مختلط",
-         "نوع دارایی": "مختلط", "امتیاز": 80, "پوشش داده ٪": 80, "stock_pct": 20},
+        {"id": 1, "symbol": "FIX1", "name": "درآمد ثابت یک", "category_name": "درآمد ثابت", "نوع دارایی": "درآمد ثابت", "امتیاز": 90, "پوشش داده ٪": 80},
+        {"id": 2, "symbol": "FIX2", "name": "درآمد ثابت دو", "category_name": "درآمد ثابت", "نوع دارایی": "درآمد ثابت", "امتیاز": 85, "پوشش داده ٪": 80},
+        {"id": 3, "symbol": "FIX3", "name": "درآمد ثابت سه", "category_name": "درآمد ثابت", "نوع دارایی": "درآمد ثابت", "امتیاز": 80, "پوشش داده ٪": 80},
+        {"id": 4, "symbol": "MIX", "name": "مختلط", "category_name": "مختلط", "نوع دارایی": "مختلط", "امتیاز": 99, "پوشش داده ٪": 80, "stock_pct": 20},
     ])
-    result, _ = make_portfolio(data, {"درآمد ثابت": 92, "مختلط": 8}, conservative=True)
-    assert "MIX1" not in result["symbol"].tolist()
-    assert "MIX2" not in result["symbol"].tolist()
-    assert "MIX3" in result["symbol"].tolist()
-
+    result, _ = make_portfolio(data, {"درآمد ثابت": 35, "طلا": 40, "سهامی": 15, "نقره": 6, "سایر کالایی": 4})
+    assert "مختلط" not in result["نوع دارایی"].tolist()
 
 def test_exclusion_report_explains_unallocated_group_capacity():
     data = sample_funds()
