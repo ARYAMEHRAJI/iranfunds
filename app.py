@@ -533,6 +533,21 @@ if menu == "معرفی سبد سرمایه‌گذاری":
             experienced=experienced, horizon=q1
         )
 
+        # اگر محدودیت اعلام‌شده با الگوی ثابت محافظه‌کار هم سازگار نباشد،
+        # به‌جای ارائه سبدی برخلاف تحمل زیان کاربر، پیشنهاد متوقف می‌شود.
+        compatibility_message = None
+        if (q1 == "کمتر از ۶ ماه"
+                or q3 == "احتمالاً می‌فروشم تا بیشتر ضرر نکنم"
+                or q7 == "کمتر از ۵ درصد"):
+            portfolio = pd.DataFrame()
+            missing = list(targets)
+            compatibility_message = (
+                "پاسخ‌ها نشان می‌دهند افق سرمایه‌گذاری کوتاه است یا تحمل افت بسیار پایین است. "
+                "با این حال، حتی الگوی ثابت محافظه‌کار شامل ۶۵٪ طلا، سهام، نقره و سایر کالاهاست "
+                "و ممکن است در کوتاه‌مدت بیش از حد قابل‌تحمل نوسان کند. برای جلوگیری از پیشنهاد ناسازگار، "
+                "در این وضعیت سبدی معرفی نشده است."
+            )
+
         experience = {
             "تجربه جدی ندارم و بیشتر پس‌انداز نقدی داشته‌ام": "تازه‌کار",
             "بیشتر طلا، ارز یا سپرده بانکی داشته‌ام": "آشنا با دارایی‌های رایج",
@@ -582,6 +597,7 @@ if menu == "معرفی سبد سرمایه‌گذاری":
             "risk_level": risk_level, "personality": personality, "reasons": reasons,
             "targets": targets, "scored": scored, "portfolio": portfolio,
             "missing": missing, "amount": amount, "experience": experience,
+            "compatibility_message": compatibility_message,
             "save_message": save_message,
         }
         st.session_state.pop("portfolio_score_fund", None)
@@ -619,7 +635,10 @@ if menu == "معرفی سبد سرمایه‌گذاری":
         st.header("سبد سرمایه‌گذاری پیشنهادی")
         st.caption("هر صندوق بر اساس امتیاز چندمعیاره و تناسب گروه دارایی انتخاب می‌شود. اگر در یک گروه دو صندوق با امتیاز نزدیک وجود داشته باشد و ظرفیت سبد اجازه دهد، وزن آن گروه بین هر دو تقسیم می‌شود.")
         if portfolio.empty:
-            st.warning("با داده‌های فعلی، صندوق واجد شرایط کافی برای ساخت سبد پیدا نشد.")
+            if result.get("compatibility_message"):
+                st.warning(result["compatibility_message"])
+            else:
+                st.warning("با داده‌های فعلی، صندوق واجد شرایط کافی برای ساخت سبد پیدا نشد.")
         else:
             actual_groups = portfolio.groupby("نوع دارایی")["سهم پیشنهادی ٪"].sum()
             allocation_rows = []
