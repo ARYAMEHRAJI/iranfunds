@@ -191,7 +191,7 @@ def score_funds(funds, history, risk_level):
     return data.reset_index()
 
 
-def portfolio_targets(risk_level, inflation_hedge, horizon, liquidity):
+def portfolio_targets(risk_level, inflation_hedge, horizon, liquidity, experienced=False):
     targets = {
         "محافظه‌کار": {"درآمد ثابت": 45, "طلا": 15, "نقره": 5, "سایر کالایی": 5, "سهامی": 10, "مختلط": 20},
         "متوسط": {"درآمد ثابت": 30, "طلا": 18, "نقره": 5, "سایر کالایی": 5, "سهامی": 27, "مختلط": 15},
@@ -199,7 +199,17 @@ def portfolio_targets(risk_level, inflation_hedge, horizon, liquidity):
         "ریسک‌پذیر": {"درآمد ثابت": 5, "طلا": 15, "نقره": 5, "سایر کالایی": 5, "سهامی": 55, "مختلط": 15},
     }[risk_level].copy()
 
-    # بخشی از سبد برای حفظ قدرت خرید در برابر تورم در طلا و سهام می‌ماند.
+    # صندوق اهرمی فقط برای سرمایه‌گذار باتجربه و افق زمانی بلندتر مجاز است.
+    leveraged = 0
+    if experienced and liquidity == "بلندمدت":
+        if risk_level == "رشدگرا" and horizon == "بیش از ۳ سال":
+            leveraged = 8
+        elif risk_level == "ریسک‌پذیر" and horizon in ["۱ تا ۳ سال", "بیش از ۳ سال"]:
+            leveraged = 8 if horizon == "۱ تا ۳ سال" else 12
+    targets["سهامی"] -= leveraged
+    targets["سهامی اهرمی"] = leveraged
+
+    # بخشی از سبد برای حفظ قدرت خرید در برابر تورم در طلا و سهام عادی می‌ماند.
     if inflation_hedge == "زیاد":
         shift = min(10, targets["درآمد ثابت"])
         targets["درآمد ثابت"] -= shift
@@ -549,7 +559,11 @@ if menu == "معرفی سبد سرمایه‌گذاری":
             "روزانه" if q4 == "بیشترِ پول را ممکن است لازم داشته باشم"
             else "میان‌مدت" if q4 == "حدود نصف سرمایه را" else "بلندمدت"
         )
-        targets = portfolio_targets(risk_level, inflation_hedge, q1, liquidity)
+        experienced = q6 in [
+            "صندوق‌ها یا بورس را تجربه کرده‌ام",
+            "چند دوره صعود و افت بازار را تجربه کرده‌ام و سبد متنوع داشته‌ام",
+        ]
+        targets = portfolio_targets(risk_level, inflation_hedge, q1, liquidity, experienced)
         scored = score_funds(funds, history, risk_level)
         portfolio, missing = make_portfolio(scored, targets)
 
@@ -595,6 +609,7 @@ if menu == "معرفی سبد سرمایه‌گذاری":
             f"رفتار در افت بازار: {q3}. این پاسخ برای سنجش تحمل زیان و واکنش رفتاری استفاده شده است.",
             f"نیاز نقدینگی: {q4}. این پاسخ بر میزان سرمایه‌ای که بهتر است در معرض نوسان نباشد اثر می‌گذارد.",
             f"نگاه به تورم: {q5}. این پاسخ ترکیب دارایی‌های پوشش‌دهنده تورم را تغییر می‌دهد.",
+            f"تجربه سرمایه‌گذاری: {q6}. این پاسخ در تعیین مجاز بودن صندوق‌های پیچیده و اهرمی اثر دارد.",
         ]
 
         st.session_state["portfolio_result"] = {
@@ -660,7 +675,7 @@ if menu == "معرفی سبد سرمایه‌گذاری":
 
             allocated = float(portfolio["سهم پیشنهادی ٪"].sum())
             st.subheader("توزیع سبد پیشنهادی")
-            st.caption("اگر برای یک گروه صندوق واجد شرایطی پیدا نشود، وزن باقی‌مانده بین صندوق‌های واجد شرایط منتخب توزیع می‌شود تا کل سرمایه پوشش داده شود.")
+            st.caption("وزن گروه‌های فاقد صندوق واجد شرایط، فقط میان گروه‌های موجود و با رعایت سقف تمرکز بازتوزیع می‌شود. صندوق اهرمی نیز گروه مستقل دارد و فقط در افق بلندمدت و برای سرمایه‌گذار باتجربه بررسی می‌شود.")
             summary = portfolio.copy()
             summary["عنوان نمایشی"] = summary.apply(
                 lambda row: (str(row["symbol"]).strip() if pd.notna(row["symbol"]) and str(row["symbol"]).strip()
@@ -670,6 +685,18 @@ if menu == "معرفی سبد سرمایه‌گذاری":
             weight_fig.update_traces(textposition="inside", textinfo="label+percent")
             weight_fig.update_layout(template="iranfunds", height=390)
             st.plotly_chart(weight_fig, use_container_width=True)
+            if allocated < 99.99:
+                left = max(0, 100 - allocated)
+                left_amount = left * result["amount"] / 100 if result["amount"] else 0
+                st.warning(
+                    f"به‌دلیل نبود صندوق واجد شرایط کافی یا محدودیت تمرکز، {left:.1f}٪ سرمایه "
+                    f"فعلاً تخصیص داده نشده است"
+                    + (f" (حدود {left_amount:,.0f} تومان)." if result["amount"] else ".")
+                )
+            else:
+                st.success("تمام سرمایه بین صندوق‌های منتخب تخصیص یافته است.")
+            if result["amount"] and result["amount"] < 500000:
+                st.info("مبالغ نمایش‌داده‌شده سهم نظری هر صندوق‌اند. حداقل سفارش و امکان خرید با این مبلغ در این نسخه از داده‌ها کنترل نمی‌شود.")
 
             st.subheader("مقایسه امتیاز معیارهای صندوق‌های منتخب")
             all_details = []
@@ -698,8 +725,8 @@ if menu == "معرفی سبد سرمایه‌گذاری":
                 st.caption("نوسان تاریخی و بیشترین افت فقط با حداقل ۶۰ روز معاملاتی محاسبه می‌شوند؛ اگر تاریخچه کوتاه‌تر باشد، این دو معیار در امتیاز نهایی وارد نمی‌شوند.")
 
             if missing:
-                st.info("برای این گروه‌ها صندوق واجد شرایطی انتخاب نشد و وزن آن‌ها بین صندوق‌های منتخب دیگر توزیع شد: " + "، ".join(missing) + ".")
-            st.caption("سبد حداکثر ۵ صندوق دارد. حداقل پوشش داده هر صندوق ۳۵٪ است. امتیاز هر صندوق نسبت به صندوق‌های هم‌گروه محاسبه می‌شود، نه کل ۳۸۲ صندوق.")
+                st.info("این گروه‌ها به‌دلیل نبود صندوق واجد شرایط یا محدودیت تمرکز وارد سبد نشدند: " + "، ".join(missing) + ".")
+            st.caption("سبد حداکثر ۵ صندوق دارد. حداقل پوشش داده هر صندوق ۳۵٪ است. سقف وزن هر صندوق ۴۰٪ است، مگر در سبد دوصندوقی که سقف ۵۰٪ اعمال می‌شود. امتیاز هر صندوق نسبت به صندوق‌های هم‌گروه محاسبه می‌شود، نه کل ۳۸۲ صندوق.")
         st.caption("امتیازها نسبی و آزمایشی‌اند و تضمین‌کننده بازده آینده نیستند.")
 
 
