@@ -175,10 +175,13 @@ def score_funds(funds, history, risk_level):
     deposit = pd.to_numeric(data["deposit_pct"], errors="coerce")
     fixed = bond.fillna(0) + deposit.fillna(0)
     fixed = fixed.where(bond.notna() | deposit.notna())
-    targets = {"محافظه‌کار": (15, 35), "متوسط": (25, 25),
-               "رشدگرا": (35, 15), "ریسک‌پذیر": (40, 10)}
-    stock_target, fixed_target = targets[risk_level]
-    fit = 100 - ((stock - stock_target).abs() + (fixed - fixed_target).abs()) / 2
+    # ترکیب دارایی هر صندوق با ماهیت گروه خودش سنجیده می‌شود، نه با وزن کل سبد.
+    fund_kind = data["نوع دارایی"]
+    fit = pd.Series(np.nan, index=data.index, dtype=float)
+    fixed_mask = fund_kind.eq("درآمد ثابت")
+    equity_mask = fund_kind.isin(["سهامی", "سهامی اهرمی"])
+    fit.loc[fixed_mask] = 100 - (stock.loc[fixed_mask].abs() + (fixed.loc[fixed_mask] - 95).abs()) / 2
+    fit.loc[equity_mask] = 100 - ((stock.loc[equity_mask] - 90).abs() + fixed.loc[equity_mask].abs()) / 2
     add_score(fit.clip(0, 100), 10, "امتیاز ترکیب دارایی")
 
     bubble = pd.to_numeric(data["price_bubble_pct"], errors="coerce")
