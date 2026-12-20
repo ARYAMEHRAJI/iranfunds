@@ -143,8 +143,8 @@ def make_portfolio(scored, targets, min_coverage=35, min_score=50, max_funds=5, 
     }
     missing = [name for name, weight in targets.items() if weight > 0 and name not in active]
 
-    # در پروفایل محافظه‌کار، وزن گروه فاقد گزینه ابتدا به درآمد ثابت منتقل می‌شود.
-    if conservative and redistribute_missing:
+    # وزن گروه‌های فاقد گزینه بر اساس ریسک و کیفیت گروه‌های در دسترس بازتوزیع می‌شود.
+    if redistribute_missing:
         _redistribute_by_risk(active, sum(float(targets[k]) for k in missing), eligible, targets)
 
     # برای جلوگیری از تمرکز کامل، سبد باید دست‌کم دو گروه دارایی داشته باشد.
@@ -303,7 +303,7 @@ def exclusion_report(scored, portfolio, targets, min_coverage=35, min_score=50, 
         if name in eligible_counts and weight >= min_weight
     }
     missing = [name for name, weight in targets.items() if weight > 0 and name not in active]
-    if conservative and redistribute_missing:
+    if redistribute_missing:
         _redistribute_by_risk(active, sum(float(targets[k]) for k in missing), eligible, targets)
     group_reasons = {}
 
