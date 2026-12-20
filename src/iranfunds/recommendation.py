@@ -102,8 +102,10 @@ def _redistribute_by_risk(active, amount, eligible, targets):
     for kind in active:
         group = eligible[eligible["نوع دارایی"] == kind]
         quality = pd.to_numeric(group["امتیاز"], errors="coerce").median()
-        vol = pd.to_numeric(group.get("نوسان تاریخی"), errors="coerce").median()
-        dd = pd.to_numeric(group.get("بیشترین افت ٪"), errors="coerce").abs().median()
+        vol_data = group["نوسان تاریخی"] if "نوسان تاریخی" in group else pd.Series(dtype=float)
+        dd_data = group["بیشترین افت ٪"] if "بیشترین افت ٪" in group else pd.Series(dtype=float)
+        vol = pd.to_numeric(vol_data, errors="coerce").median()
+        dd = pd.to_numeric(dd_data, errors="coerce").abs().median()
         vol_risk = min(1.0, float(vol) * math.sqrt(252) / 0.60) if pd.notna(vol) else 0.5
         dd_risk = min(1.0, float(dd) / 60) if pd.notna(dd) else 0.5
         observed = 0.6 * vol_risk + 0.4 * dd_risk
