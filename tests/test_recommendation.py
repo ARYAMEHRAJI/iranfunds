@@ -173,14 +173,16 @@ def test_conservative_portfolio_keeps_missing_weight_unallocated():
          "نوع دارایی": "درآمد ثابت", "امتیاز": 90, "پوشش داده ٪": 80},
         {"id": 2, "symbol": "FIX2", "name": "درآمد ثابت دو", "category_name": "درآمد ثابت",
          "نوع دارایی": "درآمد ثابت", "امتیاز": 85, "پوشش داده ٪": 80},
-        {"id": 3, "symbol": "GOLD", "name": "صندوق طلا", "category_name": "طلا",
+        {"id": 3, "symbol": "FIX3", "name": "درآمد ثابت سه", "category_name": "درآمد ثابت",
+         "نوع دارایی": "درآمد ثابت", "امتیاز": 82, "پوشش داده ٪": 80},
+        {"id": 4, "symbol": "GOLD", "name": "صندوق طلا", "category_name": "طلا",
          "نوع دارایی": "طلا", "امتیاز": 80, "پوشش داده ٪": 80},
     ])
     result, missing = make_portfolio(
         data, {"درآمد ثابت": 55, "طلا": 8, "سهامی": 4, "مختلط": 8},
-        conservative=True, redistribute_missing=False,
+        conservative=True, redistribute_missing=True,
     )
-    assert round(result["سهم پیشنهادی ٪"].sum(), 6) == 63
+    assert round(result["سهم پیشنهادی ٪"].sum(), 6) == 100
     assert set(missing) == {"سهامی", "مختلط"}
 
 
@@ -190,11 +192,13 @@ def test_conservative_portfolio_rejects_risky_or_unknown_mixed_funds():
          "نوع دارایی": "درآمد ثابت", "امتیاز": 90, "پوشش داده ٪": 80},
         {"id": 2, "symbol": "FIX2", "name": "درآمد ثابت دو", "category_name": "درآمد ثابت",
          "نوع دارایی": "درآمد ثابت", "امتیاز": 85, "پوشش داده ٪": 80},
-        {"id": 3, "symbol": "MIX1", "name": "مختلط پرسهام", "category_name": "مختلط",
+        {"id": 3, "symbol": "FIX3", "name": "درآمد ثابت سه", "category_name": "درآمد ثابت",
+         "نوع دارایی": "درآمد ثابت", "امتیاز": 82, "پوشش داده ٪": 80},
+        {"id": 4, "symbol": "MIX1", "name": "مختلط پرسهام", "category_name": "مختلط",
          "نوع دارایی": "مختلط", "امتیاز": 99, "پوشش داده ٪": 80, "stock_pct": 45},
-        {"id": 4, "symbol": "MIX2", "name": "مختلط نامشخص", "category_name": "مختلط",
+        {"id": 5, "symbol": "MIX2", "name": "مختلط نامشخص", "category_name": "مختلط",
          "نوع دارایی": "مختلط", "امتیاز": 98, "پوشش داده ٪": 80, "stock_pct": None},
-        {"id": 5, "symbol": "MIX3", "name": "مختلط کم‌سهام", "category_name": "مختلط",
+        {"id": 6, "symbol": "MIX3", "name": "مختلط کم‌سهام", "category_name": "مختلط",
          "نوع دارایی": "مختلط", "امتیاز": 80, "پوشش داده ٪": 80, "stock_pct": 20},
     ])
     result, _ = make_portfolio(
@@ -204,6 +208,7 @@ def test_conservative_portfolio_rejects_risky_or_unknown_mixed_funds():
     assert "MIX3" in result["symbol"].tolist()
     assert "MIX1" not in result["symbol"].tolist()
     assert "MIX2" not in result["symbol"].tolist()
+    assert round(result["سهم پیشنهادی ٪"].sum(), 6) == 100
 
 
 def test_sector_detection_uses_industry_names_without_sector_word():
