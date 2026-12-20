@@ -13,7 +13,7 @@ import streamlit as st
 # معرفی مسیر پوشه src پیش از وارد کردن ماژول‌های پروژه
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 
-from iranfunds.recommendation import classify_fund, make_portfolio, score_breakdown, exclusion_report
+from iranfunds.recommendation import classify_fund, fund_strategy, make_portfolio, score_breakdown, exclusion_report
 
 pio.templates["iranfunds"] = pio.templates["plotly_white"]
 pio.templates["iranfunds"].layout.font = dict(family="Vazirmatn", size=13, color="#26384d")
@@ -725,7 +725,8 @@ if menu == "معرفی سبد سرمایه‌گذاری":
 
             category_report, fund_report = exclusion_report(
                 scored, portfolio, targets, exclude_sector=(risk_level == "محافظه‌کار"),
-                conservative=(risk_level == "محافظه‌کار")
+                conservative=(risk_level == "محافظه‌کار"), risk_level=risk_level,
+                experienced=experienced, horizon=q1
             )
             st.subheader("چرا بعضی گروه‌های دارایی وارد سبد نشدند؟")
             st.caption("علت هر گروه بر اساس وزن هدف، تعداد صندوق‌های موجود، پوشش داده، امتیاز معتبر و محدودیت‌های واقعی ساخت سبد محاسبه شده است.")
