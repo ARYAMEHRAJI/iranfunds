@@ -120,3 +120,15 @@ def test_large_class_weight_splits_between_close_scoring_funds():
     assert round(result.loc[result["نوع دارایی"] == "سهامی", "سهم پیشنهادی ٪"].sum(), 6) == 50
     assert round(result.loc[result["نوع دارایی"] == "طلا", "سهم پیشنهادی ٪"].sum(), 6) == 25
     assert round(result["سهم پیشنهادی ٪"].sum(), 6) == 90
+
+
+def test_private_fund_is_not_classified_as_fixed_income():
+    from iranfunds.recommendation import classify_fund
+    row = {
+        "name": "خصوصی کمان کاریزما",
+        "category_name": "درآمد ثابت",
+        "stock_pct": 0,
+        "bond_pct": 90,
+        "deposit_pct": 10,
+    }
+    assert classify_fund(row) == "خصوصی"
