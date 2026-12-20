@@ -232,7 +232,7 @@ def exclusion_report(scored, portfolio, targets, min_coverage=35, min_score=50, 
         elif kind in group_reasons:
             reason = group_reasons[kind]
         elif kind in selected_groups and selected_weights.get(kind, 0) + 0.001 < float(target):
-            reason = "تعداد صندوق‌های واجد شرایط برای پوشش کامل وزن هدف کافی نبود؛ باقیمانده به گروه پرریسک‌تر منتقل نشد."
+            reason = "ظرفیت صندوق‌های واجد شرایط برای پوشش کامل وزن هدف کافی نبود؛ باقیمانده به گروه پرریسک‌تر منتقل نشد."
         elif kind in selected_groups:
             reason = "این گروه با حفظ وزن هدف و سقف ۴۰٪ هر صندوق وارد سبد شده است."
         else:
