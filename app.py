@@ -645,6 +645,10 @@ if menu == "معرفی سبد سرمایه‌گذاری":
                     cols[1].metric("امتیاز نسبی صندوق", f'{item["امتیاز"]:.1f} از ۱۰۰')
                     cols[2].metric("وزن در سبد", f'{item["سهم پیشنهادی ٪"]:.1f}٪')
                     st.caption(f'گروه دارایی: {item["نوع دارایی"]} | پوشش داده: {item["پوشش داده ٪"]:.0f}٪')
+                    same_group = portfolio[portfolio["نوع دارایی"] == item["نوع دارایی"]]
+                    group_weight = float(same_group["سهم پیشنهادی ٪"].sum())
+                    if len(same_group) == 1 and group_weight > 35:
+                        st.warning("وزن این گروه روی یک صندوق متمرکز شده است؛ صندوق هم‌گروه دوم با امتیاز نزدیک یا ظرفیت کافی برای انتخاب وجود نداشته است.")
                     details = score_breakdown(scored, int(item["id"]))
                     if not details.empty:
                         strongest = details.sort_values("امتیاز معیار از ۱۰۰", ascending=False).head(3)
