@@ -204,6 +204,7 @@ def exclusion_report(scored, portfolio, targets, min_coverage=35, min_score=50, 
     selected_counts = portfolio["نوع دارایی"].value_counts().to_dict() if not portfolio.empty else {}
     selected_ids = set(pd.to_numeric(portfolio["id"], errors="coerce").dropna().astype(int)) if not portfolio.empty else set()
     selected_groups = set(selected_counts)
+    selected_weights = portfolio.groupby("نوع دارایی")["سهم پیشنهادی ٪"].sum().to_dict() if not portfolio.empty else {}
     group_reasons = {}
     for kind, target in targets.items():
         if float(target) < min_weight or kind in selected_groups or eligible_counts.get(kind, 0) == 0:
@@ -230,6 +231,8 @@ def exclusion_report(scored, portfolio, targets, min_coverage=35, min_score=50, 
                       f"{no_score} صندوق امتیاز معتبر ندارند و {int(low_score_counts.get(kind, 0))} صندوق امتیاز کمتر از {min_score} گرفته‌اند.")
         elif kind in group_reasons:
             reason = group_reasons[kind]
+        elif kind in selected_groups and selected_weights.get(kind, 0) + 0.001 < float(target):
+            reason = "تعداد صندوق‌های واجد شرایط برای پوشش کامل وزن هدف کافی نبود؛ باقیمانده به گروه پرریسک‌تر منتقل نشد."
         elif kind in selected_groups:
             reason = "این گروه با حفظ وزن هدف و سقف ۴۰٪ هر صندوق وارد سبد شده است."
         else:
