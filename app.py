@@ -138,8 +138,9 @@ def score_funds(funds, history, risk_level):
         ranked = (grouped.rank(pct=True) if higher
                   else grouped.rank(ascending=False, pct=True)) * 100
         data[label] = ranked
-        total.loc[ranked.notna()] += ranked.dropna() * weight
-        weight_sum.loc[ranked.notna()] += weight
+        score_weight = weight if isinstance(weight, pd.Series) else pd.Series(weight, index=data.index)
+        total.loc[ranked.notna()] += ranked.dropna() * score_weight.loc[ranked.notna()]
+        weight_sum.loc[ranked.notna()] += score_weight.loc[ranked.notna()]
 
     # بازدهی چنددوره‌ای با وزن بیشتر برای دوره‌های بلندتر
     returns = pd.Series(0.0, index=data.index)
@@ -149,7 +150,10 @@ def score_funds(funds, history, risk_level):
         ranked = pd.to_numeric(data[column], errors="coerce").groupby(data["نوع دارایی"]).rank(pct=True) * 100
         returns.loc[ranked.notna()] += ranked.dropna() * weight
         return_weights.loc[ranked.notna()] += weight
-    add_score(returns / return_weights.replace(0, np.nan), 25, "امتیاز بازدهی")
+    # وزن بازدهی متناسب با تعداد/پوشش دوره‌های موجود است؛ یک دوره تنها
+    # نباید به‌تنهایی تمام وزن ۲۵ درصدی این معیار را دریافت کند.
+    add_score(returns / return_weights.replace(0, np.nan),
+              25 * return_weights, "امتیاز بازدهی")
 
     add_score(data["نوسان تاریخی"], 15, "امتیاز نوسان", False)
     add_score(data["بیشترین افت ٪"], 10, "امتیاز افت")
@@ -176,8 +180,9 @@ def score_funds(funds, history, risk_level):
     fit = 100 - ((stock - stock_target).abs() + (fixed - fixed_target).abs()) / 2
     add_score(fit.clip(0, 100), 10, "امتیاز ترکیب دارایی")
 
-    add_score(pd.to_numeric(data["price_bubble_pct"], errors="coerce").abs(),
-              5, "امتیاز حباب", False)
+    bubble = pd.to_numeric(data["price_bubble_pct"], errors="coerce")
+    bubble = bubble.fillna(pd.to_numeric(data["metal_total_bubble"], errors="coerce"))
+    add_score(bubble.abs(), 5, "امتیاز حباب", False)
     add_score(data["top5_pct"], 5, "امتیاز تنوع", False)
 
     data["امتیاز"] = total / weight_sum.replace(0, np.nan)
