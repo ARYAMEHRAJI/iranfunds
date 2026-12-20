@@ -1,11 +1,13 @@
 """نمایش تعداد رکوردهای ذخیره‌شده در دیتابیس."""
 
+import sqlite3
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from iranfunds.report import get_table_counts
+from iranfunds.recommendation import classify_fund, fund_strategy
 
 
 LABELS = {
@@ -46,6 +48,35 @@ def main():
     for table, count in counts.items():
         value = "جدول موجود نیست" if count is None else f"{count:,} رکورد"
         print(f"{LABELS[table]}: {value}")
+
+    with sqlite3.connect("file:data/iranfunds.db?mode=ro", uri=True) as db:
+        rows = db.execute(
+            "SELECT name, category_name FROM funds WHERE active = 1 ORDER BY category_name, name"
+        ).fetchall()
+    print("\\nدسته‌بندی‌های واقعی ثبت‌شده در دیتابیس")
+    print("-" * 36)
+    category_counts = {}
+    for _, category in rows:
+        label = category or "بدون دسته‌بندی"
+        category_counts[label] = category_counts.get(label, 0) + 1
+    for label, count in sorted(category_counts.items(), key=lambda item: item[1], reverse=True):
+        print(f"{label}: {count:,} صندوق")
+
+    print("\\nخروجی طبقه‌بندی تحلیلی ایران‌فاندز")
+    print("-" * 36)
+    asset_counts, strategy_counts = {}, {}
+    for name, category in rows:
+        item = {"name": name, "category_name": category}
+        asset = classify_fund(item)
+        strategy = fund_strategy(item)
+        asset_counts[asset] = asset_counts.get(asset, 0) + 1
+        strategy_counts[strategy] = strategy_counts.get(strategy, 0) + 1
+    print("گروه دارایی:")
+    for label, count in sorted(asset_counts.items(), key=lambda item: item[1], reverse=True):
+        print(f"- {label}: {count:,}")
+    print("سبک صندوق:")
+    for label, count in sorted(strategy_counts.items(), key=lambda item: item[1], reverse=True):
+        print(f"- {label}: {count:,}")
 
 
 if __name__ == "__main__":
