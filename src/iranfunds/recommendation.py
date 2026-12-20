@@ -90,7 +90,7 @@ def make_portfolio(scored, targets, min_coverage=35, max_funds=5, min_weight=8):
             "نوع دارایی": kind,
             "امتیاز": float(best["امتیاز"]),
             "پوشش داده ٪": float(best["پوشش داده ٪"]),
-            "سهم پیشنهادی ٪": float(target_weight) * 100 / total_weight,
+            "سهم پیشنهادی ٪": float(target_weight),
         })
 
     result = pd.DataFrame(picks).sort_values(
