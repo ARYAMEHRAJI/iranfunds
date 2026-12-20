@@ -139,6 +139,7 @@ def score_funds(funds, history, risk_level):
                   else grouped.rank(ascending=False, pct=True)) * 100
         data[label] = ranked
         score_weight = weight if isinstance(weight, pd.Series) else pd.Series(weight, index=data.index)
+        data[label + " وزن مؤثر"] = score_weight
         total.loc[ranked.notna()] += ranked.dropna() * score_weight.loc[ranked.notna()]
         weight_sum.loc[ranked.notna()] += score_weight.loc[ranked.notna()]
 
