@@ -646,10 +646,6 @@ if menu == "معرفی سبد سرمایه‌گذاری":
                     st.caption(f'گروه دارایی: {item["نوع دارایی"]} | سبک صندوق: {item.get("سبک صندوق", "نامشخص")} | پوشش داده: {item["پوشش داده ٪"]:.0f}٪')
                     if item.get("سبک صندوق") == "اهرمـی":
                         st.warning("این صندوق اهرمی است و می‌تواند در افت بازار زیان شدیدتری ایجاد کند. وزن آن در سبد محدود شده است.")
-                    same_group = portfolio[portfolio["نوع دارایی"] == item["نوع دارایی"]]
-                    group_weight = float(same_group["سهم پیشنهادی ٪"].sum())
-                    if len(same_group) == 1 and group_weight > 35:
-                        st.warning("وزن این گروه روی یک صندوق متمرکز شده است؛ صندوق هم‌گروه دوم با امتیاز نزدیک یا ظرفیت کافی برای انتخاب وجود نداشته است.")
                     details = score_breakdown(scored, int(item["id"]))
                     if not details.empty:
                         strongest = details.sort_values("امتیاز معیار از ۱۰۰", ascending=False).head(3)
