@@ -278,7 +278,7 @@ def exclusion_report(scored, portfolio, targets, min_coverage=35, min_score=50, 
     eligible = data[(coverage >= min_coverage) & (score >= min_score)].copy()
     if "سبک صندوق" not in eligible:
         eligible["سبک صندوق"] = eligible.apply(fund_strategy, axis=1)
-    eligible = eligible[~eligible["نوع دارایی"].isin(["مختلط", "نامشخص", "خصوصی", "پروژه‌ای", "بازارگردانی", "املاک و مستغلات"])].copy()
+    eligible = eligible[~eligible["نوع دارایی"].isin(["مختلط", "نامشخص", "خصوصی", "پروژه‌ای", "بازارگردانی", "املاک و مستغلات", "جسورانه", "صندوق در صندوق", "تضمین اصل سرمایه"])].copy()
     if exclude_sector or conservative:
         eligible = eligible[eligible["سبک صندوق"] != "بخشی"].copy()
     leverage_ok = (risk_level == "ریسک‌پذیر" and experienced
