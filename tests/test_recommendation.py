@@ -92,3 +92,16 @@ def test_electricity_sector_stock_fund_is_not_project():
     from iranfunds.recommendation import classify_fund
     row = {"name": "صندوق سهامی صنعت برق", "category_name": "صندوق سهامی بخشی"}
     assert classify_fund(row) == "سهامی"
+
+def test_score_breakdown_uses_effective_return_weight():
+    row = {
+        "id": 2, "پوشش داده ٪": 87.5, "امتیاز": 70,
+        "امتیاز بازدهی": 80, "امتیاز بازدهی وزن مؤثر": 12.5,
+    }
+    result = score_breakdown(pd.DataFrame([row]), 2)
+    returns = result[result["معیار"] == "بازدهی چنددوره‌ای"].iloc[0]
+
+    assert returns["وزن معیار ٪"] == 12.5
+    assert round(result["سهم در امتیاز نهایی"].sum(), 6) == round(
+        80 * 12.5 / 87.5, 6
+    )
