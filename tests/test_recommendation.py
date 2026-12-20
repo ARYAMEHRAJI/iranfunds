@@ -132,3 +132,15 @@ def test_private_fund_is_not_classified_as_fixed_income():
         "deposit_pct": 10,
     }
     assert classify_fund(row) == "خصوصی"
+
+
+def test_single_fund_in_large_class_is_capped_at_40_percent():
+    data = sample_funds()
+    data = data[data["نوع دارایی"] == "درآمد ثابت"].head(1)
+    result, missing = make_portfolio(
+        data,
+        {"درآمد ثابت": 65, "طلا": 15, "سهامی": 20},
+        max_funds=5,
+    )
+    assert len(result) == 1
+    assert result.iloc[0]["سهم پیشنهادی ٪"] == 40
