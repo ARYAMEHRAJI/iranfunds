@@ -77,7 +77,7 @@ def _allocate_with_cap(weights, total_weight, cap):
         additions = remaining * scores / float(scores.sum())
         additions = pd.concat([additions, capacity.loc[indexes]], axis=1).min(axis=1)
         result.loc[indexes] += additions
-        remaining = max(0.0, 100.0 - float(result.sum()))
+        remaining = max(0.0, float(total_weight) - float(result.sum()))
     return result
 
 
