@@ -34,7 +34,16 @@ def fund_strategy(row):
     if any(x in label for x in ["اهرم", "leveraged"]): return "اهرمـی"
     if any(x in label for x in ["شاخصی", "index fund", "index-based"]): return "شاخصی"
     if any(x in label for x in ["بخشی", "صنعت", "پتروشیمی", "فلزات", "پالایشی", "بانکی", "دارویی", "سیمانی", "زراعت", "خودرو", "فناوری", "برق"]): return "بخشی"
-    return "سهامی متنوع"
+    if any(x in label for x in ["سهام", "stock", "equity"]): return "سهامی متنوع"
+    stock = pd.to_numeric(row.get("stock_pct"), errors="coerce")
+    bond = pd.to_numeric(row.get("bond_pct"), errors="coerce")
+    deposit = pd.to_numeric(row.get("deposit_pct"), errors="coerce")
+    fixed = sum(value for value in [bond, deposit] if pd.notna(value))
+    if (pd.notna(bond) or pd.notna(deposit)) and fixed >= 55: return "درآمد ثابت"
+    if pd.notna(stock) and stock >= 50: return "سهامی متنوع"
+    if pd.notna(stock) and (pd.notna(bond) or pd.notna(deposit)) and 20 <= stock < 50 and 20 <= fixed < 55:
+        return "مختلط"
+    return "نامشخص"
 
 
 def classify_fund(row):
