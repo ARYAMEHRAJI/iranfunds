@@ -10,6 +10,9 @@ import plotly.express as px
 import plotly.io as pio
 import streamlit as st
 
+# معرفی مسیر پوشه src پیش از وارد کردن ماژول‌های پروژه
+sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
+
 from iranfunds.recommendation import make_portfolio, score_breakdown
 
 pio.templates["iranfunds"] = pio.templates["plotly_white"]
@@ -18,8 +21,6 @@ pio.templates["iranfunds"].layout.title = dict(x=1, xanchor="right")
 pio.templates["iranfunds"].layout.paper_bgcolor = "rgba(0,0,0,0)"
 pio.templates["iranfunds"].layout.plot_bgcolor = "rgba(0,0,0,0)"
 px.defaults.template = "iranfunds"
-
-sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 
 DB_PATH = Path("data/iranfunds.db")
 RISK_NAMES = ["محافظه‌کار", "متوسط", "رشدگرا", "ریسک‌پذیر"]
