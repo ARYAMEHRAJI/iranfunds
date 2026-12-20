@@ -74,26 +74,42 @@ def make_portfolio(scored, targets, min_coverage=35, max_funds=5, min_weight=8):
     if len(active) < 2:
         return pd.DataFrame(), missing
 
-    total_weight = sum(active.values())
-    picks = []
+    groups = {}
     for kind, target_weight in active.items():
         group = eligible[eligible["نوع دارایی"] == kind].copy()
         group["امتیاز"] = pd.to_numeric(group["امتیاز"], errors="coerce")
         group["پوشش داده ٪"] = pd.to_numeric(group["پوشش داده ٪"], errors="coerce")
-        best = group.sort_values(
+        groups[kind] = group.sort_values(
             ["امتیاز", "پوشش داده ٪"], ascending=[False, False]
-        ).iloc[0]
+        )
 
-        picks.append({
-            "id": int(best["id"]),
-            "symbol": best.get("symbol"),
-            "name": best["name"],
-            "category_name": best.get("category_name"),
-            "نوع دارایی": kind,
-            "امتیاز": float(best["امتیاز"]),
-            "پوشش داده ٪": float(best["پوشش داده ٪"]),
-            "سهم پیشنهادی ٪": float(target_weight),
-        })
+    # در صورت وجود دو صندوق هم‌گروه با امتیاز نزدیک، وزن گروه تقسیم می‌شود.
+    extra_slots = max(0, max_funds - len(active))
+    split_kinds = []
+    for kind, target_weight in active.items():
+        group = groups[kind]
+        if target_weight >= 20 and len(group) >= 2:
+            score_gap = float(group.iloc[0]["امتیاز"] - group.iloc[1]["امتیاز"])
+            if score_gap <= 15:
+                split_kinds.append(kind)
+    split_kinds = set(split_kinds[:extra_slots])
+
+    picks = []
+    for kind, target_weight in active.items():
+        group = groups[kind]
+        count = 2 if kind in split_kinds else 1
+        shares = [target_weight * 0.6, target_weight * 0.4] if count == 2 else [target_weight]
+        for position, (_, fund) in enumerate(group.head(count).iterrows()):
+            picks.append({
+                "id": int(fund["id"]),
+                "symbol": fund.get("symbol"),
+                "name": fund["name"],
+                "category_name": fund.get("category_name"),
+                "نوع دارایی": kind,
+                "امتیاز": float(fund["امتیاز"]),
+                "پوشش داده ٪": float(fund["پوشش داده ٪"]),
+                "سهم پیشنهادی ٪": float(shares[position]),
+            })
 
     result = pd.DataFrame(picks).sort_values(
         "سهم پیشنهادی ٪", ascending=False
