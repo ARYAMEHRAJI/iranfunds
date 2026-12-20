@@ -116,11 +116,16 @@ def score_breakdown(scored, fund_id):
         value = pd.to_numeric(row.get(column), errors="coerce")
         if pd.isna(value):
             continue
+        effective_weight = pd.to_numeric(
+            row.get(column + " وزن مؤثر", weight), errors="coerce"
+        )
+        if pd.isna(effective_weight):
+            effective_weight = weight
         rows.append({
             "معیار": label,
             "امتیاز معیار از ۱۰۰": float(value),
-            "وزن معیار ٪": weight,
-            "سهم در امتیاز نهایی": float(value) * weight / float(coverage),
+            "وزن معیار ٪": float(effective_weight),
+            "سهم در امتیاز نهایی": float(value) * float(effective_weight) / float(coverage),
         })
 
     return pd.DataFrame(rows)
