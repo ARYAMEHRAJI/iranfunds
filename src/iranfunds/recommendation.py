@@ -81,7 +81,7 @@ def _allocate_with_cap(weights, total_weight, cap):
     return result
 
 
-def make_portfolio(scored, targets, min_coverage=35, max_funds=5, min_weight=8):
+def make_portfolio(scored, targets, min_coverage=35, max_funds=5, min_weight=0.01):
     """سبد می‌سازد؛ وزن گروه‌های موجود متناسب بازتنظیم و تمرکز هر صندوق محدود می‌شود."""
     eligible = scored[
         (pd.to_numeric(scored["پوشش داده ٪"], errors="coerce") >= min_coverage)
@@ -216,7 +216,7 @@ def score_breakdown(scored, fund_id):
     return pd.DataFrame(rows)
 
 
-def exclusion_report(scored, portfolio, targets, min_coverage=35, max_funds=5, min_weight=8):
+def exclusion_report(scored, portfolio, targets, min_coverage=35, max_funds=5, min_weight=0.01):
     """علت کنارماندن گروه‌ها و تک‌تک صندوق‌ها را بر اساس قواعد واقعی انتخاب توضیح می‌دهد."""
     data = scored.copy()
     coverage = pd.to_numeric(data["پوشش داده ٪"], errors="coerce")
@@ -271,8 +271,8 @@ def exclusion_report(scored, portfolio, targets, min_coverage=35, max_funds=5, m
     for kind, target in targets.items():
         raw_count = int(raw_counts.get(kind, 0))
         eligible_count = int(eligible_counts.get(kind, 0))
-        if target < min_weight:
-            reason = f"وزن هدف این گروه فقط {target:.1f}٪ است و از حداقل {min_weight}٪ لازم برای ورود به سبد کمتر است."
+        if target <= 0:
+            reason = "در ترکیب هدف این سطح ریسک، وزنی برای این گروه تعیین نشده است."
         elif raw_count == 0:
             reason = "در داده‌های فعلی هیچ صندوقی به این گروه تحلیلی طبقه‌بندی نشده است."
         elif eligible_count == 0:
@@ -307,8 +307,8 @@ def exclusion_report(scored, portfolio, targets, min_coverage=35, max_funds=5, m
             reason = "امتیاز چندمعیاره به دلیل نبود داده معتبر کافی محاسبه نشده است."
         elif target <= 0:
             reason = "برای این گروه در ترکیب هدف این سطح ریسک وزن در نظر گرفته نشده است."
-        elif target < min_weight:
-            reason = f"وزن هدف گروه ({target:.1f}٪) کمتر از حداقل {min_weight}٪ ورود به سبد است."
+        elif target <= 0:
+            reason = "برای این گروه در ترکیب هدف وزن تعیین نشده است."
         elif kind in group_reasons:
             reason = group_reasons[kind]
         elif kind in active:
