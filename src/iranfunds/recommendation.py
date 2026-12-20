@@ -255,8 +255,8 @@ def exclusion_report(scored, portfolio, targets, min_coverage=35, max_funds=5, m
 
     # همان محدودیت‌های تابع ساخت سبد را مرحله‌به‌مرحله اعمال می‌کنیم.
     while len(active) >= 2:
-        total_target = sum(active.values())
-        cap = 50.0 if len(active) == 2 and all(
+        total_target = 100.0 if conservative else sum(active.values())
+        cap = 50.0 if not conservative and len(active) == 2 and all(
             weight * 100 / total_target <= 50 for weight in active.values()
         ) else 40.0
         required = {
