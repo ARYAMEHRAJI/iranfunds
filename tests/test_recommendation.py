@@ -74,3 +74,16 @@ def test_portfolio_is_not_created_from_only_one_asset_class():
     result, missing = make_portfolio(data, {"درآمد ثابت": 100})
 
     assert result.empty
+
+
+def test_project_fund_is_not_mixed():
+    from iranfunds.recommendation import classify_fund
+    row = {"name": "پروژه برق خورشیدی", "category_name": "صندوق پروژه"}
+    assert classify_fund(row) == "پروژه‌ای"
+
+
+def test_unknown_fund_is_not_guessed_as_mixed():
+    from iranfunds.recommendation import classify_fund
+    row = {"name": "صندوق بدون اطلاعات", "category_name": "نامشخص",
+           "stock_pct": None, "bond_pct": None, "deposit_pct": None}
+    assert classify_fund(row) == "نامشخص"
