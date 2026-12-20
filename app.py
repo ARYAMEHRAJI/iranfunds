@@ -36,7 +36,7 @@ def load_funds():
     query = """
     SELECT f.id, f.investats_id, f.symbol, f.name, f.category_name,
            f.manager, f.latest_aum,
-           meta.initiation_date, meta.custodian, meta.guarantor, meta.auditor,
+           meta.initiation_date, meta.custodian, meta.guarantor, meta.auditor, meta.fund_type_id,
            live.updated_at AS live_updated_at,
            COALESCE(live.return_1d * 100, hist.return_1d) AS return_1d,
            COALESCE(live.return_week, hist.return_week, hist.return_7d) AS return_week,
@@ -644,7 +644,8 @@ if menu == "معرفی سبد سرمایه‌گذاری":
                     cols[0].caption(str(item["name"]))
                     cols[1].metric("امتیاز نسبی صندوق", f'{item["امتیاز"]:.1f} از ۱۰۰')
                     cols[2].metric("وزن در سبد", f'{item["سهم پیشنهادی ٪"]:.1f}٪')
-                    st.caption(f'گروه دارایی: {item["نوع دارایی"]} | پوشش داده: {item["پوشش داده ٪"]:.0f}٪')
+                    st.caption(f'دسته‌بندی ثبت‌شده در Investats: {item["category_name"] or "نامشخص"}')
+                    st.caption(f'گروه تحلیلی ایران‌فاندز: {item["نوع دارایی"]} | پوشش داده: {item["پوشش داده ٪"]:.0f}٪')
                     same_group = portfolio[portfolio["نوع دارایی"] == item["نوع دارایی"]]
                     group_weight = float(same_group["سهم پیشنهادی ٪"].sum())
                     if len(same_group) == 1 and group_weight > 35:
@@ -1116,6 +1117,8 @@ else:
 
         st.subheader("مشخصات و اطلاعات تکمیلی")
         details = [
+            ("دسته‌بندی ثبت‌شده در Investats", row["category_name"]),
+            ("نوع صندوق در داده تکمیلی Investats", row["fund_type_id"]),
             ("مدیر", row["manager"]), ("تاریخ آغاز فعالیت", row["initiation_date"]),
             ("متولی", row["custodian"]), ("ضامن", row["guarantor"]),
             ("حسابرس", row["auditor"]), ("جریان خالص صندوق", row["net_fund_flow"]),
