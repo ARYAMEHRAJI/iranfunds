@@ -659,26 +659,17 @@ if menu == "معرفی سبد سرمایه‌گذاری":
                         st.caption(f'مبلغ پیشنهادی تقریبی: {item["سهم پیشنهادی ٪"] * result["amount"] / 100:,.0f} تومان')
 
             allocated = float(portfolio["سهم پیشنهادی ٪"].sum())
-            unallocated = max(0.0, 100.0 - allocated)
             st.subheader("توزیع سبد پیشنهادی")
-            st.caption("وزن هدف هر گروه حفظ شده است. سهم گروه‌هایی که صندوق واجد شرایط ندارند، به‌صورت تخصیص‌نیافته باقی می‌ماند و به صندوق‌های دیگر اضافه نمی‌شود.")
+            st.caption("اگر برای یک گروه صندوق واجد شرایطی پیدا نشود، وزن باقی‌مانده بین صندوق‌های واجد شرایط منتخب توزیع می‌شود تا کل سرمایه پوشش داده شود.")
             summary = portfolio.copy()
             summary["عنوان نمایشی"] = summary.apply(
                 lambda row: (str(row["symbol"]).strip() if pd.notna(row["symbol"]) and str(row["symbol"]).strip()
                              else "نماد ثبت نشده") + " — " + str(row["name"]), axis=1)
-            if unallocated > 0:
-                summary = pd.concat([summary, pd.DataFrame([{
-                    "عنوان نمایشی": "تخصیص‌نیافته", "سهم پیشنهادی ٪": unallocated
-                }])], ignore_index=True)
             weight_fig = px.pie(summary, names="عنوان نمایشی", values="سهم پیشنهادی ٪", hole=0.58,
-                                title="سهم صندوق‌ها و بخش تخصیص‌نیافته از کل سرمایه")
+                                title="سهم هر صندوق از کل سرمایه")
             weight_fig.update_traces(textposition="inside", textinfo="label+percent")
             weight_fig.update_layout(template="iranfunds", height=390)
             st.plotly_chart(weight_fig, use_container_width=True)
-            if unallocated > 0:
-                st.warning(f"{unallocated:.1f}٪ از سرمایه به دلیل نبود صندوق واجد شرایط در گروه‌های هدف، فعلاً به صندوقی اختصاص داده نشده است.")
-                if result["amount"]:
-                    st.caption(f"مبلغ تخصیص‌نیافته: {result['amount'] * unallocated / 100:,.0f} تومان")
 
             st.subheader("مقایسه امتیاز معیارهای صندوق‌های منتخب")
             all_details = []
@@ -707,7 +698,7 @@ if menu == "معرفی سبد سرمایه‌گذاری":
                 st.caption("نوسان تاریخی و بیشترین افت فقط با حداقل ۶۰ روز معاملاتی محاسبه می‌شوند؛ اگر تاریخچه کوتاه‌تر باشد، این دو معیار در امتیاز نهایی وارد نمی‌شوند.")
 
             if missing:
-                st.warning("گروه‌های فاقد صندوق واجد شرایط یا دارای وزن هدف کمتر از حد انتخاب مستقل: " + "، ".join(missing) + ". سهم این گروه‌ها تخصیص‌نیافته باقی مانده و بین صندوق‌های دیگر پخش نشده است.")
+                st.info("برای این گروه‌ها صندوق واجد شرایطی انتخاب نشد و وزن آن‌ها بین صندوق‌های منتخب دیگر توزیع شد: " + "، ".join(missing) + ".")
             st.caption("سبد حداکثر ۵ صندوق دارد. حداقل پوشش داده هر صندوق ۳۵٪ است. امتیاز هر صندوق نسبت به صندوق‌های هم‌گروه محاسبه می‌شود، نه کل ۳۸۲ صندوق.")
         st.caption("امتیازها نسبی و آزمایشی‌اند و تضمین‌کننده بازده آینده نیستند.")
 
