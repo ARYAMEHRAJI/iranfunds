@@ -59,6 +59,13 @@ def classify_fund(row):
     return "نامشخص"
 
 
+def _is_sector_fund(row):
+    """صندوق‌های بخشی به‌دلیل تمرکز روی یک صنعت، برای سبد محافظه‌کار کنار گذاشته می‌شوند."""
+    category = str(row.get("category_name") or "").strip().lower()
+    name = str(row.get("name") or "").strip().lower()
+    return "بخشی" in category or "بخشی" in name
+
+
 def _allocate_with_cap(weights, total_weight, cap):
     """وزن یک گروه را متناسب با امتیاز پخش می‌کند و سقف هر صندوق را رعایت می‌کند."""
     weights = pd.Series(weights, dtype=float)
@@ -81,7 +88,7 @@ def _allocate_with_cap(weights, total_weight, cap):
     return result
 
 
-def make_portfolio(scored, targets, min_coverage=35, max_funds=5, min_weight=0.01):
+def make_portfolio(scored, targets, min_coverage=35, max_funds=5, min_weight=0.01, exclude_sector=False):
     """سبد می‌سازد؛ وزن گروه‌های موجود متناسب بازتنظیم و تمرکز هر صندوق محدود می‌شود."""
     eligible = scored[
         (pd.to_numeric(scored["پوشش داده ٪"], errors="coerce") >= min_coverage)
@@ -89,6 +96,8 @@ def make_portfolio(scored, targets, min_coverage=35, max_funds=5, min_weight=0.0
     ].copy()
     eligible["امتیاز"] = pd.to_numeric(eligible["امتیاز"], errors="coerce")
     eligible["پوشش داده ٪"] = pd.to_numeric(eligible["پوشش داده ٪"], errors="coerce")
+    if exclude_sector:
+        eligible = eligible[~eligible.apply(_is_sector_fund, axis=1)].copy()
 
     available = set(eligible["نوع دارایی"].dropna())
     active = {
@@ -216,12 +225,14 @@ def score_breakdown(scored, fund_id):
     return pd.DataFrame(rows)
 
 
-def exclusion_report(scored, portfolio, targets, min_coverage=35, max_funds=5, min_weight=0.01):
+def exclusion_report(scored, portfolio, targets, min_coverage=35, max_funds=5, min_weight=0.01, exclude_sector=False):
     """علت کنارماندن گروه‌ها و تک‌تک صندوق‌ها را بر اساس قواعد واقعی انتخاب توضیح می‌دهد."""
     data = scored.copy()
     coverage = pd.to_numeric(data["پوشش داده ٪"], errors="coerce")
     score = pd.to_numeric(data["امتیاز"], errors="coerce")
     eligible = data[(coverage >= min_coverage) & score.notna()].copy()
+    if exclude_sector:
+        eligible = eligible[~eligible.apply(_is_sector_fund, axis=1)].copy()
     raw_counts = data["نوع دارایی"].value_counts().to_dict()
     eligible_counts = eligible["نوع دارایی"].value_counts().to_dict()
     active = {
@@ -301,14 +312,14 @@ def exclusion_report(scored, portfolio, targets, min_coverage=35, max_funds=5, m
         cov = pd.to_numeric(row.get("پوشش داده ٪"), errors="coerce")
         val = pd.to_numeric(row.get("امتیاز"), errors="coerce")
         target = float(targets.get(kind, 0))
-        if pd.isna(cov) or cov < min_coverage:
+        if exclude_sector and _is_sector_fund(row):
+            reason = "صندوق بخشی روی یک صنعت متمرکز است و برای پروفایل محافظه‌کار در فهرست انتخاب قرار نمی‌گیرد."
+        elif pd.isna(cov) or cov < min_coverage:
             reason = f"پوشش داده {0 if pd.isna(cov) else cov:.0f}٪ است و به حداقل {min_coverage}٪ نمی‌رسد."
         elif pd.isna(val):
             reason = "امتیاز چندمعیاره به دلیل نبود داده معتبر کافی محاسبه نشده است."
         elif target <= 0:
             reason = "برای این گروه در ترکیب هدف این سطح ریسک وزن در نظر گرفته نشده است."
-        elif target <= 0:
-            reason = "برای این گروه در ترکیب هدف وزن تعیین نشده است."
         elif kind in group_reasons:
             reason = group_reasons[kind]
         elif kind in active:
