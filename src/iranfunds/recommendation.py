@@ -90,7 +90,7 @@ def _allocate_with_cap(weights, total_weight, cap):
     return result
 
 
-def _redistribute_by_risk(active, amount, eligible, targets):
+def _redistribute_by_risk(active, amount, eligible, targets, max_group_weight=70):
     """وزن آزاد را با توجه به ریسک واقعی و کیفیت گروه‌های باقی‌مانده پخش می‌کند."""
     if amount <= 0 or not active:
         return
@@ -113,12 +113,22 @@ def _redistribute_by_risk(active, amount, eligible, targets):
         quality_score = max(1.0, float(quality) if pd.notna(quality) else 1.0)
         # گروهی که ظرفیت صندوقی آن پر شده، وزن جدید دریافت نمی‌کند.
         capacity = min(len(group), 5) * 40.0
-        remaining_capacity = max(0.0, capacity - float(active[kind]))
-        scores[kind] = quality_score * fit * remaining_capacity
+        fund_capacity = max(0.0, capacity - float(active[kind]))
+        group_capacity = max(0.0, max_group_weight - float(active[kind]))
+        scores[kind] = quality_score * fit * min(fund_capacity, group_capacity)
     total_score = sum(scores.values())
     if total_score:
         for kind, score in scores.items():
             active[kind] += float(amount) * score / total_score
+
+
+def _cap_group_weights(active, eligible, targets, cap):
+    """تمرکز هر گروه را محدود و وزن اضافه را بین گروه‌های دیگر پخش می‌کند."""
+    for kind in list(active):
+        extra = max(0.0, float(active[kind]) - cap)
+        if extra:
+            active[kind] = cap
+            _redistribute_by_risk(active, extra, eligible, targets, cap)
 
 
 def make_portfolio(scored, targets, min_coverage=35, min_score=50, max_funds=5, min_weight=0.01,
@@ -146,10 +156,12 @@ def make_portfolio(scored, targets, min_coverage=35, min_score=50, max_funds=5, 
         if name in available and weight >= min_weight
     }
     missing = [name for name, weight in targets.items() if weight > 0 and name not in active]
+    max_group_weight = 80.0 if conservative else 70.0
+    _cap_group_weights(active, eligible, targets, max_group_weight)
 
     # وزن گروه‌های فاقد گزینه بر اساس ریسک و کیفیت گروه‌های در دسترس بازتوزیع می‌شود.
     if redistribute_missing:
-        _redistribute_by_risk(active, sum(float(targets[k]) for k in missing), eligible, targets)
+        _redistribute_by_risk(active, sum(float(targets[k]) for k in missing), eligible, targets, max_group_weight)
 
     # برای جلوگیری از تمرکز کامل، سبد باید دست‌کم دو گروه دارایی داشته باشد.
     if len(active) < 2:
@@ -179,7 +191,7 @@ def make_portfolio(scored, targets, min_coverage=35, min_score=50, max_funds=5, 
         removed = min(too_large, key=active.get) if too_large else min(active, key=active.get)
         removed_weight = float(active.pop(removed))
         if redistribute_missing:
-            _redistribute_by_risk(active, removed_weight, eligible, targets)
+            _redistribute_by_risk(active, removed_weight, eligible, targets, max_group_weight)
         if removed not in missing:
             missing.append(removed)
 
@@ -307,8 +319,10 @@ def exclusion_report(scored, portfolio, targets, min_coverage=35, min_score=50, 
         if name in eligible_counts and weight >= min_weight
     }
     missing = [name for name, weight in targets.items() if weight > 0 and name not in active]
+    max_group_weight = 80.0 if conservative else 70.0
+    _cap_group_weights(active, eligible, targets, max_group_weight)
     if redistribute_missing:
-        _redistribute_by_risk(active, sum(float(targets[k]) for k in missing), eligible, targets)
+        _redistribute_by_risk(active, sum(float(targets[k]) for k in missing), eligible, targets, max_group_weight)
     group_reasons = {}
 
     # همان محدودیت‌های تابع ساخت سبد را مرحله‌به‌مرحله اعمال می‌کنیم.
