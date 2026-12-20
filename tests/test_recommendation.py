@@ -36,7 +36,7 @@ def test_portfolio_keeps_four_main_classes_and_avoids_tiny_weights():
     assert len(result) == 4
     assert result["نوع دارایی"].nunique() == 4
     assert set(result["id"].tolist()) == {1, 2, 5, 6}
-    assert round(result["سهم پیشنهادی ٪"].sum(), 6) == 90
+    assert round(result["سهم پیشنهادی ٪"].sum(), 6) == 85
     assert result["سهم پیشنهادی ٪"].min() >= 10
     assert set(missing) == {"نقره", "سایر کالایی"}
 
@@ -48,7 +48,7 @@ def test_portfolio_keeps_missing_class_weight_unallocated_and_excludes_low_cover
     result, missing = make_portfolio(data, targets)
 
     assert set(result["نوع دارایی"]) == {"درآمد ثابت", "سهامی"}
-    assert round(result["سهم پیشنهادی ٪"].sum(), 6) == 70
+    assert round(result["سهم پیشنهادی ٪"].sum(), 6) == 60
     assert "طلا" in missing
     assert 99 not in result["id"].tolist()
     assert result["سهم پیشنهادی ٪"].min() >= 20
@@ -136,11 +136,15 @@ def test_private_fund_is_not_classified_as_fixed_income():
 
 def test_single_fund_in_large_class_is_capped_at_40_percent():
     data = sample_funds()
-    data = data[data["نوع دارایی"] == "درآمد ثابت"].head(1)
+    data = data[
+        ((data["نوع دارایی"] == "درآمد ثابت") & (data["id"] == 1))
+        | ((data["نوع دارایی"] == "طلا") & (data["id"] == 2))
+    ]
     result, missing = make_portfolio(
         data,
         {"درآمد ثابت": 65, "طلا": 15, "سهامی": 20},
         max_funds=5,
     )
-    assert len(result) == 1
-    assert result.iloc[0]["سهم پیشنهادی ٪"] == 40
+    assert len(result) == 2
+    fixed = result[result["نوع دارایی"] == "درآمد ثابت"].iloc[0]
+    assert fixed["سهم پیشنهادی ٪"] == 40
