@@ -224,7 +224,9 @@ def score_breakdown(scored, fund_id):
         rows.append({
             "معیار": label,
             "امتیاز معیار از ۱۰۰": float(value),
-            "وزن معیار ٪": float(effective_weight),
+            "وزن پایه ٪": float(weight),
+            "وزن مؤثر خام ٪": float(effective_weight),
+            "وزن معیار ٪": float(effective_weight) / float(coverage) * 100,
             "امتیاز وزنی خام": weighted_points,
             "سهم در امتیاز نهایی": weighted_points / (float(coverage) / 100),
         })
