@@ -701,7 +701,7 @@ if menu == "معرفی سبد سرمایه‌گذاری":
                 st.caption("امتیاز هر معیار به‌صورت نسبی در گروه دارایی همان صندوق محاسبه شده است. به‌دلیل تفاوت گروه‌ها، مقایسه مستقیم امتیاز نهایی صندوق‌های طلا و سهامی به معنی مقایسه هم‌جنس نیست.")
 
             if missing:
-                st.warning("گروه‌های فاقد صندوق واجد شرایط یا دارای وزن هدف کمتر از حد انتخاب مستقل: " + "، ".join(missing) + ". وزن آن‌ها میان گروه‌های منتخب بازتوزیع شده است.")
+                st.warning("گروه‌های فاقد صندوق واجد شرایط یا دارای وزن هدف کمتر از حد انتخاب مستقل: " + "، ".join(missing) + ". سهم این گروه‌ها تخصیص‌نیافته باقی مانده و بین صندوق‌های دیگر پخش نشده است.")
             st.caption("سبد حداکثر ۵ صندوق دارد. حداقل پوشش داده هر صندوق ۳۵٪ است. امتیاز هر صندوق نسبت به صندوق‌های هم‌گروه محاسبه می‌شود، نه کل ۳۸۲ صندوق.")
         st.caption("امتیازها نسبی و آزمایشی‌اند و تضمین‌کننده بازده آینده نیستند.")
 
@@ -732,6 +732,10 @@ elif menu == "مقایسه صندوق‌ها":
     ids = st.session_state.get("compare_selection", [])
     if ids:
         data = funds[funds["id"].isin(ids)].copy()
+        st.caption("صندوق‌های انتخاب‌شده: " + "، ".join(
+            f"{str(row['symbol']).strip() if pd.notna(row['symbol']) and str(row['symbol']).strip() else 'بدون نماد'} — {row['name']}"
+            for _, row in data.iterrows()
+        ))
         tab_returns, tab_risk, tab_allocation, tab_flows, tab_score, tab_custom = st.tabs([
             "بازدهی", "ریسک", "ترکیب دارایی", "اندازه و جریان پول", "امتیاز صندوق‌ها", "معیار دلخواه"
         ])
@@ -977,7 +981,8 @@ else:
     fund_id = st.session_state.get("single_fund_id", next(iter(options.values())))
     profile = st.session_state.get("single_fund_risk", "متوسط")
     row = funds[funds["id"] == fund_id].iloc[0]
-    st.subheader(f"{row['name']} ({row['symbol'] or 'بدون نماد'})")
+    st.subheader(str(row["symbol"]).strip() if pd.notna(row["symbol"]) and str(row["symbol"]).strip() else "نماد ثبت نشده")
+    st.caption(str(row["name"]))
 
     cols = st.columns(2)
     with cols[0]:
