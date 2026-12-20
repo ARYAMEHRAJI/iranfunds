@@ -175,8 +175,8 @@ def score_funds(funds, history, risk_level):
     deposit = pd.to_numeric(data["deposit_pct"], errors="coerce")
     fixed = bond.fillna(0) + deposit.fillna(0)
     fixed = fixed.where(bond.notna() | deposit.notna())
-    targets = {"محافظه‌کار": (15, 45), "متوسط": (30, 30),
-               "رشدگرا": (50, 15), "ریسک‌پذیر": (60, 5)}
+    targets = {"محافظه‌کار": (15, 35), "متوسط": (25, 25),
+               "رشدگرا": (35, 15), "ریسک‌پذیر": (40, 10)}
     stock_target, fixed_target = targets[risk_level]
     fit = 100 - ((stock - stock_target).abs() + (fixed - fixed_target).abs()) / 2
     add_score(fit.clip(0, 100), 10, "امتیاز ترکیب دارایی")
@@ -193,43 +193,15 @@ def score_funds(funds, history, risk_level):
 
 def portfolio_targets(risk_level, inflation_hedge, horizon, experienced=False,
                      priority=None, behavior=None, max_loss=None, experience=None):
-    """وزن اولیه را از پاسخ‌های واقعی پرسش‌نامه و بودجه ریسک محاسبه می‌کند."""
-    h = {"کمتر از ۶ ماه": 0.0, "۶ تا ۱۲ ماه": 0.25, "۱ تا ۳ سال": 0.65, "بیش از ۳ سال": 1.0}.get(horizon, 0.25)
-    p = {"اصل پولم کمتر در معرض نوسان باشد": 0.0, "قدرت خریدم تا حد ممکن حفظ شود": 0.30,
-         "رشد مناسب با ریسک قابل‌کنترل می‌خواهم": 0.65, "برای بیشترین رشد بلندمدت، نوسان را می‌پذیرم": 1.0}.get(priority, 0.35)
-    b = {"احتمالاً می‌فروشم تا بیشتر ضرر نکنم": 0.0, "بخشی را نقد می‌کنم تا خیالم راحت‌تر شود": 0.30,
-         "فعلاً نگه می‌دارم و علت افت را بررسی می‌کنم": 0.70,
-         "اگر دلیل بنیادی عوض نشده باشد، حتی ممکن است اضافه کنم": 1.0}.get(behavior, 0.35)
-    d = {"کمتر از ۵ درصد": 0.0, "۵ تا ۱۰ درصد": 0.30, "۱۰ تا ۲۰ درصد": 0.70, "بیش از ۲۰ درصد": 1.0}.get(max_loss, 0.3)
-    e = {"تجربه جدی ندارم و بیشتر پس‌انداز نقدی داشته‌ام": 0.0,
-         "بیشتر طلا، ارز یا سپرده بانکی داشته‌ام": 0.2,
-         "صندوق‌ها یا بورس را تجربه کرده‌ام": 0.6,
-         "چند دوره صعود و افت بازار را تجربه کرده‌ام و سبد متنوع داشته‌ام": 1.0}.get(experience, 0.0)
-    capacity = 0.20*h + 0.20*p + 0.25*b + 0.25*d + 0.10*e
-    risk_budget = 5 + 75*capacity
-    if horizon == "کمتر از ۶ ماه": risk_budget = min(risk_budget, 12)
-    if behavior == "احتمالاً می‌فروشم تا بیشتر ضرر نکنم": risk_budget = min(risk_budget, 15)
-    if max_loss == "کمتر از ۵ درصد": risk_budget = min(risk_budget, 8)
-    elif max_loss == "۵ تا ۱۰ درصد": risk_budget = min(risk_budget, 35)
-    if priority == "اصل پولم کمتر در معرض نوسان باشد": risk_budget = min(risk_budget, 20)
-    if not experienced: risk_budget = min(risk_budget, 55)
-
-    hedge = {"کم": 0.20, "متوسط": 0.35, "زیاد": 0.50}.get(inflation_hedge, 0.35)
-    gold = risk_budget * hedge
-    growth = risk_budget - gold
-    equity_share = 0.45 + 0.30*capacity
-    equity = growth * equity_share
-    mixed = growth * (1-equity_share) * 0.65
-    commodities = growth * (1-equity_share) * 0.35
-    targets = {"درآمد ثابت": 100-risk_budget, "طلا": gold, "نقره": commodities*0.35,
-               "سایر کالایی": commodities*0.65, "سهامی": equity, "مختلط": mixed,
-               "سهامی اهرمی": 0.0}
-    if experienced and horizon == "بیش از ۳ سال" and risk_budget >= 65:
-        leveraged = min(8.0, max(0.0, (risk_budget-60)*0.4))
-        targets["سهامی"] -= leveraged
-        targets["سهامی اهرمی"] = leveraged
-    total = sum(targets.values())
-    return {k: v*100/total for k, v in targets.items()}
+    """وزن ثابت چهار گروه دارایی را متناسب با سطح ریسک برمی‌گرداند."""
+    # سهم کالا میان صندوق نقره و سایر صندوق‌های کالایی تقسیم شده است.
+    allocations = {
+        "محافظه‌کار": {"درآمد ثابت": 35, "طلا": 40, "سهامی": 15, "نقره": 6, "سایر کالایی": 4},
+        "متوسط": {"درآمد ثابت": 25, "طلا": 35, "سهامی": 25, "نقره": 9, "سایر کالایی": 6},
+        "رشدگرا": {"درآمد ثابت": 15, "طلا": 35, "سهامی": 35, "نقره": 9, "سایر کالایی": 6},
+        "ریسک‌پذیر": {"درآمد ثابت": 10, "طلا": 30, "سهامی": 40, "نقره": 12, "سایر کالایی": 8},
+    }
+    return allocations[risk_level].copy()
 
 
 def sort_chart(data, category, value):
