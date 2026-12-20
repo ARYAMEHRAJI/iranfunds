@@ -215,3 +215,37 @@ def test_sector_detection_uses_industry_names_without_sector_word():
     from iranfunds.recommendation import _is_sector_fund
     assert _is_sector_fund({"name": "صندوق سهامی صنعت برق", "category_name": "در سهام"})
     assert _is_sector_fund({"name": "صندوق پتروشیمی", "category_name": "در سهام"})
+
+
+def test_low_score_fund_is_excluded_and_its_group_weight_is_redistributed():
+    data = pd.DataFrame([
+        {"id": 1, "symbol": "FIX", "name": "درآمد ثابت", "category_name": "درآمد ثابت",
+         "نوع دارایی": "درآمد ثابت", "امتیاز": 80, "پوشش داده ٪": 80},
+        {"id": 2, "symbol": "GOLD", "name": "طلا", "category_name": "طلا",
+         "نوع دارایی": "طلا", "امتیاز": 75, "پوشش داده ٪": 80},
+        {"id": 3, "symbol": "MIX", "name": "مختلط ضعیف", "category_name": "مختلط",
+         "نوع دارایی": "مختلط", "امتیاز": 47, "پوشش داده ٪": 80},
+    ])
+    targets = {"درآمد ثابت": 50, "طلا": 30, "مختلط": 20}
+    result, missing = make_portfolio(data, targets)
+    assert set(result["symbol"]) == {"FIX", "GOLD"}
+    assert round(result["سهم پیشنهادی ٪"].sum(), 6) == 100
+    assert "مختلط" in missing
+    _, report = exclusion_report(data, result, targets)
+    reason = report.loc[report["نماد"] == "MIX", "دلیل انتخاب‌نشدن"].iloc[0]
+    assert "کمتر از حداقل کیفیت 50" in reason
+
+
+def test_exclusion_report_uses_same_redistribution_weights_as_portfolio_builder():
+    data = pd.DataFrame([
+        {"id": 1, "symbol": "FIX", "name": "درآمد ثابت", "category_name": "درآمد ثابت",
+         "نوع دارایی": "درآمد ثابت", "امتیاز": 80, "پوشش داده ٪": 80},
+        {"id": 2, "symbol": "GOLD", "name": "طلا", "category_name": "طلا",
+         "نوع دارایی": "طلا", "امتیاز": 75, "پوشش داده ٪": 80},
+    ])
+    targets = {"درآمد ثابت": 50, "طلا": 30, "مختلط": 20}
+    result, missing = make_portfolio(data, targets, conservative=True)
+    categories, _ = exclusion_report(data, result, targets, conservative=True)
+    assert round(result["سهم پیشنهادی ٪"].sum(), 6) == 100
+    assert set(missing) == {"مختلط"}
+    assert categories.loc[categories["گروه دارایی"] == "مختلط", "دلیل وضعیت"].iloc[0] != "این گروه وارد سبد شده است."
