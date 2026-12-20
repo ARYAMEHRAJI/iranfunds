@@ -356,7 +356,7 @@ def exclusion_report(scored, portfolio, targets, min_coverage=35, min_score=50, 
             )
         removed_weight = float(active.pop(removed))
         if redistribute_missing:
-            _redistribute_by_risk(active, removed_weight, eligible, targets)
+            _redistribute_by_risk(active, removed_weight, eligible, targets, max_group_weight)
 
     if len(active) < 2:
         for kind in active:
