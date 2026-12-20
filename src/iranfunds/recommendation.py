@@ -48,6 +48,34 @@ def fund_strategy(row):
     return "نامشخص"
 
 
+def fund_peer_group(row):
+    """گروه همتای مناسب برای مقایسه عملکرد صندوق را مشخص می‌کند."""
+    strategy = fund_strategy(row)
+    if strategy == "بخشی":
+        label = str(row.get("name") or "").lower()
+        sectors = {
+            "پتروشیمی": ["پتروشیمی"],
+            "فلزات": ["فلزات", "فولاد", "مس"],
+            "پالایشی": ["پالایشی", "پالایش"],
+            "بانکی": ["بانک", "بانکی"],
+            "دارویی": ["دارو", "دارویی"],
+            "سیمانی": ["سیمان"],
+            "زراعت": ["زراعت", "کشاورزی"],
+            "خودرویی": ["خودرو", "قطعه"],
+            "فناوری": ["فناوری", "تکنولوژی"],
+            "برق": ["برق", "نیروگاهی"],
+        }
+        for sector, words in sectors.items():
+            if any(word in label for word in words):
+                return "سهامی بخشی " + sector
+        return "سهامی بخشی سایر"
+    if strategy in ["شاخصی", "اهرمـی"]:
+        return "سهامی " + strategy
+    if strategy == "سهامی متنوع":
+        return "سهامی متنوع"
+    return classify_fund(row)
+
+
 def classify_fund(row):
     """کلاس دارایی صندوق را برای تعیین وزن سبد مشخص می‌کند."""
     strategy = fund_strategy(row)
