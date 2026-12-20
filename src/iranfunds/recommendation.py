@@ -75,10 +75,12 @@ def _allocate_with_cap(weights, total_weight, cap):
     weights = pd.Series(weights, dtype=float)
     result = pd.Series(0.0, index=weights.index)
     remaining = float(total_weight)
+    caps = (pd.Series(float(cap), index=weights.index) if not isinstance(cap, pd.Series)
+            else pd.to_numeric(cap, errors="coerce").reindex(weights.index).fillna(0))
     for _ in range(len(weights) + 1):
         if remaining <= 0.000001:
             break
-        capacity = (cap - result).clip(lower=0)
+        capacity = (caps - result).clip(lower=0)
         indexes = capacity[capacity > 0.000001].index
         if len(indexes) == 0:
             break
@@ -93,45 +95,73 @@ def _allocate_with_cap(weights, total_weight, cap):
 
 
 def make_portfolio(scored, targets, min_coverage=35, min_score=50, max_funds=5, min_weight=0.01,
-                   exclude_sector=False, conservative=False, redistribute_missing=True):
-    """سبد را بدون وجه نقد و با توزیع مجدد کنترل‌شده می‌سازد."""
+                   exclude_sector=False, conservative=False, redistribute_missing=True,
+                   risk_level="متوسط", experienced=False, horizon=None):
+    """سبد را با تفکیک کلاس دارایی و استراتژی صندوق می‌سازد."""
     eligible = scored[
         (pd.to_numeric(scored["پوشش داده ٪"], errors="coerce") >= min_coverage)
         & (pd.to_numeric(scored["امتیاز"], errors="coerce") >= min_score)
     ].copy()
     eligible["امتیاز"] = pd.to_numeric(eligible["امتیاز"], errors="coerce")
     eligible["پوشش داده ٪"] = pd.to_numeric(eligible["پوشش داده ٪"], errors="coerce")
-    if exclude_sector:
-        eligible = eligible[~eligible.apply(_is_sector_fund, axis=1)].copy()
-    if conservative:
-        stock = pd.to_numeric(eligible.get("stock_pct", pd.Series(index=eligible.index, dtype=float)), errors="coerce")
-        risky_mixed = (eligible["نوع دارایی"] == "مختلط") & (stock.isna() | (stock > 25))
-        eligible = eligible[~risky_mixed].copy()
+    if "سبک صندوق" not in eligible:
+        eligible["سبک صندوق"] = eligible.apply(fund_strategy, axis=1)
+    excluded = ["مختلط", "نامشخص", "خصوصی", "پروژه‌ای", "بازارگردانی", "املاک و مستغلات"]
+    eligible = eligible[~eligible["نوع دارایی"].isin(excluded)].copy()
+    if exclude_sector or conservative:
+        eligible = eligible[eligible["سبک صندوق"] != "بخشی"].copy()
+    leverage_ok = (risk_level == "ریسک‌پذیر" and experienced
+                   and horizon in ["۱ تا ۳ سال", "بیش از ۳ سال"])
+    if not leverage_ok:
+        eligible = eligible[eligible["سبک صندوق"] != "اهرمـی"].copy()
+    if eligible.empty:
+        return pd.DataFrame(), list(targets)
 
-    # صندوق مختلط تا زمان تفکیک ترکیب واقعی دارایی‌هایش وارد سبد نمی‌شود.
-    eligible = eligible[~eligible["نوع دارایی"].isin(["مختلط", "نامشخص", "خصوصی", "پروژه‌ای"])].copy()
-    available = set(eligible["نوع دارایی"].dropna())
+    def group_candidates(kind):
+        group = eligible[eligible["نوع دارایی"] == kind].sort_values(
+            ["امتیاز", "پوشش داده ٪"], ascending=[False, False]).copy()
+        selected, caps = [], []
+        used_sector = used_leverage = False
+        for index, row in group.iterrows():
+            strategy = row["سبک صندوق"]
+            if strategy == "بخشی":
+                if used_sector: continue
+                used_sector = True
+                cap_value = 15.0
+            elif strategy == "اهرمـی":
+                if used_leverage: continue
+                used_leverage = True
+                cap_value = 10.0
+            else:
+                cap_value = 40.0
+            selected.append(index)
+            caps.append(cap_value)
+        return group.loc[selected].assign(_سقف=caps)
+
+    candidates = {kind: group_candidates(kind) for kind in targets}
     active = {kind: float(weight) for kind, weight in targets.items()
-              if float(weight) >= min_weight and kind in available}
+              if float(weight) >= min_weight and not candidates.get(kind, pd.DataFrame()).empty}
     missing = [kind for kind, weight in targets.items()
                if float(weight) >= min_weight and kind not in active]
     if not active:
         return pd.DataFrame(), list(dict.fromkeys(missing))
 
-    # گروه‌های فاقد ظرفیت یا صندوق کافی حذف می‌شوند و وزنشان میان گروه‌های
-    # باقی‌مانده، متناسب با وزن هدف و با رعایت سقف ۴۰٪ هر صندوق توزیع می‌شود.
     while active:
-        capacities = pd.Series({kind: min(100.0,
-            len(eligible[eligible["نوع دارایی"] == kind]) * 40.0) for kind in active})
+        capacities = pd.Series({kind: min(100.0, float(candidates[kind]["_سقف"].sum())) for kind in active})
         if float(capacities.sum()) < 99.999:
             removed = min(active, key=active.get)
             active.pop(removed)
             missing.append(removed)
             continue
         allocations = _allocate_with_cap(pd.Series(active), 100.0, capacities)
-        counts = {kind: int(math.ceil(weight / 40.0 - 1e-9))
-                  for kind, weight in allocations.items() if weight > 0}
-        if sum(counts.values()) <= max_funds:
+        chosen = {}
+        for kind, weight in allocations.items():
+            if weight <= 0: continue
+            group = candidates[kind].copy()
+            group["_ظرفیت تجمعی"] = group["_سقف"].cumsum()
+            group = group[group["_ظرفیت تجمعی"].shift(fill_value=0) < weight]
+            chosen[kind] = group
+        if sum(len(group) for group in chosen.values()) <= max_funds:
             active = allocations.to_dict()
             break
         removed = min(active, key=active.get)
@@ -142,12 +172,11 @@ def make_portfolio(scored, targets, min_coverage=35, min_score=50, max_funds=5, 
 
     picks = []
     for kind, group_weight in active.items():
-        group = eligible[eligible["نوع دارایی"] == kind].sort_values(
-            ["امتیاز", "پوشش داده ٪"], ascending=[False, False]
-        ).head(counts[kind])
+        group = chosen[kind]
         fund_weights = _allocate_with_cap(
             group["امتیاز"].clip(lower=0).set_axis(group["id"].astype(int)),
-            total_weight=group_weight, cap=40.0,
+            total_weight=group_weight,
+            cap=group["_سقف"].set_axis(group["id"].astype(int)),
         )
         for _, fund in group.iterrows():
             fund_id = int(fund["id"])
@@ -156,9 +185,8 @@ def make_portfolio(scored, targets, min_coverage=35, min_score=50, max_funds=5, 
                 picks.append({
                     "id": fund_id, "symbol": fund.get("symbol"), "name": fund["name"],
                     "category_name": fund.get("category_name"), "نوع دارایی": kind,
-                    "امتیاز": float(fund["امتیاز"]),
-                    "پوشش داده ٪": float(fund["پوشش داده ٪"]),
-                    "سهم پیشنهادی ٪": weight,
+                    "سبک صندوق": fund["سبک صندوق"], "امتیاز": float(fund["امتیاز"]),
+                    "پوشش داده ٪": float(fund["پوشش داده ٪"]), "سهم پیشنهادی ٪": weight,
                 })
     result = pd.DataFrame(picks)
     if result.empty:
