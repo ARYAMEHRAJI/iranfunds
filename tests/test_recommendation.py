@@ -1,6 +1,6 @@
 import pandas as pd
 
-from iranfunds.recommendation import classify_fund, make_portfolio, score_breakdown
+from iranfunds.recommendation import classify_fund, exclusion_report, make_portfolio, score_breakdown
 
 
 def sample_funds():
@@ -226,7 +226,7 @@ def test_low_score_fund_is_excluded_and_its_group_weight_is_redistributed():
         {"id": 3, "symbol": "MIX", "name": "مختلط ضعیف", "category_name": "مختلط",
          "نوع دارایی": "مختلط", "امتیاز": 47, "پوشش داده ٪": 80},
     ])
-    targets = {"درآمد ثابت": 50, "طلا": 30, "مختلط": 20}
+    targets = {"درآمد ثابت": 40, "طلا": 40, "مختلط": 20}
     result, missing = make_portfolio(data, targets)
     assert set(result["symbol"]) == {"FIX", "GOLD"}
     assert round(result["سهم پیشنهادی ٪"].sum(), 6) == 100
@@ -243,7 +243,7 @@ def test_exclusion_report_uses_same_redistribution_weights_as_portfolio_builder(
         {"id": 2, "symbol": "GOLD", "name": "طلا", "category_name": "طلا",
          "نوع دارایی": "طلا", "امتیاز": 75, "پوشش داده ٪": 80},
     ])
-    targets = {"درآمد ثابت": 50, "طلا": 30, "مختلط": 20}
+    targets = {"درآمد ثابت": 40, "طلا": 40, "مختلط": 20}
     result, missing = make_portfolio(data, targets, conservative=True)
     categories, _ = exclusion_report(data, result, targets, conservative=True)
     assert round(result["سهم پیشنهادی ٪"].sum(), 6) == 100
