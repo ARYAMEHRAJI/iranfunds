@@ -163,3 +163,49 @@ def test_single_candidate_cannot_break_concentration_limit():
     assert "درآمد ثابت" in missing
 
 # آزمون‌های کنترل ریسک و تفکیک صندوق‌های اهرمی.
+
+
+
+def test_conservative_portfolio_keeps_missing_weight_unallocated():
+    data = pd.DataFrame([
+        {"id": 1, "symbol": "FIX1", "name": "درآمد ثابت یک", "category_name": "درآمد ثابت",
+         "نوع دارایی": "درآمد ثابت", "امتیاز": 90, "پوشش داده ٪": 80},
+        {"id": 2, "symbol": "FIX2", "name": "درآمد ثابت دو", "category_name": "درآمد ثابت",
+         "نوع دارایی": "درآمد ثابت", "امتیاز": 85, "پوشش داده ٪": 80},
+        {"id": 3, "symbol": "GOLD", "name": "صندوق طلا", "category_name": "طلا",
+         "نوع دارایی": "طلا", "امتیاز": 80, "پوشش داده ٪": 80},
+    ])
+    result, missing = make_portfolio(
+        data, {"درآمد ثابت": 55, "طلا": 8, "سهامی": 4, "مختلط": 8},
+        conservative=True, redistribute_missing=False,
+    )
+    assert round(result["سهم پیشنهادی ٪"].sum(), 6) == 63
+    assert set(missing) == {"سهامی", "مختلط"}
+
+
+def test_conservative_portfolio_rejects_risky_or_unknown_mixed_funds():
+    data = pd.DataFrame([
+        {"id": 1, "symbol": "FIX1", "name": "درآمد ثابت یک", "category_name": "درآمد ثابت",
+         "نوع دارایی": "درآمد ثابت", "امتیاز": 90, "پوشش داده ٪": 80},
+        {"id": 2, "symbol": "FIX2", "name": "درآمد ثابت دو", "category_name": "درآمد ثابت",
+         "نوع دارایی": "درآمد ثابت", "امتیاز": 85, "پوشش داده ٪": 80},
+        {"id": 3, "symbol": "MIX1", "name": "مختلط پرسهام", "category_name": "مختلط",
+         "نوع دارایی": "مختلط", "امتیاز": 99, "پوشش داده ٪": 80, "stock_pct": 45},
+        {"id": 4, "symbol": "MIX2", "name": "مختلط نامشخص", "category_name": "مختلط",
+         "نوع دارایی": "مختلط", "امتیاز": 98, "پوشش داده ٪": 80, "stock_pct": None},
+        {"id": 5, "symbol": "MIX3", "name": "مختلط کم‌سهام", "category_name": "مختلط",
+         "نوع دارایی": "مختلط", "امتیاز": 80, "پوشش داده ٪": 80, "stock_pct": 20},
+    ])
+    result, _ = make_portfolio(
+        data, {"درآمد ثابت": 55, "مختلط": 8},
+        conservative=True, redistribute_missing=False,
+    )
+    assert "MIX3" in result["symbol"].tolist()
+    assert "MIX1" not in result["symbol"].tolist()
+    assert "MIX2" not in result["symbol"].tolist()
+
+
+def test_sector_detection_uses_industry_names_without_sector_word():
+    from iranfunds.recommendation import _is_sector_fund
+    assert _is_sector_fund({"name": "صندوق سهامی صنعت برق", "category_name": "در سهام"})
+    assert _is_sector_fund({"name": "صندوق پتروشیمی", "category_name": "در سهام"})
