@@ -16,19 +16,23 @@ CRITERIA = [
 ]
 
 
-def make_portfolio(scored, targets, min_coverage=35, max_funds=6):
-    """از هر گروه فقط بهترین صندوق را انتخاب می‌کند و وزن‌ها را بازتوزیع می‌کند."""
+def make_portfolio(scored, targets, min_coverage=35, max_funds=5, min_weight=8):
+    """سبد کم‌تعداد می‌سازد و از وزن‌های ناچیز جلوگیری می‌کند."""
     eligible = scored[
         (pd.to_numeric(scored["پوشش داده ٪"], errors="coerce") >= min_coverage)
         & pd.to_numeric(scored["امتیاز"], errors="coerce").notna()
     ].copy()
 
     available = set(eligible["نوع دارایی"].dropna())
-    active = {name: weight for name, weight in targets.items()
-              if name in available and weight > 0}
+    active = {
+        name: float(weight) for name, weight in targets.items()
+        if name in available and weight >= min_weight
+    }
     active = dict(sorted(active.items(), key=lambda item: item[1], reverse=True)[:max_funds])
-    missing = [name for name, weight in targets.items()
-               if weight > 0 and name not in active]
+    missing = [
+        name for name, weight in targets.items()
+        if weight > 0 and name not in active
+    ]
 
     if len(active) < 2:
         return pd.DataFrame(), missing
