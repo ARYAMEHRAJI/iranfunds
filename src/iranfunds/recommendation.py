@@ -147,6 +147,7 @@ def make_portfolio(scored, targets, min_coverage=35, max_funds=5, min_weight=8):
         counts[kind] += 1
         slots -= 1
 
+    # سقف ۵۰ درصد فقط برای سبد دقیقاً دوصندوقی مجاز است.
     cap = 50.0 if sum(counts.values()) == 2 else 40.0
     picks = []
     for kind, group_weight in group_weights.items():
