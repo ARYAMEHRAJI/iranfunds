@@ -13,7 +13,7 @@ import streamlit as st
 # معرفی مسیر پوشه src پیش از وارد کردن ماژول‌های پروژه
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 
-from iranfunds.recommendation import classify_fund, fund_strategy, make_portfolio, score_breakdown, exclusion_report
+from iranfunds.recommendation import classify_fund, fund_strategy, fund_peer_group, make_portfolio, score_breakdown, exclusion_report
 
 pio.templates["iranfunds"] = pio.templates["plotly_white"]
 pio.templates["iranfunds"].layout.font = dict(family="Vazirmatn", size=13, color="#26384d")
@@ -129,13 +129,14 @@ def score_funds(funds, history, risk_level):
     data = funds.copy().set_index("id")
     data["نوع دارایی"] = [fund_class(row) for _, row in data.iterrows()]
     data["سبک صندوق"] = [fund_strategy(row) for _, row in data.iterrows()]
+    data["گروه همتا"] = [fund_peer_group(row) for _, row in data.iterrows()]
     data = data.join(risk_metrics(funds, history))
     total = pd.Series(0.0, index=data.index)
     weight_sum = pd.Series(0.0, index=data.index)
 
     def add_score(values, weight, label, higher=True):
         values = pd.to_numeric(values, errors="coerce")
-        grouped = values.groupby(data["نوع دارایی"])
+        grouped = values.groupby(data["گروه همتا"])
         ranked = (grouped.rank(pct=True) if higher
                   else grouped.rank(ascending=False, pct=True)) * 100
         data[label] = ranked
@@ -149,7 +150,7 @@ def score_funds(funds, history, risk_level):
     return_weights = pd.Series(0.0, index=data.index)
     for column, weight in {"return_year": .35, "return_six_month": .30,
                            "return_quarter": .20, "return_month": .15}.items():
-        ranked = pd.to_numeric(data[column], errors="coerce").groupby(data["نوع دارایی"]).rank(pct=True) * 100
+        ranked = pd.to_numeric(data[column], errors="coerce").groupby(data["گروه همتا"]).rank(pct=True) * 100
         returns.loc[ranked.notna()] += ranked.dropna() * weight
         return_weights.loc[ranked.notna()] += weight
     # وزن بازدهی متناسب با تعداد/پوشش دوره‌های موجود است؛ یک دوره تنها
