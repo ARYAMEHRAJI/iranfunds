@@ -1,5 +1,6 @@
 """منطق مستقل و قابل‌آزمون برای انتخاب صندوق و نمایش امتیاز معیارها."""
 
+import math
 import pandas as pd
 
 
@@ -17,31 +18,32 @@ CRITERIA = [
 
 
 def classify_fund(row):
-    """طبقه‌بندی محافظه‌کارانه صندوق؛ نوع نامعلوم هرگز مختلط فرض نمی‌شود."""
+    """نوع صندوق را با اولویت برچسب‌های مشخص منبع تشخیص می‌دهد."""
     category = str(row.get("category_name") or "").strip().lower()
     name = str(row.get("name") or "").strip().lower()
     label = f"{category} {name}"
     tokens = label.replace("،", " ").split()
 
-    # صندوق خصوصی نباید به‌دلیل برچسب عمومی منبع، درآمد ثابت یا مختلط فرض شود.
     if any(token.startswith(("خصوصی", "private")) for token in tokens):
         return "خصوصی"
-
-    # فقط نشانه‌های مشخص پروژه‌ای را ملاک قرار می‌دهیم؛ «برق» به‌تنهایی
-    # کافی نیست، چون صندوق‌های سهامی صنعت برق هم وجود دارند.
     if any(token.startswith(("پروژه", "خورشیدی")) for token in tokens) or "انرژی تجدیدپذیر" in label:
         return "پروژه‌ای"
     if any(token.startswith(("نقره", "silver")) for token in tokens):
         return "نقره"
     if any(token.startswith(("طلا", "سکه", "gold")) for token in tokens):
         return "طلا"
+
+    # صندوق اهرمی باید مستقل از سهامی عادی ارزیابی شود.
+    if "اهرم" in category or "اهرم" in name or "leveraged" in label:
+        return "سهامی اهرمی"
+
     if any(word in category for word in ["کالایی", "کالا", "commodity"]):
         return "سایر کالایی"
     if any(word in category for word in ["درآمد ثابت", "اوراق", "ثابت"]):
         return "درآمد ثابت"
     if "مختلط" in category:
         return "مختلط"
-    if any(word in category for word in ["سهام", "اهرم", "شاخصی", "بخشی"]):
+    if any(word in category for word in ["سهام", "شاخصی", "بخشی"]):
         return "سهامی"
 
     stock = pd.to_numeric(row.get("stock_pct"), errors="coerce")
@@ -57,118 +59,122 @@ def classify_fund(row):
     return "نامشخص"
 
 
+def _allocate_with_cap(weights, cap):
+    """وزن‌ها را متناسب با امتیاز پخش می‌کند و سقف هر صندوق را رعایت می‌کند."""
+    weights = pd.Series(weights, dtype=float)
+    result = pd.Series(0.0, index=weights.index)
+    remaining = 100.0
+    for _ in range(len(weights) + 1):
+        if remaining <= 0.000001:
+            break
+        capacity = (cap - result).clip(lower=0)
+        indexes = capacity[capacity > 0.000001].index
+        if len(indexes) == 0:
+            break
+        scores = weights.loc[indexes].clip(lower=0)
+        if float(scores.sum()) <= 0:
+            scores = pd.Series(1.0, index=indexes)
+        additions = remaining * scores / float(scores.sum())
+        additions = pd.concat([additions, capacity.loc[indexes]], axis=1).min(axis=1)
+        result.loc[indexes] += additions
+        remaining = max(0.0, 100.0 - float(result.sum()))
+    return result
+
+
 def make_portfolio(scored, targets, min_coverage=35, max_funds=5, min_weight=8):
-    """سبد کم‌تعداد می‌سازد و از وزن‌های ناچیز جلوگیری می‌کند."""
+    """سبد می‌سازد؛ وزن گروه‌های موجود متناسب بازتنظیم و تمرکز هر صندوق محدود می‌شود."""
     eligible = scored[
         (pd.to_numeric(scored["پوشش داده ٪"], errors="coerce") >= min_coverage)
         & pd.to_numeric(scored["امتیاز"], errors="coerce").notna()
     ].copy()
+    eligible["امتیاز"] = pd.to_numeric(eligible["امتیاز"], errors="coerce")
+    eligible["پوشش داده ٪"] = pd.to_numeric(eligible["پوشش داده ٪"], errors="coerce")
 
     available = set(eligible["نوع دارایی"].dropna())
     active = {
         name: float(weight) for name, weight in targets.items()
         if name in available and weight >= min_weight
     }
-    active = dict(sorted(active.items(), key=lambda item: item[1], reverse=True)[:max_funds])
-    missing = [
-        name for name, weight in targets.items()
-        if weight > 0 and name not in active
-    ]
+    active = dict(sorted(active.items(), key=lambda item: item[1], reverse=True))
+    missing = [name for name, weight in targets.items() if weight > 0 and name not in active]
+
+    # فقط گروه‌هایی می‌مانند که تعداد صندوق کافی برای رعایت سقف تمرکز دارند.
+    while len(active) >= 2:
+        total_target = sum(active.values())
+        cap = 50.0 if len(active) == 2 else 40.0
+        required = {
+            kind: max(1, int(math.ceil((weight / total_target * 100) / cap)))
+            for kind, weight in active.items()
+        }
+        too_large = [
+            kind for kind, count in required.items()
+            if len(eligible[eligible["نوع دارایی"] == kind]) < count
+        ]
+        if not too_large and sum(required.values()) <= max_funds:
+            break
+        # حذف کوچک‌ترین گروه کم‌پوشش‌تر از شکستن سقف ریسک بهتر است.
+        removed = min(active, key=active.get)
+        active.pop(removed)
+        if removed not in missing:
+            missing.append(removed)
 
     if len(active) < 2:
         return pd.DataFrame(), missing
 
-    groups = {}
-    for kind, target_weight in active.items():
-        group = eligible[eligible["نوع دارایی"] == kind].copy()
-        group["امتیاز"] = pd.to_numeric(group["امتیاز"], errors="coerce")
-        group["پوشش داده ٪"] = pd.to_numeric(group["پوشش داده ٪"], errors="coerce")
-        groups[kind] = group.sort_values(
+    total_target = sum(active.values())
+    group_weights = {kind: weight * 100 / total_target for kind, weight in active.items()}
+    cap = 50.0 if len(active) == 2 else 40.0
+    counts = {
+        kind: max(1, int(math.ceil(weight / cap)))
+        for kind, weight in group_weights.items()
+    }
+
+    # ظرفیت اضافه را فقط برای تنوع‌بخشی به گروه‌های بزرگ و صندوق‌های هم‌امتیاز مصرف می‌کنیم.
+    slots = max_funds - sum(counts.values())
+    optional = []
+    for kind, weight in group_weights.items():
+        group = eligible[eligible["نوع دارایی"] == kind].sort_values(
             ["امتیاز", "پوشش داده ٪"], ascending=[False, False]
         )
-
-    # در صورت وجود دو صندوق هم‌گروه با امتیاز نزدیک، وزن گروه تقسیم می‌شود.
-    extra_slots = max(0, max_funds - len(active))
-    split_kinds = []
-    for kind, target_weight in active.items():
-        group = groups[kind]
-        if target_weight >= 20 and len(group) >= 2:
-            score_gap = float(group.iloc[0]["امتیاز"] - group.iloc[1]["امتیاز"])
-            if score_gap <= 15:
-                split_kinds.append(kind)
-    split_kinds = set(split_kinds[:extra_slots])
+        if counts[kind] == 1 and weight >= 20 and len(group) >= 2:
+            gap = float(group.iloc[0]["امتیاز"] - group.iloc[1]["امتیاز"])
+            if gap <= 15:
+                optional.append(kind)
+    for kind in optional:
+        if slots <= 0:
+            break
+        counts[kind] += 1
+        slots -= 1
 
     picks = []
-    for kind, target_weight in active.items():
-        group = groups[kind]
-        count = 2 if kind in split_kinds else 1
-        # اگر فقط یک صندوق مناسب در گروه وجود دارد، بیش از ۴۰٪ کل سبد به آن نمی‌دهیم.
-        # باقی‌مانده تخصیص‌نیافته می‌ماند تا ریسک تمرکز پنهان نشود.
-        shares = [target_weight * 0.6, target_weight * 0.4] if count == 2 else [min(target_weight, 40)]
-        for position, (_, fund) in enumerate(group.head(count).iterrows()):
+    for kind, group_weight in group_weights.items():
+        group = eligible[eligible["نوع دارایی"] == kind].sort_values(
+            ["امتیاز", "پوشش داده ٪"], ascending=[False, False]
+        ).head(counts[kind])
+        if len(group) < counts[kind]:
+            continue
+        fund_weights = _allocate_with_cap(
+            group["امتیاز"].clip(lower=0).set_axis(group["id"].astype(int)),
+            cap=cap,
+        )
+        # تابع بالا برای یک گروه وزن ۱۰۰ می‌سازد؛ آن را به سهم همان گروه تبدیل می‌کنیم.
+        for _, fund in group.iterrows():
+            fund_id = int(fund["id"])
+            share = float(fund_weights.loc[fund_id]) * group_weight / 100
             picks.append({
-                "id": int(fund["id"]),
+                "id": fund_id,
                 "symbol": fund.get("symbol"),
                 "name": fund["name"],
                 "category_name": fund.get("category_name"),
                 "نوع دارایی": kind,
                 "امتیاز": float(fund["امتیاز"]),
                 "پوشش داده ٪": float(fund["پوشش داده ٪"]),
-                "سهم پیشنهادی ٪": float(shares[position]),
+                "سهم پیشنهادی ٪": share,
             })
 
     result = pd.DataFrame(picks)
-
-    # اگر وزن بعضی گروه‌ها به‌دلیل نبود صندوق مناسب خالی ماند،
-    # صندوق‌های واجد شرایط دیگر را تا سقف پنج انتخاب اضافه می‌کنیم.
-    investable = {"درآمد ثابت", "طلا", "نقره", "سایر کالایی", "سهامی", "مختلط"}
-    candidates = eligible[eligible["نوع دارایی"].isin(investable)].copy()
-    candidates["امتیاز"] = pd.to_numeric(candidates["امتیاز"], errors="coerce")
-    candidates = candidates.sort_values(
-        ["امتیاز", "پوشش داده ٪"], ascending=[False, False]
-    )
-    selected_ids = set(result["id"].tolist()) if not result.empty else set()
-
-    for _, fund in candidates.iterrows():
-        if len(result) >= max_funds:
-            break
-        fund_id = int(fund["id"])
-        if fund_id in selected_ids:
-            continue
-        result = pd.concat([result, pd.DataFrame([{
-            "id": fund_id,
-            "symbol": fund.get("symbol"),
-            "name": fund["name"],
-            "category_name": fund.get("category_name"),
-            "نوع دارایی": fund["نوع دارایی"],
-            "امتیاز": float(fund["امتیاز"]),
-            "پوشش داده ٪": float(fund["پوشش داده ٪"]),
-            "سهم پیشنهادی ٪": 0.0,
-        }])], ignore_index=True)
-        selected_ids.add(fund_id)
-
-    # وزن باقی‌مانده را بین صندوق‌های منتخب پخش می‌کنیم تا جمع سبد ۱۰۰٪ شود.
-    # سقف هر صندوق ۴۰٪ است، مگر اینکه تعداد صندوق‌های موجود کمتر باشد.
-    if not result.empty:
-        cap = max(40.0, 100.0 / len(result))
-        remaining = max(0.0, 100.0 - float(result["سهم پیشنهادی ٪"].sum()))
-        for _ in range(len(result) + 1):
-            if remaining <= 0.000001:
-                break
-            capacity = (cap - result["سهم پیشنهادی ٪"]).clip(lower=0)
-            available_rows = capacity[capacity > 0.000001].index.tolist()
-            if not available_rows:
-                break
-            scores = result.loc[available_rows, "امتیاز"].clip(lower=0)
-            if float(scores.sum()) <= 0:
-                shares = pd.Series(1.0, index=available_rows)
-            else:
-                shares = scores
-            additions = remaining * shares / float(shares.sum())
-            additions = pd.concat([additions, capacity.loc[available_rows]], axis=1).min(axis=1)
-            result.loc[available_rows, "سهم پیشنهادی ٪"] += additions
-            remaining = max(0.0, 100.0 - float(result["سهم پیشنهادی ٪"].sum()))
-
+    if result.empty:
+        return result, missing
     result = result[result["سهم پیشنهادی ٪"] > 0].sort_values(
         "سهم پیشنهادی ٪", ascending=False
     ).reset_index(drop=True)
@@ -202,5 +208,4 @@ def score_breakdown(scored, fund_id):
             "وزن معیار ٪": float(effective_weight),
             "سهم در امتیاز نهایی": float(value) * float(effective_weight) / float(coverage),
         })
-
     return pd.DataFrame(rows)
