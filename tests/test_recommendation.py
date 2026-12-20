@@ -121,7 +121,8 @@ def test_score_breakdown_uses_effective_return_weight():
     }
     result = score_breakdown(pd.DataFrame([row]), 2)
     returns = result[result["معیار"] == "بازدهی چنددوره‌ای"].iloc[0]
-    assert returns["وزن معیار ٪"] == 12.5
+    assert returns["وزن مؤثر خام ٪"] == 12.5
+    assert round(returns["وزن معیار ٪"], 4) == round(12.5 / 87.5 * 100, 4)
     assert round(result["سهم در امتیاز نهایی"].sum(), 6) == round(
         80 * 12.5 / 87.5, 6
     )
