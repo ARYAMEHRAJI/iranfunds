@@ -36,22 +36,22 @@ def test_portfolio_keeps_four_main_classes_and_avoids_tiny_weights():
     assert len(result) == 4
     assert result["نوع دارایی"].nunique() == 4
     assert set(result["id"].tolist()) == {1, 2, 5, 6}
-    assert round(result["سهم پیشنهادی ٪"].sum(), 6) == 100
+    assert round(result["سهم پیشنهادی ٪"].sum(), 6) == 90
     assert result["سهم پیشنهادی ٪"].min() >= 10
     assert set(missing) == {"نقره", "سایر کالایی"}
 
 
-def test_portfolio_redistributes_missing_classes_and_excludes_low_coverage():
+def test_portfolio_keeps_missing_class_weight_unallocated_and_excludes_low_coverage():
     targets = {"درآمد ثابت": 50, "طلا": 30, "سهامی": 20}
     data = sample_funds()
     data = data[data["نوع دارایی"].isin(["درآمد ثابت", "سهامی"])]
     result, missing = make_portfolio(data, targets)
 
     assert set(result["نوع دارایی"]) == {"درآمد ثابت", "سهامی"}
-    assert round(result["سهم پیشنهادی ٪"].sum(), 6) == 100
+    assert round(result["سهم پیشنهادی ٪"].sum(), 6) == 70
     assert "طلا" in missing
     assert 99 not in result["id"].tolist()
-    assert result["سهم پیشنهادی ٪"].min() >= 10
+    assert result["سهم پیشنهادی ٪"].min() >= 20
 
 
 def test_score_breakdown_matches_weighted_final_score():
