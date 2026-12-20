@@ -242,6 +242,8 @@ def test_exclusion_report_uses_same_redistribution_weights_as_portfolio_builder(
     data = pd.DataFrame([
         {"id": 1, "symbol": "FIX", "name": "درآمد ثابت", "category_name": "درآمد ثابت",
          "نوع دارایی": "درآمد ثابت", "امتیاز": 80, "پوشش داده ٪": 80},
+        {"id": 3, "symbol": "FIX2", "name": "درآمد ثابت دوم", "category_name": "درآمد ثابت",
+         "نوع دارایی": "درآمد ثابت", "امتیاز": 78, "پوشش داده ٪": 80},
         {"id": 2, "symbol": "GOLD", "name": "طلا", "category_name": "طلا",
          "نوع دارایی": "طلا", "امتیاز": 75, "پوشش داده ٪": 80},
     ])
