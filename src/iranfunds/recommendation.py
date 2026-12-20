@@ -245,7 +245,7 @@ def exclusion_report(scored, portfolio, targets, min_coverage=35, max_funds=5, m
     if exclude_sector:
         eligible = eligible[~eligible.apply(_is_sector_fund, axis=1)].copy()
     if conservative:
-        stock = pd.to_numeric(eligible["stock_pct"], errors="coerce")
+        stock = pd.to_numeric(eligible.get("stock_pct", pd.Series(index=eligible.index, dtype=float)), errors="coerce")
         risky_mixed = (eligible["نوع دارایی"] == "مختلط") & (stock.isna() | (stock > 25))
         eligible = eligible[~risky_mixed].copy()
     raw_counts = data["نوع دارایی"].value_counts().to_dict()
