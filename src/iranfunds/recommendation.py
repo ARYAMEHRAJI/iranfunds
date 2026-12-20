@@ -229,7 +229,7 @@ def exclusion_report(scored, portfolio, targets, min_coverage=35, min_score=50, 
         if len(portfolio) >= max_funds:
             group_reasons[kind] = "ظرفیت پنج صندوق تکمیل شده و این گروه نسبت به گروه‌های منتخب وزن هدف کمتری داشته است."
         elif eligible_counts[kind] * 40 < float(target):
-            group_reasons[kind] = "ظرفیت صندوق‌های واجد شرایط برای پوشش وزن هدف کافی نبود؛ کمبود به گروه پرریسک‌تر منتقل نشد."
+            group_reasons[kind] = "ظرفیت این گروه کافی نبود و وزن آن میان گروه‌های واجد شرایط بازتوزیع شد."
         else:
             group_reasons[kind] = "این گروه به‌دلیل محدودیت تعداد صندوق‌ها و اولویت وزن هدف انتخاب نشد."
 
@@ -249,7 +249,7 @@ def exclusion_report(scored, portfolio, targets, min_coverage=35, min_score=50, 
         elif kind in group_reasons:
             reason = group_reasons[kind]
         elif kind in selected_groups and selected_weights.get(kind, 0) + 0.001 < float(target):
-            reason = "ظرفیت صندوق‌های واجد شرایط برای پوشش کامل وزن هدف کافی نبود؛ باقیمانده به گروه پرریسک‌تر منتقل نشد."
+            reason = "وزن نهایی این گروه به‌دلیل محدودیت ظرفیت کاهش یافته و باقیمانده میان گروه‌های واجد شرایط توزیع شده است."
         elif kind in selected_groups:
             reason = "این گروه با حفظ وزن هدف و سقف ۴۰٪ هر صندوق وارد سبد شده است."
         else:
