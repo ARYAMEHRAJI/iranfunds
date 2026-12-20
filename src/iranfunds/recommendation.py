@@ -21,6 +21,10 @@ def fund_strategy(row):
     category = str(row.get("category_name") or "").strip().lower()
     name = str(row.get("name") or "").strip().lower()
     label = f"{category} {name}"
+    # دسته رسمی شاخصی، بخشی و اهرمی بر واژه‌های عمومی نام صندوق اولویت دارد.
+    if "بخشی" in category: return "بخشی"
+    if "شاخصی" in category: return "شاخصی"
+    if "اهرم" in category: return "اهرمـی"
     if any(x in label for x in ["بازارگردانی", "market making"]): return "بازارگردانی"
     if any(x in label for x in ["خصوصی", "private"]): return "خصوصی"
     if any(x in label for x in ["پروژه", "خورشیدی", "انرژی تجدیدپذیر"]): return "پروژه‌ای"
