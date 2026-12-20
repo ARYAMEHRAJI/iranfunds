@@ -105,3 +105,18 @@ def test_score_breakdown_uses_effective_return_weight():
     assert round(result["سهم در امتیاز نهایی"].sum(), 6) == round(
         80 * 12.5 / 87.5, 6
     )
+
+def test_large_class_weight_splits_between_close_scoring_funds():
+    data = sample_funds()
+    data.loc[data["id"] == 5, "امتیاز"] = 90
+    data.loc[data["id"] == 15, "امتیاز"] = 85
+    data.loc[data["id"] == 2, "امتیاز"] = 89
+    data.loc[data["id"] == 12, "امتیاز"] = 84
+    targets = {"سهامی": 50, "طلا": 25, "مختلط": 15}
+
+    result, missing = make_portfolio(data, targets)
+
+    assert len(result) == 5
+    assert round(result.loc[result["نوع دارایی"] == "سهامی", "سهم پیشنهادی ٪"].sum(), 6) == 50
+    assert round(result.loc[result["نوع دارایی"] == "طلا", "سهم پیشنهادی ٪"].sum(), 6) == 25
+    assert round(result["سهم پیشنهادی ٪"].sum(), 6) == 90
