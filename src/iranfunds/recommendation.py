@@ -59,11 +59,11 @@ def classify_fund(row):
     return "نامشخص"
 
 
-def _allocate_with_cap(weights, cap):
-    """وزن‌ها را متناسب با امتیاز پخش می‌کند و سقف هر صندوق را رعایت می‌کند."""
+def _allocate_with_cap(weights, total_weight, cap):
+    """وزن یک گروه را متناسب با امتیاز پخش می‌کند و سقف هر صندوق را رعایت می‌کند."""
     weights = pd.Series(weights, dtype=float)
     result = pd.Series(0.0, index=weights.index)
-    remaining = 100.0
+    remaining = float(total_weight)
     for _ in range(len(weights) + 1):
         if remaining <= 0.000001:
             break
@@ -155,12 +155,12 @@ def make_portfolio(scored, targets, min_coverage=35, max_funds=5, min_weight=8):
             continue
         fund_weights = _allocate_with_cap(
             group["امتیاز"].clip(lower=0).set_axis(group["id"].astype(int)),
+            total_weight=group_weight,
             cap=cap,
         )
-        # تابع بالا برای یک گروه وزن ۱۰۰ می‌سازد؛ آن را به سهم همان گروه تبدیل می‌کنیم.
         for _, fund in group.iterrows():
             fund_id = int(fund["id"])
-            share = float(fund_weights.loc[fund_id]) * group_weight / 100
+            share = float(fund_weights.loc[fund_id])
             picks.append({
                 "id": fund_id,
                 "symbol": fund.get("symbol"),
