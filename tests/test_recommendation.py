@@ -157,4 +157,4 @@ def test_official_sector_category_overrides_commodity_words_in_fund_name():
     item = {"name": "نفتو داریوش", "category_name": "در سهام-بخشی"}
     assert fund_strategy(item) == "بخشی"
     assert classify_fund(item) == "سهامی"
-    assert fund_peer_group(item) == "سهامی بخشی سایر"
+    assert fund_peer_group(item) == "سهامی بخشی نفت و گاز"
