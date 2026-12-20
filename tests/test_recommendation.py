@@ -1,6 +1,6 @@
 import pandas as pd
 
-from iranfunds.recommendation import classify_fund, exclusion_report, make_portfolio, score_breakdown
+from iranfunds.recommendation import classify_fund, fund_strategy, exclusion_report, make_portfolio, score_breakdown
 
 
 def sample_funds():
@@ -65,7 +65,7 @@ def test_score_breakdown_matches_final_score():
 
 def test_fund_classification_handles_gold_and_leverage():
     assert classify_fund({"name": "صندوق طلا", "category_name": "طلا"}) == "طلا"
-    assert classify_fund({"name": "سهامی اهرمی نارنج", "category_name": "سهامی اهرمی"}) == "سهامی اهرمی"
+    assert classify_fund({"name": "سهامی اهرمی نارنج", "category_name": "سهامی اهرمی"}) == "سهامی"
     assert classify_fund({"name": "پروژه برق خورشیدی", "category_name": "صندوق پروژه"}) == "پروژه‌ای"
 
 
@@ -87,3 +87,45 @@ def test_exclusion_report_explains_unallocated_group_capacity():
     categories, _ = exclusion_report(data, result, targets, conservative=True)
     reason = categories.loc[categories["گروه دارایی"] == "درآمد ثابت", "دلیل وضعیت"].iloc[0]
     assert "ظرفیت" in reason
+
+
+def test_index_and_sector_funds_are_equity_strategies():
+    assert classify_fund({"name": "صندوق شاخصی", "category_name": "شاخصی"}) == "سهامی"
+    assert fund_strategy({"name": "صندوق شاخصی", "category_name": "شاخصی"}) == "شاخصی"
+    assert classify_fund({"name": "صندوق بخشی فلزات", "category_name": "بخشی"}) == "سهامی"
+    assert fund_strategy({"name": "صندوق بخشی فلزات", "category_name": "بخشی"}) == "بخشی"
+
+
+def test_leveraged_funds_require_aggressive_experienced_long_horizon():
+    data = pd.DataFrame([
+        {"id": 1, "symbol": "EQ", "name": "سهامی متنوع", "category_name": "سهامی", "نوع دارایی": "سهامی", "سبک صندوق": "سهامی متنوع", "امتیاز": 90, "پوشش داده ٪": 80},
+        {"id": 2, "symbol": "LEV", "name": "سهامی اهرمی", "category_name": "سهامی اهرمی", "نوع دارایی": "سهامی", "سبک صندوق": "اهرمـی", "امتیاز": 99, "پوشش داده ٪": 80},
+        {"id": 3, "symbol": "FIX", "name": "درآمد ثابت", "category_name": "درآمد ثابت", "نوع دارایی": "درآمد ثابت", "سبک صندوق": "درآمد ثابت", "امتیاز": 90, "پوشش داده ٪": 80},
+        {"id": 4, "symbol": "GOLD", "name": "طلا", "category_name": "طلا", "نوع دارایی": "طلا", "سبک صندوق": "طلا", "امتیاز": 90, "پوشش داده ٪": 80},
+        {"id": 5, "symbol": "SIL", "name": "نقره", "category_name": "نقره", "نوع دارایی": "نقره", "سبک صندوق": "نقره", "امتیاز": 90, "پوشش داده ٪": 80},
+        {"id": 6, "symbol": "COM", "name": "کالایی", "category_name": "سایر کالایی", "نوع دارایی": "سایر کالایی", "سبک صندوق": "سایر کالایی", "امتیاز": 90, "پوشش داده ٪": 80},
+    ])
+    targets = {"درآمد ثابت": 10, "طلا": 30, "سهامی": 40, "نقره": 12, "سایر کالایی": 8}
+    ordinary, _ = make_portfolio(data, targets, risk_level="رشدگرا", experienced=True, horizon="بیش از ۳ سال")
+    assert "LEV" not in ordinary["symbol"].tolist()
+    aggressive, _ = make_portfolio(data, targets, risk_level="ریسک‌پذیر", experienced=True, horizon="بیش از ۳ سال")
+    if "LEV" in aggressive["symbol"].tolist():
+        assert aggressive.loc[aggressive["symbol"] == "LEV", "سهم پیشنهادی ٪"].iloc[0] <= 10
+
+
+def test_sector_fund_weight_is_limited_and_one_sector_is_selected():
+    data = pd.DataFrame([
+        {"id": 1, "symbol": "SEC1", "name": "بخشی فلزات", "category_name": "بخشی", "نوع دارایی": "سهامی", "سبک صندوق": "بخشی", "امتیاز": 99, "پوشش داده ٪": 80},
+        {"id": 2, "symbol": "SEC2", "name": "بخشی بانکی", "category_name": "بخشی", "نوع دارایی": "سهامی", "سبک صندوق": "بخشی", "امتیاز": 98, "پوشش داده ٪": 80},
+        {"id": 3, "symbol": "EQ1", "name": "سهامی متنوع یک", "category_name": "سهامی", "نوع دارایی": "سهامی", "سبک صندوق": "سهامی متنوع", "امتیاز": 90, "پوشش داده ٪": 80},
+        {"id": 4, "symbol": "EQ2", "name": "سهامی متنوع دو", "category_name": "سهامی", "نوع دارایی": "سهامی", "سبک صندوق": "سهامی متنوع", "امتیاز": 85, "پوشش داده ٪": 80},
+        {"id": 5, "symbol": "FIX", "name": "درآمد ثابت", "category_name": "درآمد ثابت", "نوع دارایی": "درآمد ثابت", "سبک صندوق": "درآمد ثابت", "امتیاز": 90, "پوشش داده ٪": 80},
+        {"id": 6, "symbol": "GOLD", "name": "طلا", "category_name": "طلا", "نوع دارایی": "طلا", "سبک صندوق": "طلا", "امتیاز": 90, "پوشش داده ٪": 80},
+        {"id": 7, "symbol": "SIL", "name": "نقره", "category_name": "نقره", "نوع دارایی": "نقره", "سبک صندوق": "نقره", "امتیاز": 90, "پوشش داده ٪": 80},
+        {"id": 8, "symbol": "COM", "name": "کالایی", "category_name": "سایر کالایی", "نوع دارایی": "سایر کالایی", "سبک صندوق": "سایر کالایی", "امتیاز": 90, "پوشش داده ٪": 80},
+    ])
+    targets = {"درآمد ثابت": 10, "طلا": 30, "سهامی": 40, "نقره": 12, "سایر کالایی": 8}
+    result, _ = make_portfolio(data, targets, risk_level="رشدگرا", experienced=True, horizon="بیش از ۳ سال")
+    sectors = result[result["سبک صندوق"] == "بخشی"]
+    assert len(sectors) <= 1
+    assert sectors["سهم پیشنهادی ٪"].sum() <= 15
