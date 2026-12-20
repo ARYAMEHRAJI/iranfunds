@@ -21,8 +21,10 @@ def fund_strategy(row):
     category = str(row.get("category_name") or "").strip().lower()
     name = str(row.get("name") or "").strip().lower()
     label = f"{category} {name}"
-    # دسته رسمی شاخصی، بخشی و اهرمی بر واژه‌های عمومی نام صندوق اولویت دارد.
+    # دسته رسمی منبع بر نام صندوق اولویت دارد، اما کلاس دارایی مقدم بر سبک است.
     if "بخشی" in category: return "بخشی"
+    if "سپرده کالایی" in category: return "سایر کالایی"
+    if any(x in category for x in ["درآمد ثابت", "اوراق", "ثابت"]): return "درآمد ثابت"
     if "شاخصی" in category: return "شاخصی"
     if "اهرم" in category: return "اهرمـی"
     if any(x in label for x in ["بازارگردانی", "market making"]): return "بازارگردانی"
