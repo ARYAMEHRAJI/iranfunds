@@ -555,8 +555,7 @@ if menu == "معرفی سبد سرمایه‌گذاری":
         scored = score_funds(funds, history, risk_level)
         portfolio, missing = make_portfolio(
             scored, targets, exclude_sector=(risk_level == "محافظه‌کار"),
-            conservative=(risk_level == "محافظه‌کار"),
-            redistribute_missing=True
+            conservative=(risk_level == "محافظه‌کار")
         )
 
         experience = {
