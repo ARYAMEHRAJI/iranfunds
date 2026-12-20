@@ -128,6 +128,7 @@ def risk_metrics(funds, history):
 def score_funds(funds, history, risk_level):
     data = funds.copy().set_index("id")
     data["نوع دارایی"] = [fund_class(row) for _, row in data.iterrows()]
+    data["سبک صندوق"] = [fund_strategy(row) for _, row in data.iterrows()]
     data = data.join(risk_metrics(funds, history))
     total = pd.Series(0.0, index=data.index)
     weight_sum = pd.Series(0.0, index=data.index)
@@ -530,7 +531,8 @@ if menu == "معرفی سبد سرمایه‌گذاری":
         scored = score_funds(funds, history, risk_level)
         portfolio, missing = make_portfolio(
             scored, targets, exclude_sector=(risk_level == "محافظه‌کار"),
-            conservative=(risk_level == "محافظه‌کار")
+            conservative=(risk_level == "محافظه‌کار"), risk_level=risk_level,
+            experienced=experienced, horizon=q1
         )
 
         experience = {
