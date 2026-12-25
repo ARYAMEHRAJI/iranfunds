@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      # آدرس فقط از تنظیمات Variables گیت‌هاب خوانده می‌شود.
+      # آدرس API طبق اطلاعات ارائه‌شده توسط Investats
       INVESTATS_BASE_URL: http://5.61.25.227:37088
       INVESTATS_API_KEY: ${{ secrets.INVESTATS_API_KEY }}
       INVESTATS_API_SECRET: ${{ secrets.INVESTATS_API_SECRET }}
