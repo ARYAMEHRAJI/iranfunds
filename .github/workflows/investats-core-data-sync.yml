@@ -47,6 +47,12 @@ jobs:
       - name: Check credit usage before sync
         run: python scripts/check_api_usage.py
 
+      - name: Start with a clean database for full replacement
+        run: |
+          # دیتابیس تازه ساخته می‌شود تا اطلاعات قدیمی با داده‌های جدید مخلوط نشوند.
+          mkdir -p data
+          rm -f data/iranfunds.db
+
       - name: Download base fund data
         run: python scripts/sync_reference_data.py --page-size 100 --max-pages 10 --pause-seconds 15
 
