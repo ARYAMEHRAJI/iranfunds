@@ -122,7 +122,7 @@ def _sync_endpoint(name, endpoint, page_size, max_pages, asset_types=None, pause
         if not ids:
             return {"endpoint": endpoint, "status": "failed",
                     "error": "ابتدا فهرست صندوق‌ها را دریافت کنید."}
-        batches = [ids[i:i + 50] for i in range(0, len(ids), 50)]
+        batches = [ids[i:i + 10] for i in range(0, len(ids), 10)]
         if asset_types:
             params_base["asset_type"] = asset_types
 
