@@ -38,26 +38,23 @@ jobs:
           test -n "$INVESTATS_API_KEY" || { echo "::error::INVESTATS_API_KEY تنظیم نشده است."; exit 1; }
           test -n "$INVESTATS_API_SECRET" || { echo "::error::INVESTATS_API_SECRET تنظیم نشده است."; exit 1; }
 
-      - name: Set update date range
-        shell: bash
-        run: |
-          echo "START_DATE=$(date -u -d '30 days ago' +%F)" >> "$GITHUB_ENV"
-          echo "END_DATE=$(date -u +%F)" >> "$GITHUB_ENV"
-
       - name: Check credit usage before sync
         run: python scripts/check_api_usage.py
 
-      - name: Start with a clean database for full replacement
+      - name: Back up the current database and prepare a fresh one
         run: |
-          # دیتابیس تازه ساخته می‌شود تا اطلاعات قدیمی با داده‌های جدید مخلوط نشوند.
+          # نسخه قبلی تا پایان اعتبارسنجی نگه داشته می‌شود.
           mkdir -p data
+          if [ -f data/iranfunds.db ]; then
+            cp data/iranfunds.db "$RUNNER_TEMP/iranfunds.db.backup"
+          fi
           rm -f data/iranfunds.db
 
       - name: Download base fund data
         run: python scripts/sync_reference_data.py --page-size 100 --max-pages 10 --pause-seconds 15
 
       - name: Download core fund data
-        run: python scripts/sync_core_data.py --start-date "$START_DATE" --end-date "$END_DATE" --page-size 500 --pause-seconds 15
+        run: python scripts/sync_core_data.py --page-size 5000 --pause-seconds 15
 
       - name: Validate the rebuilt database before publishing
         run: |
@@ -119,3 +116,16 @@ jobs:
             git commit -m "Update Investats fund database"
             git push origin HEAD:app/iranfunds-dashboard
           fi
+
+      - name: Restore the previous database if synchronization fails
+        if: failure()
+        run: |
+          if [ -f "$RUNNER_TEMP/iranfunds.db.backup" ]; then
+            mkdir -p data
+            cp "$RUNNER_TEMP/iranfunds.db.backup" data/iranfunds.db
+            echo "نسخه قبلی دیتابیس بازیابی شد."
+          fi
+
+      - name: Remove temporary database backup
+        if: success()
+        run: rm -f "$RUNNER_TEMP/iranfunds.db.backup"
