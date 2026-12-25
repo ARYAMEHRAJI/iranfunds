@@ -50,3 +50,61 @@
 - نوسان، حداکثر افت سرمایه، شارپ و سورتینو از سری NAV یا قیمت محاسبه می‌شوند و داده آماده مستقل در این schema ندارند.
 - فایل OpenAPI آدرس سرور، روش احراز هویت و هزینه اعتبار endpointها را مشخص نمی‌کند. دریافت زنده تا تأیید این موارد انجام نمی‌شود.
 - schema فعلی برای ساخت دیتابیس تازه است. اجرای `CREATE TABLE IF NOT EXISTS` جدول‌های قدیمی را حذف یا تبدیل نمی‌کند. پیش از استفاده از دیتابیس قبلی باید از آن نسخه پشتیبان تهیه و مهاجرت جداگانه انجام شود.
+
+## نمودار ارتباط موجودیت‌ها (ERD)
+
+نمودار زیر روابط اصلی داده‌های صندوق و پیشنهاد سبد را نشان می‌دهد:
+
+```mermaid
+erDiagram
+    FUND_CATEGORIES ||--o{ FUNDS : classifies
+    FUNDS ||--o| FUND_METADATA : describes
+    FUNDS ||--o{ FUND_NAV : has
+    FUNDS ||--o{ FUND_AUM : reports
+    FUNDS ||--o{ FUND_RISK_METRICS : measures
+    FUNDS ||--o{ FUND_ASSET_ALLOCATIONS : allocates
+    FUNDS ||--o{ FUND_PORTFOLIO : holds
+    INVESTOR_PROFILES ||--o{ RECOMMENDATIONS : creates
+    RECOMMENDATIONS ||--|{ RECOMMENDATION_ITEMS : contains
+    FUNDS ||--o{ RECOMMENDATION_ITEMS : selected_in
+    ASSETS ||--o{ ASSET_RETURNS : has
+    ASSETS ||--o{ ASSET_CASH_FLOWS : records
+```
+
+## مفاهیم پایگاه داده استفاده‌شده در پروژه
+
+- **کلید اصلی (Primary Key):** شناسه یکتای هر رکورد، مانند `funds.id`.
+- **کلید خارجی (Foreign Key):** اتصال جدول‌ها و جلوگیری از ثبت رابطه نامعتبر، مانند `funds.category_id`.
+- **کلید مرکب (Composite Key):** جلوگیری از تکرار داده در تاریخچه‌ها، مانند `(fund_id, report_date)` در جدول `fund_aum`.
+- **قید یکتایی و کنترل مقدار:** مانند `UNIQUE` و `CHECK` برای جلوگیری از داده تکراری یا سطح ریسک نامعتبر.
+- **نرمال‌سازی:** جداسازی اطلاعات پایه صندوق، دسته‌بندی، مشخصات تکمیلی و داده‌های تاریخی در جدول‌های مرتبط.
+- **ایندکس (Index):** ایجاد ایندکس روی ستون‌های پرکاربرد برای سریع‌تر شدن جست‌وجو و اتصال جدول‌ها.
+- **تراکنش (Transaction):** عملیات نوشتن در بلوک‌های `with connect() as db` انجام می‌شود. در SQLite خروج موفق از بلوک باعث ثبت تغییرات و بروز خطا باعث بازگشت تغییرات همان تراکنش می‌شود.
+- **JOIN:** برنامه برای ترکیب اطلاعات صندوق، بازدهی، ریسک، دارایی‌ها و پرتفوی از `LEFT JOIN` و `JOIN` استفاده می‌کند.
+- **نما (VIEW):** دو نمای زیر برای گزارش‌گیری و آموزش SQL اضافه شده‌اند:
+  - `v_fund_overview`: ترکیب اطلاعات پایه صندوق و مشخصات تکمیلی آن.
+  - `v_recommendation_details`: نمایش پیشنهاد، سطح ریسک، مبلغ سرمایه‌گذاری و صندوق‌های انتخاب‌شده در یک خروجی.
+
+## نمونه پرس‌وجوهای SQL قابل ارائه
+
+```sql
+-- نمایش صندوق‌ها همراه با مشخصات تکمیلی
+SELECT fund_name, category_name, custodian
+FROM v_fund_overview;
+
+-- نمایش پیشنهادهای سبد همراه با نام صندوق
+SELECT recommendation_id, risk_level, fund_name, score, allocation_pct
+FROM v_recommendation_details
+ORDER BY recommendation_id, rank;
+
+-- شمارش صندوق‌ها در هر دسته‌بندی
+SELECT category_name, COUNT(*) AS fund_count
+FROM funds
+WHERE active = 1
+GROUP BY category_name
+ORDER BY fund_count DESC;
+```
+
+## آزمون‌های دیتابیس
+
+آزمون‌های `tests/test_database.py` ایجاد جدول‌ها، فعال بودن کلیدهای خارجی، عملکرد نماها و اتصال جدول‌ها را بررسی می‌کنند. آزمون‌ها از دیتابیس موقت استفاده می‌کنند و به اطلاعات اصلی برنامه دست نمی‌زنند.
