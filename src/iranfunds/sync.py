@@ -223,10 +223,13 @@ def sync_fund_history(kind, start_date=None, end_date=None, page_size=100, max_p
     from datetime import date
     if kind != "aum":
         raise ValueError("نوع داده فقط aum است.")
-    date.fromisoformat(start_date)
-    date.fromisoformat(end_date)
-    if start_date > end_date:
-        raise ValueError("تاریخ شروع نباید بعد از تاریخ پایان باشد.")
+    if bool(start_date) != bool(end_date):
+        raise ValueError("تاریخ شروع و پایان باید هر دو وارد شوند یا هر دو خالی باشند.")
+    if start_date:
+        date.fromisoformat(start_date)
+        date.fromisoformat(end_date)
+        if start_date > end_date:
+            raise ValueError("تاریخ شروع نباید بعد از پایان باشد.")
     if not 1 <= page_size <= 5000 or not 1 <= max_pages <= 100:
         raise ValueError("اندازه صفحه یا تعداد صفحات نامعتبر است.")
     endpoint = "/api/v2/funds/aum"
@@ -282,7 +285,7 @@ def sync_fund_history(kind, start_date=None, end_date=None, page_size=100, max_p
             if not isinstance(next_offset, int) or next_offset <= offset:
                 raise ValueError("مقدار next_offset در پاسخ معتبر نیست.")
             offset = next_offset
-        status = "partial" if (has_more and pages >= max_pages and len(latest_dates) < len(fund_ids)) or unmatched else "success"
+        status = "partial" if unmatched else "success"
         with connect() as db:
             if status == "success":
                 for fund_id, latest_day in latest_dates.items():
@@ -519,10 +522,13 @@ def sync_fund_metrics(kind, start_date=None, end_date=None, page_size=100, max_p
     """آخرین آلفا، بتا و تخصیص دارایی هر صندوق را ذخیره می‌کند."""
     from datetime import date
 
-    date.fromisoformat(start_date)
-    date.fromisoformat(end_date)
-    if start_date > end_date:
-        raise ValueError("تاریخ شروع نباید بعد از تاریخ پایان باشد.")
+    if bool(start_date) != bool(end_date):
+        raise ValueError("تاریخ شروع و پایان باید هر دو وارد شوند یا هر دو خالی باشند.")
+    if start_date:
+        date.fromisoformat(start_date)
+        date.fromisoformat(end_date)
+        if start_date > end_date:
+            raise ValueError("تاریخ شروع نباید بعد از پایان باشد.")
     if kind not in ("alpha_beta", "sector_beta", "asset_allocation"):
         raise ValueError("نوع داده نامعتبر است.")
     if not 1 <= page_size <= 5000 or not 1 <= max_pages <= 100:
@@ -776,10 +782,13 @@ def _portfolio_holding_key(row):
 def sync_fund_portfolio_data(kind, start_date=None, end_date=None, page_size=100, max_pages=1, pause_seconds=0):
     """آخرین گزارش پرتفوی یا گردش ماهانه صندوق‌ها را ذخیره می‌کند."""
     from datetime import date
-    date.fromisoformat(start_date)
-    date.fromisoformat(end_date)
-    if start_date > end_date:
-        raise ValueError("تاریخ شروع نباید بعد از تاریخ پایان باشد.")
+    if bool(start_date) != bool(end_date):
+        raise ValueError("تاریخ شروع و پایان باید هر دو وارد شوند یا هر دو خالی باشند.")
+    if start_date:
+        date.fromisoformat(start_date)
+        date.fromisoformat(end_date)
+        if start_date > end_date:
+            raise ValueError("تاریخ شروع نباید بعد از پایان باشد.")
     endpoints = {"portfolio": "/api/v2/funds/portfolio",
                  "turnover": "/api/v2/funds/portfolio-turnover"}
     if kind not in endpoints:
