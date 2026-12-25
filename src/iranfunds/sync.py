@@ -656,7 +656,7 @@ def sync_fund_metrics(kind, start_date=None, end_date=None, page_size=100, max_p
 
         status = "partial" if (has_more and pages >= max_pages and len(latest_dates) < len(fund_ids)) or unmatched else "success"
         with connect() as db:
-            if status == "success":
+            if status == "success" and snapshot_mode:
                 if kind == "asset_allocation":
                     for fund_id, latest_day in latest_dates.items():
                         db.execute("DELETE FROM fund_asset_allocations WHERE fund_id=? AND report_date < ?",
@@ -1082,8 +1082,6 @@ def sync_selected_data(kind, start_date=None, end_date=None, page_size=500, max_
                             ).fetchone()
                             if not asset or not day:
                                 unmatched += 1
-                                continue
-                            if snapshot_mode and asset_id in latest_dates:
                                 continue
                             latest_dates[asset_id] = max(day, latest_dates.get(asset_id, day))
                             seen_batch.add(asset_id)
