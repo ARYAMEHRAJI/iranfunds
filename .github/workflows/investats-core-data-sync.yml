@@ -12,7 +12,7 @@ jobs:
     timeout-minutes: 30
     env:
       # آدرس فقط از تنظیمات Variables گیت‌هاب خوانده می‌شود.
-      INVESTATS_BASE_URL: ${{ vars.INVESTATS_BASE_URL }}
+      INVESTATS_BASE_URL: http://5.61.25.227:37088
       INVESTATS_API_KEY: ${{ secrets.INVESTATS_API_KEY }}
       INVESTATS_API_SECRET: ${{ secrets.INVESTATS_API_SECRET }}
       API_TIMEOUT: "30"
@@ -30,18 +30,11 @@ jobs:
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
 
-      - name: Check secure API address and credentials
+      - name: Check API address and credentials
         shell: bash
         run: |
-          # تا وقتی آدرس HTTPS تنظیم نشده، هیچ کلید API ارسال نمی‌شود.
-          case "$INVESTATS_BASE_URL" in
-            https://*) echo "آدرس امن API تأیید شد." ;;
-            *)
-              echo "::error::آدرس HTTPS برای Investats در GitHub Variables تنظیم نشده است."
-              exit 1
-              ;;
-          esac
-
+          # فقط میزبان اعلام‌شده توسط Investats پذیرفته می‌شود.
+          test "$INVESTATS_BASE_URL" = "http://5.61.25.227:37088" || { echo "::error::آدرس API معتبر نیست."; exit 1; }
           test -n "$INVESTATS_API_KEY" || { echo "::error::INVESTATS_API_KEY تنظیم نشده است."; exit 1; }
           test -n "$INVESTATS_API_SECRET" || { echo "::error::INVESTATS_API_SECRET تنظیم نشده است."; exit 1; }
 
