@@ -70,6 +70,9 @@ def test_database_reporting_views_and_relationships(tmp_path, monkeypatch):
         ).fetchone()
         assert recommendation == ("moderate", 1000000.0, "TEST", 85.0, 40.0)
 
-        # اجرای دوباره initialize نباید ساختار یا داده‌های قبلی را حذف کند.
-        initialize()
+        assert db.execute("SELECT COUNT(*) FROM funds").fetchone()[0] == 1
+
+    # اجرای دوباره initialize نباید ساختار یا داده‌های قبلی را حذف کند.
+    initialize()
+    with connect() as db:
         assert db.execute("SELECT COUNT(*) FROM funds").fetchone()[0] == 1
