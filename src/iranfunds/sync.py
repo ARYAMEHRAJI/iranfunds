@@ -218,7 +218,7 @@ def sync_reference_data(page_size=100, max_pages=1, asset_types=None, pause_seco
 
 
 # دریافت تاریخچه AUM و بازدهی صندوق‌ها با بازه و تعداد صفحه محدود
-def sync_fund_history(kind, start_date, end_date, page_size=100, max_pages=1):
+def sync_fund_history(kind, start_date, end_date, page_size=100, max_pages=1, pause_seconds=0):
     """تاریخچه AUM صندوق‌ها را در بازه محدود ذخیره می‌کند."""
     from datetime import date
     if kind != "aum":
@@ -253,6 +253,8 @@ def sync_fund_history(kind, start_date, end_date, page_size=100, max_pages=1):
             params = {"start_date": start_date, "end_date": end_date,
                       "limit": page_size, "offset": offset}
             payload = get_json(endpoint, params=params)
+            if pause_seconds > 0:
+                time.sleep(pause_seconds)
             if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
                 raise ValueError(f"ساختار پاسخ {endpoint} معتبر نیست.")
             rows = payload["data"]
