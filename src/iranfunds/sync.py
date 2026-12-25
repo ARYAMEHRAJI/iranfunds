@@ -235,7 +235,17 @@ def sync_fund_history(kind, start_date=None, end_date=None, page_size=100, max_p
     endpoint = "/api/v2/funds/aum"
     fields = "redemption_nav, units, aum, aum_usd, nav_return, net_fund_flow"
     initialize()
+    snapshot_mode = not start_date
     with connect() as db:
+        if not snapshot_mode:
+            previous = db.execute(
+                """SELECT 1 FROM api_sync_coverage
+                   WHERE endpoint=? AND start_date=? AND end_date=?""",
+                (endpoint, start_date, end_date),
+            ).fetchone()
+            if previous:
+                return {"endpoint": endpoint, "status": "skipped",
+                        "reason": "این بازه قبلاً کامل دریافت شده است."}
         fund_ids = {row[0] for row in db.execute("SELECT id FROM funds").fetchall()}
         sync_id = db.execute(
             "INSERT INTO api_sync_log (endpoint, status) VALUES (?, 'running')",
@@ -264,9 +274,7 @@ def sync_fund_history(kind, start_date=None, end_date=None, page_size=100, max_p
                     if not fund or not day:
                         unmatched += 1
                         continue
-                    if fund[0] in latest_dates:
-                        continue
-                    latest_dates[fund[0]] = day
+                    latest_dates[fund[0]] = max(day, latest_dates.get(fund[0], day))
                     values = [fund[0], day] + [row.get(x.strip()) for x in fields.split(",")]
                     marks = ", ".join("?" for _ in values)
                     updates = ", ".join(f"{x.strip()}=excluded.{x.strip()}" for x in fields.split(","))
@@ -279,13 +287,13 @@ def sync_fund_history(kind, start_date=None, end_date=None, page_size=100, max_p
             pages += 1
             meta = payload.get("meta") or {}
             has_more = bool(meta.get("has_more"))
-            if not has_more or len(latest_dates) >= len(fund_ids):
+            if not has_more or (snapshot_mode and len(latest_dates) >= len(fund_ids)):
                 break
             next_offset = meta.get("next_offset")
             if not isinstance(next_offset, int) or next_offset <= offset:
                 raise ValueError("مقدار next_offset در پاسخ معتبر نیست.")
             offset = next_offset
-        status = "partial" if unmatched else "success"
+        status = "partial" if (not snapshot_mode and has_more) or unmatched else "success"
         with connect() as db:
             if status == "success":
                 for fund_id, latest_day in latest_dates.items():
@@ -293,6 +301,12 @@ def sync_fund_history(kind, start_date=None, end_date=None, page_size=100, max_p
                                (fund_id, latest_day))
             db.execute("UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP, status=?, rows_received=? WHERE id=?",
                        (status, received, sync_id))
+            if status == "success" and not snapshot_mode:
+                db.execute(
+                    """INSERT OR IGNORE INTO api_sync_coverage
+                       (endpoint, start_date, end_date) VALUES (?, ?, ?)""",
+                    (endpoint, start_date, end_date),
+                )
         return {"endpoint": endpoint, "status": status, "rows": received,
                 "saved": saved, "unmatched": unmatched, "pages": pages}
     except Exception as exc:
@@ -541,7 +555,17 @@ def sync_fund_metrics(kind, start_date=None, end_date=None, page_size=100, max_p
     }
     endpoint = endpoints[kind]
     initialize()
+    snapshot_mode = not start_date
     with connect() as db:
+        if not snapshot_mode:
+            previous = db.execute(
+                """SELECT 1 FROM api_sync_coverage
+                   WHERE endpoint=? AND start_date=? AND end_date=?""",
+                (endpoint, start_date, end_date),
+            ).fetchone()
+            if previous:
+                return {"endpoint": endpoint, "status": "skipped",
+                        "reason": "این بازه قبلاً کامل دریافت شده است."}
         fund_ids = {row[0] for row in db.execute("SELECT id FROM funds").fetchall()}
         sync_id = db.execute(
             "INSERT INTO api_sync_log (endpoint, status) VALUES (?, 'running')",
@@ -576,9 +600,7 @@ def sync_fund_metrics(kind, start_date=None, end_date=None, page_size=100, max_p
                         unmatched += 1
                         continue
 
-                    if fund[0] in latest_dates:
-                        continue
-                    latest_dates[fund[0]] = report_date
+                    latest_dates[fund[0]] = max(report_date, latest_dates.get(fund[0], report_date))
 
                     if kind == "asset_allocation":
                         db.execute(
@@ -625,7 +647,7 @@ def sync_fund_metrics(kind, start_date=None, end_date=None, page_size=100, max_p
             pages += 1
             meta = payload.get("meta") or {}
             has_more = bool(meta.get("has_more"))
-            if not has_more or len(latest_dates) >= len(fund_ids):
+            if not has_more or (snapshot_mode and len(latest_dates) >= len(fund_ids)):
                 break
             next_offset = meta.get("next_offset")
             if not isinstance(next_offset, int) or next_offset <= offset:
@@ -649,6 +671,12 @@ def sync_fund_metrics(kind, start_date=None, end_date=None, page_size=100, max_p
                    status=?, rows_received=? WHERE id=?""",
                 (status, received, sync_id),
             )
+            if status == "success" and not snapshot_mode:
+                db.execute(
+                    """INSERT OR IGNORE INTO api_sync_coverage
+                       (endpoint, start_date, end_date) VALUES (?, ?, ?)""",
+                    (endpoint, start_date, end_date),
+                )
         return {
             "endpoint": endpoint, "status": status, "rows": received,
             "saved": saved, "unmatched": unmatched, "pages": pages,
@@ -796,8 +824,18 @@ def sync_fund_portfolio_data(kind, start_date=None, end_date=None, page_size=100
     if not 1 <= page_size <= 5000 or not 1 <= max_pages <= 100:
         raise ValueError("اندازه صفحه یا تعداد صفحات نامعتبر است.")
     endpoint = endpoints[kind]
+    snapshot_mode = not start_date
     initialize()
     with connect() as db:
+        if not snapshot_mode:
+            previous = db.execute(
+                """SELECT 1 FROM api_sync_coverage
+                   WHERE endpoint=? AND start_date=? AND end_date=?""",
+                (endpoint, start_date, end_date),
+            ).fetchone()
+            if previous:
+                return {"endpoint": endpoint, "status": "skipped",
+                        "reason": "این بازه قبلاً کامل دریافت شده است."}
         ids = [r[0] for r in db.execute("SELECT investats_id FROM funds ORDER BY investats_id").fetchall()]
         sync_id = db.execute("INSERT INTO api_sync_log (endpoint, status) VALUES (?, 'running')", (endpoint,)).lastrowid
     if not ids:
@@ -813,7 +851,7 @@ def sync_fund_portfolio_data(kind, start_date=None, end_date=None, page_size=100
             batch, offset, batch_pages = ids[start:start + 50], 0, 0
             while batch_pages < max_pages:
                 params = {"investats_id": batch, "limit": page_size, "offset": offset, "sort": "-date"}
-                if start_date:
+                if not snapshot_mode:
                     params.update({"start_date": start_date, "end_date": end_date})
                 payload = get_json(endpoint, params=params)
                 if pause_seconds > 0:
@@ -899,10 +937,17 @@ def sync_fund_portfolio_data(kind, start_date=None, end_date=None, page_size=100
         status = "partial" if incomplete or unmatched else "success"
         with connect() as db:
             if status == "success":
-                table = "fund_portfolio" if kind == "portfolio" else "fund_portfolio_turnover"
-                for fund_id, latest_day in latest_dates.items():
-                    db.execute(f"DELETE FROM {table} WHERE fund_id=? AND report_date < ?",
-                               (fund_id, latest_day))
+                if snapshot_mode:
+                    table = "fund_portfolio" if kind == "portfolio" else "fund_portfolio_turnover"
+                    for fund_id, latest_day in latest_dates.items():
+                        db.execute(f"DELETE FROM {table} WHERE fund_id=? AND report_date < ?",
+                                   (fund_id, latest_day))
+                else:
+                    db.execute(
+                        """INSERT OR IGNORE INTO api_sync_coverage
+                           (endpoint, start_date, end_date) VALUES (?, ?, ?)""",
+                        (endpoint, start_date, end_date),
+                    )
             db.execute("UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP, status=?, rows_received=? WHERE id=?",
                        (status, received, sync_id))
         return {"endpoint": endpoint, "status": status, "rows": received,
@@ -942,8 +987,18 @@ def sync_selected_data(kind, start_date=None, end_date=None, page_size=500, max_
     }
     endpoint = endpoints[kind]
     initialize()
+    snapshot_mode = kind == "returns" and not start_date
+    if kind == "returns" and not snapshot_mode:
+        with connect() as db:
+            previous = db.execute(
+                """SELECT 1 FROM api_sync_coverage
+                   WHERE endpoint=? AND start_date=? AND end_date=?""",
+                (endpoint, start_date, end_date),
+            ).fetchone()
+        if previous:
+            return {"endpoint": endpoint, "status": "skipped",
+                    "reason": "این بازه قبلاً کامل دریافت شده است."}
 
-    
     with connect() as db:
         sync_id = db.execute(
             "INSERT INTO api_sync_log (endpoint, status) VALUES (?, 'running')",
@@ -952,6 +1007,7 @@ def sync_selected_data(kind, start_date=None, end_date=None, page_size=500, max_
 
     received = saved = unmatched = pages = 0
     partial = False
+    latest_dates = {}
     try:
         with connect() as db:
             ids = [row[0] for row in db.execute(
@@ -1027,9 +1083,9 @@ def sync_selected_data(kind, start_date=None, end_date=None, page_size=500, max_
                             if not asset or not day:
                                 unmatched += 1
                                 continue
-                            if asset_id in latest_dates:
+                            if snapshot_mode and asset_id in latest_dates:
                                 continue
-                            latest_dates[asset_id] = day
+                            latest_dates[asset_id] = max(day, latest_dates.get(asset_id, day))
                             seen_batch.add(asset_id)
                             db.execute(
                                 """INSERT INTO asset_returns (
@@ -1086,13 +1142,13 @@ def sync_selected_data(kind, start_date=None, end_date=None, page_size=500, max_
                 pages += 1
                 batch_pages += 1
                 has_more = bool(meta.get("has_more"))
-                if not has_more or (kind == "returns" and len(seen_batch) >= len(batch)):
+                if not has_more or (snapshot_mode and len(seen_batch) >= len(batch)):
                     break
                 next_offset = meta.get("next_offset")
                 if not isinstance(next_offset, int) or next_offset <= offset:
                     raise ValueError(f"مقدار next_offset در {endpoint} معتبر نیست.")
                 offset = next_offset
-            if has_more and not (kind == "returns" and len(seen_batch) >= len(batch)):
+            if has_more and not (snapshot_mode and len(seen_batch) >= len(batch)):
                 partial = True
 
         status = "partial" if unmatched or partial else "success"
@@ -1103,9 +1159,16 @@ def sync_selected_data(kind, start_date=None, end_date=None, page_size=500, max_
                 (status, received, sync_id),
             )
             if kind == "returns" and status == "success":
-                for asset_id, latest_day in latest_dates.items():
-                    db.execute("DELETE FROM asset_returns WHERE asset_id=? AND return_date < ?",
-                               (asset_id, latest_day))
+                if snapshot_mode:
+                    for asset_id, latest_day in latest_dates.items():
+                        db.execute("DELETE FROM asset_returns WHERE asset_id=? AND return_date < ?",
+                                   (asset_id, latest_day))
+                else:
+                    db.execute(
+                        """INSERT OR IGNORE INTO api_sync_coverage
+                           (endpoint, start_date, end_date) VALUES (?, ?, ?)""",
+                        (endpoint, start_date, end_date),
+                    )
         return {"endpoint": endpoint, "status": status, "rows": received,
                 "saved": saved, "unmatched": unmatched, "pages": pages}
     except Exception as exc:
