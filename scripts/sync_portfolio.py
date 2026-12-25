@@ -12,8 +12,8 @@ from iranfunds.sync import sync_fund_portfolio_data
 def main():
     parser = argparse.ArgumentParser(description="دریافت پرتفوی صندوق‌ها")
     parser.add_argument("--kind", choices=["portfolio", "turnover"], default="portfolio")
-    parser.add_argument("--start-date", required=True)
-    parser.add_argument("--end-date", required=True)
+    parser.add_argument("--start-date")
+    parser.add_argument("--end-date")
     parser.add_argument("--page-size", type=int, default=500)
     parser.add_argument("--max-pages", type=int, default=10)
     parser.add_argument("--pause-seconds", type=float, default=1)
