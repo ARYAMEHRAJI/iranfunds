@@ -14,6 +14,10 @@ import streamlit as st
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 
 from iranfunds.recommendation import classify_fund, fund_strategy, fund_peer_group, make_portfolio, score_breakdown, exclusion_report
+from iranfunds.database import initialize as initialize_database
+
+# ساخت جدول‌ها و نماهای SQL در صورت نبودن آن‌ها، بدون حذف داده‌های قبلی
+initialize_database()
 
 pio.templates["iranfunds"] = pio.templates["plotly_white"]
 pio.templates["iranfunds"].layout.font = dict(family="Vazirmatn", size=13, color="#26384d")
