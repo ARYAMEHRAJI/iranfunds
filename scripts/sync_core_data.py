@@ -85,6 +85,7 @@ def main():
         "--kind", "price_bubble_live",
         "--page-size", str(args.page_size),
         "--max-pages", "1",
+        "--pause-seconds", str(args.pause_seconds),
     ]
     print("\nدریافت آخرین حباب صندوق‌ها", flush=True)
     bubble_result = subprocess.run(bubble_command, check=False)
