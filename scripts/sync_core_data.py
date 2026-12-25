@@ -7,17 +7,17 @@ import sys
 
 def main():
     parser = argparse.ArgumentParser(description="دریافت داده‌های اصلی صندوق‌ها")
-    parser.add_argument("--start-date", required=True)
-    parser.add_argument("--end-date", required=True)
-    parser.add_argument("--page-size", type=int, default=500)
+    parser.add_argument("--start-date")
+    parser.add_argument("--end-date")
+    parser.add_argument("--page-size", type=int, default=5000)
     parser.add_argument("--pause-seconds", type=float, default=15)
     args = parser.parse_args()
 
     # تقویم معاملاتی فعلاً از دسترس کلید فعلی خارج است.
-    # برای بازدهی سه صفحه از هر گروه صندوق دریافت می‌کنیم.
+    # داده‌ها بدون بازه تاریخی دریافت می‌شوند تا آخرین رکورد هر صندوق ذخیره شود.
     kinds = [
         ("metadata", None, None, 1),
-        ("returns", args.start_date, args.end_date, 3),
+        ("returns", None, None, 1),
         ("returns_live", None, None, 1),
     ]
     metrics = ["alpha_beta", "sector_beta", "asset_allocation"]
@@ -43,10 +43,8 @@ def main():
         command = [
             sys.executable, "scripts/sync_fund_metrics.py",
             "--kind", kind,
-            "--start-date", args.start_date,
-            "--end-date", args.end_date,
             "--page-size", "5000",
-            "--max-pages", "10",
+            "--max-pages", "1",
             "--pause-seconds", str(args.pause_seconds),
         ]
         print(f"\nدریافت شاخص تحلیلی: {kind}", flush=True)
@@ -58,10 +56,8 @@ def main():
     command = [
         sys.executable, "scripts/sync_fund_history.py",
         "--kind", "aum",
-        "--start-date", args.start_date,
-        "--end-date", args.end_date,
         "--page-size", "5000",
-        "--max-pages", "10",
+        "--max-pages", "1",
         "--pause-seconds", str(args.pause_seconds),
     ]
     print("\nدریافت آخرین ارزش دارایی صندوق‌ها", flush=True)
@@ -71,9 +67,7 @@ def main():
     portfolio_command = [
         sys.executable, "scripts/sync_portfolio.py",
         "--kind", "portfolio",
-        "--start-date", args.start_date,
-        "--end-date", args.end_date,
-        "--page-size", str(args.page_size),
+        "--page-size", "5000",
         "--max-pages", "10",
         "--pause-seconds", "1",
     ]
@@ -81,17 +75,19 @@ def main():
     portfolio_result = subprocess.run(portfolio_command, check=False)
 
     # دریافت آخرین حباب قیمت صندوق‌ها
-    bubble_command = [
-        sys.executable, "scripts/sync_market_data.py",
-        "--kind", "price_bubble_live",
-        "--page-size", str(args.page_size),
-        "--max-pages", "1",
-        "--pause-seconds", str(args.pause_seconds),
-    ]
-    print("\nدریافت آخرین حباب صندوق‌ها", flush=True)
-    bubble_result = subprocess.run(bubble_command, check=False)
+    bubble_results = []
+    for kind in ("price_bubble_live", "gold_bubble_live", "silver_bubble_live"):
+        bubble_command = [
+            sys.executable, "scripts/sync_market_data.py",
+            "--kind", kind,
+            "--page-size", "5000",
+            "--max-pages", "1",
+            "--pause-seconds", str(args.pause_seconds),
+        ]
+        print(f"\nدریافت آخرین حباب: {kind}", flush=True)
+        bubble_results.append(subprocess.run(bubble_command, check=False))
 
-    if metrics_failed or aum_result.returncode or portfolio_result.returncode or bubble_result.returncode:
+    if metrics_failed or aum_result.returncode or portfolio_result.returncode or any(r.returncode for r in bubble_results):
         raise SystemExit(1)
 
     print("\nدریافت داده‌های اصلی پایان یافت.", flush=True)
