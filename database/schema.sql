@@ -363,3 +363,22 @@ CREATE INDEX IF NOT EXISTS idx_recommendations_profile
     ON recommendations(profile_id);
 CREATE INDEX IF NOT EXISTS idx_recommendation_items_fund
     ON recommendation_items(fund_id);
+
+-- نماهای آماده برای گزارش‌گیری و نمایش رابطه چند جدول
+CREATE VIEW IF NOT EXISTS v_fund_overview AS
+SELECT f.id AS fund_id, f.investats_id, f.symbol, f.name AS fund_name,
+       f.category_name, f.manager, f.latest_aum,
+       m.initiation_date, m.custodian, m.guarantor
+FROM funds AS f
+LEFT JOIN fund_metadata AS m ON m.fund_id = f.id
+WHERE f.active = 1;
+
+CREATE VIEW IF NOT EXISTS v_recommendation_details AS
+SELECT r.id AS recommendation_id, r.created_at AS recommendation_date,
+       r.method_version, p.risk_level, p.investment_amount,
+       i.rank, i.score, i.allocation_pct, i.reason,
+       f.id AS fund_id, f.symbol, f.name AS fund_name
+FROM recommendations AS r
+JOIN investor_profiles AS p ON p.id = r.profile_id
+JOIN recommendation_items AS i ON i.recommendation_id = r.id
+JOIN funds AS f ON f.id = i.fund_id;
