@@ -28,7 +28,7 @@ def main():
         pause_seconds=args.pause_seconds,
     )
     print(json.dumps(result, ensure_ascii=False, indent=2))
-    if any(item["status"] == "failed" for item in result):
+    if any(item["status"] != "success" for item in result):
         raise SystemExit(1)
 
 
