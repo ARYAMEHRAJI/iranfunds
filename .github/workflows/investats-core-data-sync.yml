@@ -47,17 +47,60 @@ jobs:
       - name: Check credit usage before sync
         run: python scripts/check_api_usage.py
 
+      - name: Start with a clean database for full replacement
+        run: |
+          # دیتابیس تازه ساخته می‌شود تا اطلاعات قدیمی با داده‌های جدید مخلوط نشوند.
+          mkdir -p data
+          rm -f data/iranfunds.db
+
       - name: Download base fund data
         run: python scripts/sync_reference_data.py --page-size 100 --max-pages 10 --pause-seconds 15
 
       - name: Download core fund data
         run: python scripts/sync_core_data.py --start-date "$START_DATE" --end-date "$END_DATE" --page-size 500 --pause-seconds 15
 
+      - name: Validate the rebuilt database before publishing
+        run: |
+          python - <<'PY'
+          import sqlite3
+          from pathlib import Path
+
+          path = Path("data/iranfunds.db")
+          if not path.exists() or path.stat().st_size == 0:
+              raise SystemExit("دیتابیس جدید ساخته نشده یا خالی است.")
+
+          db = sqlite3.connect(path)
+          integrity = db.execute("PRAGMA integrity_check").fetchone()[0]
+          if integrity != "ok":
+              raise SystemExit(f"سلامت دیتابیس تأیید نشد: {integrity}")
+
+          counts = {
+              table: db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+              for table in ("fund_categories", "funds", "assets")
+          }
+          print("تعداد اطلاعات پایه:", counts)
+          if counts["fund_categories"] < 10 or counts["funds"] < 300 or counts["assets"] < 300:
+              raise SystemExit("اطلاعات پایه ناقص است و دیتابیس منتشر نمی‌شود.")
+
+          failed = db.execute(
+              "SELECT endpoint, status FROM api_sync_log WHERE status != 'success'"
+          ).fetchall()
+          if failed:
+              raise SystemExit(f"دریافت بعضی اطلاعات کامل نشده است: {failed}")
+
+          violations = db.execute("PRAGMA foreign_key_check").fetchall()
+          if violations:
+              raise SystemExit(f"ارتباط جدول‌ها مشکل دارد: {violations[:10]}")
+
+          db.close()
+          print("اعتبارسنجی دیتابیس با موفقیت انجام شد.")
+          PY
+
       - name: Check credit usage after sync
         run: python scripts/check_api_usage.py
 
       - name: Upload SQLite database backup
-        if: always() && hashFiles('data/iranfunds.db') != ''
+        if: success() && hashFiles('data/iranfunds.db') != ''
         uses: actions/upload-artifact@v4
         with:
           name: iranfunds-core-database
@@ -66,6 +109,7 @@ jobs:
 
       - name: Save updated database to application branch
         run: |
+          set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/iranfunds.db
