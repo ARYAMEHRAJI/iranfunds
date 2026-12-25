@@ -45,7 +45,7 @@ def main():
             "--kind", kind,
             "--start-date", args.start_date,
             "--end-date", args.end_date,
-            "--page-size", str(args.page_size),
+            "--page-size", "5000",
             "--max-pages", "10",
             "--pause-seconds", str(args.pause_seconds),
         ]
@@ -60,8 +60,9 @@ def main():
         "--kind", "aum",
         "--start-date", args.start_date,
         "--end-date", args.end_date,
-        "--page-size", str(args.page_size),
+        "--page-size", "5000",
         "--max-pages", "10",
+        "--pause-seconds", str(args.pause_seconds),
     ]
     print("\nدریافت آخرین ارزش دارایی صندوق‌ها", flush=True)
     aum_result = subprocess.run(command, check=False)
