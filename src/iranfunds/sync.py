@@ -1125,7 +1125,7 @@ def sync_selected_data(kind, start_date=None, end_date=None, page_size=500, max_
 
 
 # دریافت حباب، ارزش معاملات و جریان نقدینگی زنده
-def sync_market_data(kind, start_date=None, end_date=None, page_size=500, max_pages=1):
+def sync_market_data(kind, start_date=None, end_date=None, page_size=500, max_pages=1, pause_seconds=0):
     """دریافت حباب، OHLCV یا آخرین تصویر جریان پول صندوق‌ها."""
     from datetime import date
 
@@ -1192,6 +1192,9 @@ def sync_market_data(kind, start_date=None, end_date=None, page_size=500, max_pa
                     params["interval"] = "1d"
 
                 payload = get_json(endpoint, params=params)
+                # بین درخواست‌های متوالی مکث می‌کنیم تا فشار روی API کمتر شود.
+                if pause_seconds > 0:
+                    time.sleep(pause_seconds)
                 if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
                     raise ValueError(f"ساختار پاسخ {endpoint} معتبر نیست.")
                 rows = payload["data"]
