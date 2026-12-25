@@ -15,7 +15,8 @@ jobs:
       INVESTATS_BASE_URL: http://5.61.25.227:37088
       INVESTATS_API_KEY: ${{ secrets.INVESTATS_API_KEY }}
       INVESTATS_API_SECRET: ${{ secrets.INVESTATS_API_SECRET }}
-      API_TIMEOUT: "30"
+      # بعضی پاسخ‌های تجمیعی Investats بیش از ۳۰ ثانیه زمان می‌برند.
+      API_TIMEOUT: "120"
     steps:
       - name: Check out application branch
         uses: actions/checkout@v4
