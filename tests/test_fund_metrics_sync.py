@@ -118,7 +118,9 @@ def test_completed_fund_metrics_range_is_not_requested_twice(
 
 
 @pytest.mark.parametrize("kind", ["alpha_beta", "sector_beta", "asset_allocation"])
-def test_incomplete_fund_metrics_range_can_be_retried(
+
+@pytest.mark.parametrize("kind", ["alpha_beta", "sector_beta", "asset_allocation"])
+def test_fund_metrics_range_follows_all_pages_and_marks_complete(
     tmp_path, monkeypatch, kind
 ):
     import iranfunds.database as database
@@ -129,24 +131,20 @@ def test_incomplete_fund_metrics_range_can_be_retried(
     calls = []
 
     def fake_get_json(endpoint, params=None):
-        calls.append(endpoint)
-        return {"data": [], "meta": {"has_more": True, "next_offset": 100}}
+        calls.append(params["offset"])
+        if params["offset"] == 0:
+            return {"data": [], "meta": {"has_more": True, "next_offset": 100}}
+        return {"data": [], "meta": {"has_more": False, "next_offset": None}}
 
     monkeypatch.setattr(sync, "get_json", fake_get_json)
-    first = sync.sync_fund_metrics(
-        kind, "2026-12-01", "2026-12-31", max_pages=1
-    )
-    second = sync.sync_fund_metrics(
-        kind, "2026-12-01", "2026-12-31", max_pages=1
-    )
+    first = sync.sync_fund_metrics(kind, "2026-12-01", "2026-12-31", max_pages=1)
+    second = sync.sync_fund_metrics(kind, "2026-12-01", "2026-12-31", max_pages=1)
 
-    assert first["status"] == "partial"
-    assert second["status"] == "partial"
-    assert len(calls) == 2
+    assert first["status"] == "success"
+    assert second["status"] == "skipped"
+    assert calls == [0, 100]
     with database.connect() as db:
-        assert db.execute("SELECT COUNT(*) FROM api_sync_coverage").fetchone()[0] == 0
-
-
+        assert db.execute("SELECT COUNT(*) FROM api_sync_coverage").fetchone()[0] == 1
 def test_unmatched_fund_metrics_range_is_not_marked_complete(tmp_path, monkeypatch):
     import iranfunds.database as database
 
