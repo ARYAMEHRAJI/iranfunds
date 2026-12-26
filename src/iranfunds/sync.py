@@ -734,7 +734,8 @@ def sync_fund_metrics(kind, start_date=None, end_date=None, page_size=100, max_p
                 )
         return {
             "endpoint": endpoint, "status": status, "rows": received,
-            "saved": saved, "unmatched": unmatched, "pages": pages,
+            "saved": saved, "unmatched": unmatched, "ignored": ignored,
+            "pages": pages,
         }
     except Exception as exc:
         with connect() as db:
