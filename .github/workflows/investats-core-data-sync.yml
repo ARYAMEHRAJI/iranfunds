@@ -41,14 +41,13 @@ jobs:
       - name: Check credit usage before sync
         run: python scripts/check_api_usage.py
 
-      - name: Back up the current database and prepare a fresh one
+      - name: Back up the current database before updating it
         run: |
-          # نسخه قبلی تا پایان اعتبارسنجی نگه داشته می‌شود.
+          # اطلاعات قبلی و تاریخچه‌ها حفظ می‌شوند و فقط داده‌های تازه به‌روزرسانی می‌شوند.
           mkdir -p data
           if [ -f data/iranfunds.db ]; then
             cp data/iranfunds.db "$RUNNER_TEMP/iranfunds.db.backup"
           fi
-          rm -f data/iranfunds.db
 
       - name: Download base fund data
         run: python scripts/sync_reference_data.py --page-size 100 --max-pages 10 --pause-seconds 0
@@ -80,7 +79,9 @@ jobs:
               raise SystemExit("اطلاعات پایه ناقص است و دیتابیس منتشر نمی‌شود.")
 
           failed = db.execute(
-              "SELECT endpoint, status FROM api_sync_log WHERE status != 'success'"
+              """SELECT endpoint, status FROM api_sync_log
+               WHERE id IN (SELECT MAX(id) FROM api_sync_log GROUP BY endpoint)
+                 AND status != 'success'"""
           ).fetchall()
           if failed:
               raise SystemExit(f"دریافت بعضی اطلاعات کامل نشده است: {failed}")
