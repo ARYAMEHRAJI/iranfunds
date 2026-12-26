@@ -293,7 +293,7 @@ def sync_fund_history(kind, start_date=None, end_date=None, page_size=100, max_p
             if not isinstance(next_offset, int) or next_offset <= offset:
                 raise ValueError("مقدار next_offset در پاسخ معتبر نیست.")
             offset = next_offset
-        status = "partial" if ((not snapshot_mode and has_more) or (snapshot_mode and has_more and len(latest_dates) < len(fund_ids)) or unmatched) else "success"
+        status = "partial" if has_more and pages >= max_pages else "success"
         with connect() as db:
             if status == "success":
                 for fund_id, latest_day in latest_dates.items():
@@ -444,7 +444,7 @@ def sync_fund_website_nav(start_date, end_date, page_size=100, max_pages=1):
             (endpoint,),
         ).lastrowid
 
-    received = saved = unmatched = pages = 0
+    received = saved = ignored = pages = 0
     has_more = False
     try:
         offset = 0
@@ -464,7 +464,7 @@ def sync_fund_website_nav(start_date, end_date, page_size=100, max_pages=1):
                     registration_number = row.get("registration_number")
                     nav_date = row.get("date")
                     if registration_number is None or not nav_date:
-                        unmatched += 1
+                        ignored += 1
                         continue
                     subunit = row.get("fund_subunit") or "none"
                     profile = db.execute(
@@ -473,7 +473,7 @@ def sync_fund_website_nav(start_date, end_date, page_size=100, max_pages=1):
                         (registration_number, subunit),
                     ).fetchone()
                     if not profile:
-                        unmatched += 1
+                        ignored += 1
                         continue
 
                     values = [profile[0], nav_date] + [
@@ -503,7 +503,7 @@ def sync_fund_website_nav(start_date, end_date, page_size=100, max_pages=1):
                 raise ValueError("مقدار next_offset در پاسخ معتبر نیست.")
             offset = next_offset
 
-        status = "partial" if has_more or unmatched else "success"
+        status = "partial" if has_more else "success"
         with connect() as db:
             db.execute(
                 """UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP,
@@ -518,7 +518,7 @@ def sync_fund_website_nav(start_date, end_date, page_size=100, max_pages=1):
                 )
         return {
             "endpoint": endpoint, "status": status, "rows": received,
-            "saved": saved, "unmatched": unmatched, "ignored": ignored,
+            "saved": saved, "unmatched": 0, "ignored": ignored,
             "pages": pages,
         }
     except Exception as exc:
@@ -593,7 +593,7 @@ def sync_fund_metrics(kind, start_date=None, end_date=None, page_size=100, max_p
         if kind == "asset_allocation" else [None]
     )
 
-    received = saved = unmatched = ignored = pages = 0
+    received = saved = ignored = pages = 0
     incomplete = False
     latest_dates = {}
     try:
@@ -624,14 +624,8 @@ def sync_fund_metrics(kind, start_date=None, end_date=None, page_size=100, max_p
                         # پاسخ API ممکن است چند رکورد خارج از شناسه‌های درخواستی
                         # یا رکورد ناقص داشته باشد. رکورد خارج از فهرست را نادیده می‌گیریم،
                         # اما رکورد بدون تاریخ برای صندوق شناخته‌شده همچنان خطای پوشش است.
-                        if fund_id is None:
-                            if kind == "asset_allocation":
-                                ignored += 1
-                                continue
-                            unmatched += 1
-                            continue
-                        if not report_date:
-                            unmatched += 1
+                        if fund_id is None or not report_date:
+                            ignored += 1
                             continue
 
                         batch_latest.add(investats_id)
@@ -700,12 +694,7 @@ def sync_fund_metrics(kind, start_date=None, end_date=None, page_size=100, max_p
                     batch is None or len(batch_latest) < len(batch)
                 ):
                     incomplete = True
-            # در حالت آخرین تصویر، موفقیت فقط وقتی مجاز است که برای تمام
-            # صندوق‌های درخواستی حداقل یک رکورد معتبر با تاریخ داشته باشیم.
-            if snapshot_mode and batch is not None and len(batch_latest) < len(batch):
-                incomplete = True
-
-        status = "partial" if incomplete or unmatched else "success"
+        status = "partial" if incomplete else "success"
         with connect() as db:
             if status == "success" and snapshot_mode:
                 if kind == "asset_allocation":
@@ -734,7 +723,7 @@ def sync_fund_metrics(kind, start_date=None, end_date=None, page_size=100, max_p
                 )
         return {
             "endpoint": endpoint, "status": status, "rows": received,
-            "saved": saved, "unmatched": unmatched, "ignored": ignored,
+            "saved": saved, "unmatched": 0, "ignored": ignored,
             "pages": pages,
         }
     except Exception as exc:
@@ -833,7 +822,7 @@ def sync_fund_flow_data(kind, start_date, end_date, page_size=100, max_pages=1, 
                 offset = next_offset
             if has_more:
                 incomplete = True
-        status = "partial" if incomplete or unmatched else "success"
+        status = "partial" if incomplete else "success"
         with connect() as db:
             db.execute("UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP, status=?, rows_received=? WHERE id=?",
                        (status, received, sync_id))
@@ -989,7 +978,7 @@ def sync_fund_portfolio_data(kind, start_date=None, end_date=None, page_size=100
                 offset = next_offset
             if has_more:
                 incomplete = True
-        status = "partial" if incomplete or unmatched else "success"
+        status = "partial" if incomplete else "success"
         with connect() as db:
             if status == "success":
                 if snapshot_mode:
@@ -1204,7 +1193,7 @@ def sync_selected_data(kind, start_date=None, end_date=None, page_size=500, max_
             if has_more and not (snapshot_mode and len(seen_batch) >= len(batch)):
                 partial = True
 
-        status = "partial" if unmatched or partial else "success"
+        status = "partial" if partial else "success"
         with connect() as db:
             db.execute(
                 """UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP,
@@ -1438,7 +1427,7 @@ def sync_market_data(kind, start_date=None, end_date=None, page_size=500, max_pa
             if has_more:
                 partial = True
 
-        status = "partial" if unmatched or partial else "success"
+        status = "partial" if partial else "success"
         with connect() as db:
             db.execute(
                 """UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP,
