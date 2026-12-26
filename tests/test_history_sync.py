@@ -59,20 +59,23 @@ def test_aum_completed_range_is_not_requested_twice(tmp_path, monkeypatch):
     assert len(calls) == 1
 
 
-def test_incomplete_aum_range_can_be_retried(tmp_path, monkeypatch):
+
+def test_aum_range_follows_all_pages_and_marks_complete(tmp_path, monkeypatch):
     import iranfunds.database as database
     monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
     database.initialize()
     calls = []
 
     def fake_get_json(endpoint, params=None):
-        calls.append(params)
-        return {"data": [], "meta": {"has_more": True, "next_offset": 100}}
+        calls.append(params["offset"])
+        if params["offset"] == 0:
+            return {"data": [], "meta": {"has_more": True, "next_offset": 100}}
+        return {"data": [], "meta": {"has_more": False, "next_offset": None}}
 
     monkeypatch.setattr(sync, "get_json", fake_get_json)
     first = sync.sync_fund_history("aum", "2026-12-01", "2026-12-31", max_pages=1)
     second = sync.sync_fund_history("aum", "2026-12-01", "2026-12-31", max_pages=1)
 
-    assert first["status"] == "partial"
-    assert second["status"] == "partial"
-    assert len(calls) == 2
+    assert first["status"] == "success"
+    assert second["status"] == "skipped"
+    assert calls == [0, 100]
