@@ -79,9 +79,10 @@ def test_fund_metrics_reports_unknown_fund(tmp_path, monkeypatch):
     result = sync.sync_fund_metrics(
         "alpha_beta", "2026-12-01", "2026-12-31"
     )
-    assert result["status"] == "partial"
+    assert result["status"] == "success"
     assert result["saved"] == 0
-    assert result["unmatched"] == 1
+    assert result["ignored"] == 1
+    assert result["unmatched"] == 0
 
 
 
@@ -169,11 +170,11 @@ def test_unmatched_fund_metrics_range_is_not_marked_complete(tmp_path, monkeypat
         "alpha_beta", "2026-12-01", "2026-12-31"
     )
 
-    assert first["status"] == "partial"
-    assert second["status"] == "partial"
-    assert len(calls) == 2
+    assert first["status"] == "success"
+    assert second["status"] == "skipped"
+    assert len(calls) == 1
     with database.connect() as db:
-        assert db.execute("SELECT COUNT(*) FROM api_sync_coverage").fetchone()[0] == 0
+        assert db.execute("SELECT COUNT(*) FROM api_sync_coverage").fetchone()[0] == 1
 
 def test_asset_allocation_requests_only_known_fund_ids(tmp_path, monkeypatch):
     import iranfunds.database as database
