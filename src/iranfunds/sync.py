@@ -624,6 +624,9 @@ def sync_fund_metrics(kind, start_date=None, end_date=None, page_size=100, max_p
                         # یا رکورد ناقص داشته باشد. رکورد خارج از فهرست را نادیده می‌گیریم،
                         # اما رکورد بدون تاریخ برای صندوق شناخته‌شده همچنان خطای پوشش است.
                         if fund_id is None:
+                            if kind == "asset_allocation":
+                                continue
+                            unmatched += 1
                             continue
                         if not report_date:
                             unmatched += 1
