@@ -131,7 +131,8 @@ def test_returns_skip_completed_exact_range(tmp_path, monkeypatch):
         assert db.execute("SELECT COUNT(*) FROM api_sync_coverage").fetchone()[0] == 1
 
 
-def test_returns_partial_range_can_be_retried(tmp_path, monkeypatch):
+
+def test_returns_completed_after_following_remaining_pages(tmp_path, monkeypatch):
     import iranfunds.database as database
 
     monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
@@ -140,22 +141,18 @@ def test_returns_partial_range_can_be_retried(tmp_path, monkeypatch):
     calls = []
 
     def fake(endpoint, params=None):
-        calls.append(params)
-        return {"data": [], "meta": {"has_more": True, "next_offset": 500}}
+        calls.append(params["offset"])
+        if params["offset"] == 0:
+            return {"data": [], "meta": {"has_more": True, "next_offset": 500}}
+        return {"data": [], "meta": {"has_more": False, "next_offset": None}}
 
     monkeypatch.setattr(sync, "get_json", fake)
-    for _ in range(2):
-        result = sync.sync_selected_data(
-            "returns", "2026-12-01", "2026-12-31", max_pages=1
-        )
-        assert result["status"] == "partial"
+    result = sync.sync_selected_data("returns", "2026-12-01", "2026-12-31", max_pages=1)
 
-    assert len(calls) == 2
+    assert result["status"] == "success"
+    assert calls == [0, 500]
     with database.connect() as db:
-        assert db.execute("SELECT COUNT(*) FROM api_sync_coverage").fetchone()[0] == 0
-
-
-
+        assert db.execute("SELECT COUNT(*) FROM api_sync_coverage").fetchone()[0] == 1
 def test_fund_metadata_refreshes_existing_row(tmp_path, monkeypatch):
     import iranfunds.database as database
 
