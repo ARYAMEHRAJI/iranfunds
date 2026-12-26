@@ -18,7 +18,7 @@ def main():
     result = sync_fund_flow_data("cash_flow", args.start_date, args.end_date,
                                  args.page_size, args.max_pages)
     print(json.dumps(result, ensure_ascii=False, indent=2))
-    if result["status"] == "failed":
+    if result["status"] in ("failed", "partial"):
         raise SystemExit(1)
 
 
