@@ -150,7 +150,7 @@ def test_partial_historical_market_range_can_be_retried(tmp_path, monkeypatch, k
         assert db.execute("SELECT COUNT(*) FROM api_sync_coverage").fetchone()[0] == 0
 
 
-def test_unmatched_historical_market_rows_are_not_covered(tmp_path, monkeypatch):
+def test_unmatched_historical_market_rows_are_ignored(tmp_path, monkeypatch):
     import iranfunds.database as database
     monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
     database.initialize()
@@ -166,11 +166,11 @@ def test_unmatched_historical_market_rows_are_not_covered(tmp_path, monkeypatch)
     first = sync.sync_market_data("price_bubble", "2026-12-01", "2026-12-31")
     second = sync.sync_market_data("price_bubble", "2026-12-01", "2026-12-31")
 
-    assert first["status"] == "partial"
-    assert second["status"] == "partial"
-    assert len(calls) == 2
+    assert first["status"] == "success"
+    assert second["status"] == "skipped"
+    assert len(calls) == 1
     with database.connect() as db:
-        assert db.execute("SELECT COUNT(*) FROM api_sync_coverage").fetchone()[0] == 0
+        assert db.execute("SELECT COUNT(*) FROM api_sync_coverage").fetchone()[0] == 1
 
 
 @pytest.mark.parametrize("kind", [
