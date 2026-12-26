@@ -137,7 +137,7 @@ def _sync_endpoint(name, endpoint, page_size, max_pages, asset_types=None, pause
             offset = 0
             batch_pages = 0
             has_more = False
-            while batch_pages < max_pages:
+            while True:
                 params = dict(params_base, offset=offset)
                 if batch:
                     params["investats_id"] = batch
@@ -202,8 +202,6 @@ def sync_reference_data(page_size=100, max_pages=1, asset_types=None, pause_seco
     """
     if not 1 <= page_size <= 5000:
         raise ValueError("page_size must be between 1 and 5000")
-    if not 1 <= max_pages <= 100:
-        raise ValueError("max_pages must be between 1 and 100")
 
     initialize()
     results = []
@@ -230,8 +228,8 @@ def sync_fund_history(kind, start_date=None, end_date=None, page_size=100, max_p
         date.fromisoformat(end_date)
         if start_date > end_date:
             raise ValueError("تاریخ شروع نباید بعد از پایان باشد.")
-    if not 1 <= page_size <= 5000 or not 1 <= max_pages <= 100:
-        raise ValueError("اندازه صفحه یا تعداد صفحات نامعتبر است.")
+    if not 1 <= page_size <= 5000:
+        raise ValueError("اندازه صفحه نامعتبر است.")
     endpoint = "/api/v2/funds/aum"
     fields = "redemption_nav, units, aum, aum_usd, nav_return, net_fund_flow"
     initialize()
@@ -256,7 +254,7 @@ def sync_fund_history(kind, start_date=None, end_date=None, page_size=100, max_p
     latest_dates = {}
     try:
         offset = 0
-        while pages < max_pages:
+        while True:
             params = {"limit": page_size, "offset": offset, "sort": "-date"}
             if start_date:
                 params.update({"start_date": start_date, "end_date": end_date})
@@ -293,7 +291,7 @@ def sync_fund_history(kind, start_date=None, end_date=None, page_size=100, max_p
             if not isinstance(next_offset, int) or next_offset <= offset:
                 raise ValueError("مقدار next_offset در پاسخ معتبر نیست.")
             offset = next_offset
-        status = "partial" if has_more and pages >= max_pages else "success"
+        status = "success"
         with connect() as db:
             if status == "success":
                 for fund_id, latest_day in latest_dates.items():
@@ -319,8 +317,8 @@ def sync_fund_history(kind, start_date=None, end_date=None, page_size=100, max_p
 # دریافت فهرست صندوق‌های دارای اطلاعات وب‌سایتی
 def sync_fund_website_profiles(page_size=100, max_pages=1):
     """فهرست پوشش وب‌سایت صندوق‌ها را ذخیره می‌کند."""
-    if not 1 <= page_size <= 5000 or not 1 <= max_pages <= 100:
-        raise ValueError("اندازه صفحه یا تعداد صفحات نامعتبر است.")
+    if not 1 <= page_size <= 5000:
+        raise ValueError("اندازه صفحه نامعتبر است.")
 
     endpoint = "/api/v2/fund-websites/funds"
     initialize()
@@ -334,7 +332,7 @@ def sync_fund_website_profiles(page_size=100, max_pages=1):
     has_more = False
     try:
         offset = 0
-        while pages < max_pages:
+        while True:
             params = {"limit": page_size, "offset": offset}
             payload = get_json(endpoint, params=params)
             if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
@@ -415,8 +413,8 @@ def sync_fund_website_nav(start_date, end_date, page_size=100, max_pages=1):
     date.fromisoformat(end_date)
     if start_date > end_date:
         raise ValueError("تاریخ شروع نباید بعد از تاریخ پایان باشد.")
-    if not 1 <= page_size <= 5000 or not 1 <= max_pages <= 100:
-        raise ValueError("اندازه صفحه یا تعداد صفحات نامعتبر است.")
+    if not 1 <= page_size <= 5000:
+        raise ValueError("اندازه صفحه نامعتبر است.")
 
     endpoint = "/api/v2/fund-websites/nav"
     columns = (
@@ -448,7 +446,7 @@ def sync_fund_website_nav(start_date, end_date, page_size=100, max_pages=1):
     has_more = False
     try:
         offset = 0
-        while pages < max_pages:
+        while True:
             params = {
                 "start_date": start_date, "end_date": end_date,
                 "limit": page_size, "offset": offset,
@@ -546,8 +544,8 @@ def sync_fund_metrics(kind, start_date=None, end_date=None, page_size=100, max_p
             raise ValueError("تاریخ شروع نباید بعد از تاریخ پایان باشد.")
     if kind not in ("alpha_beta", "sector_beta", "asset_allocation"):
         raise ValueError("نوع داده نامعتبر است.")
-    if not 1 <= page_size <= 5000 or not 1 <= max_pages <= 100:
-        raise ValueError("اندازه صفحه یا تعداد صفحات نامعتبر است.")
+    if not 1 <= page_size <= 5000:
+        raise ValueError("اندازه صفحه نامعتبر است.")
 
     endpoints = {
         "alpha_beta": "/api/v2/funds/alpha-beta",
@@ -602,7 +600,7 @@ def sync_fund_metrics(kind, start_date=None, end_date=None, page_size=100, max_p
             batch_pages = 0
             batch_latest = set()
             has_more = False
-            while batch_pages < max_pages:
+            while True:
                 params = {"limit": page_size, "offset": offset, "sort": "-date"}
                 if batch is not None:
                     params["investats_id"] = batch
@@ -689,11 +687,6 @@ def sync_fund_metrics(kind, start_date=None, end_date=None, page_size=100, max_p
                     raise ValueError("مقدار next_offset در پاسخ معتبر نیست.")
                 offset = next_offset
 
-            if has_more and batch_pages >= max_pages:
-                if not snapshot_mode or (
-                    batch is None or len(batch_latest) < len(batch)
-                ):
-                    incomplete = True
         status = "partial" if incomplete else "success"
         with connect() as db:
             if status == "success" and snapshot_mode:
@@ -746,8 +739,8 @@ def sync_fund_flow_data(kind, start_date, end_date, page_size=100, max_pages=1, 
     date.fromisoformat(end_date)
     if start_date > end_date:
         raise ValueError("تاریخ شروع نباید بعد از تاریخ پایان باشد.")
-    if not 1 <= page_size <= 5000 or not 1 <= max_pages <= 100:
-        raise ValueError("اندازه صفحه یا تعداد صفحات نامعتبر است.")
+    if not 1 <= page_size <= 5000:
+        raise ValueError("اندازه صفحه نامعتبر است.")
     endpoint = "/api/v2/cash-flow/assets"
     initialize()
     with connect() as db:
@@ -777,7 +770,7 @@ def sync_fund_flow_data(kind, start_date, end_date, page_size=100, max_pages=1, 
     try:
         for start in range(0, len(ids), 50):
             batch, offset, batch_pages = ids[start:start + 50], 0, 0
-            while batch_pages < max_pages:
+            while True:
                 params = {"investats_id": batch, "start_date": start_date,
                           "end_date": end_date, "limit": page_size, "offset": offset}
                 payload = get_json(endpoint, params=params)
@@ -820,8 +813,6 @@ def sync_fund_flow_data(kind, start_date, end_date, page_size=100, max_pages=1, 
                 if not isinstance(next_offset, int) or next_offset <= offset:
                     raise ValueError("مقدار next_offset در پاسخ معتبر نیست.")
                 offset = next_offset
-            if has_more:
-                incomplete = True
         status = "partial" if incomplete else "success"
         with connect() as db:
             db.execute("UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP, status=?, rows_received=? WHERE id=?",
@@ -865,8 +856,8 @@ def sync_fund_portfolio_data(kind, start_date=None, end_date=None, page_size=100
                  "turnover": "/api/v2/funds/portfolio-turnover"}
     if kind not in endpoints:
         raise ValueError("نوع داده باید portfolio یا turnover باشد.")
-    if not 1 <= page_size <= 5000 or not 1 <= max_pages <= 100:
-        raise ValueError("اندازه صفحه یا تعداد صفحات نامعتبر است.")
+    if not 1 <= page_size <= 5000:
+        raise ValueError("اندازه صفحه نامعتبر است.")
     endpoint = endpoints[kind]
     snapshot_mode = not start_date
     initialize()
@@ -893,7 +884,7 @@ def sync_fund_portfolio_data(kind, start_date=None, end_date=None, page_size=100
     try:
         for start in range(0, len(ids), 50):
             batch, offset, batch_pages = ids[start:start + 50], 0, 0
-            while batch_pages < max_pages:
+            while True:
                 params = {"investats_id": batch, "limit": page_size, "offset": offset, "sort": "-date"}
                 if not snapshot_mode:
                     params.update({"start_date": start_date, "end_date": end_date})
@@ -976,8 +967,6 @@ def sync_fund_portfolio_data(kind, start_date=None, end_date=None, page_size=100
                 if not isinstance(next_offset, int) or next_offset <= offset:
                     raise ValueError("مقدار next_offset در پاسخ معتبر نیست.")
                 offset = next_offset
-            if has_more:
-                incomplete = True
         status = "partial" if incomplete else "success"
         with connect() as db:
             if status == "success":
@@ -1011,8 +1000,8 @@ def sync_selected_data(kind, start_date=None, end_date=None, page_size=500, max_
     allowed = ("metadata", "returns", "returns_live", "trading_days")
     if kind not in allowed:
         raise ValueError("نوع داده نامعتبر است.")
-    if not 1 <= page_size <= 5000 or not 1 <= max_pages <= 100:
-        raise ValueError("اندازه صفحه یا تعداد صفحات نامعتبر است.")
+    if not 1 <= page_size <= 5000:
+        raise ValueError("اندازه صفحه نامعتبر است.")
     if kind == "trading_days" and (not start_date or not end_date):
         raise ValueError("تاریخ شروع و پایان برای تقویم معاملاتی اجباری است.")
     if bool(start_date) != bool(end_date):
@@ -1069,7 +1058,7 @@ def sync_selected_data(kind, start_date=None, end_date=None, page_size=500, max_
             offset = 0
             batch_pages = 0
             seen_batch = set()
-            while batch_pages < max_pages:
+            while True:
                 params = {"limit": page_size, "offset": offset}
                 if kind == "returns":
                     params["sort"] = "-date"
@@ -1241,8 +1230,8 @@ def sync_market_data(kind, start_date=None, end_date=None, page_size=500, max_pa
     }
     if kind not in endpoints:
         raise ValueError("نوع داده نامعتبر است.")
-    if not 1 <= page_size <= 5000 or not 1 <= max_pages <= 100:
-        raise ValueError("اندازه صفحه یا تعداد صفحات نامعتبر است.")
+    if not 1 <= page_size <= 5000:
+        raise ValueError("اندازه صفحه نامعتبر است.")
     historical = kind in ("price_bubble", "gold_bubble", "silver_bubble", "ohlcv")
     if historical:
         if not start_date or not end_date:
@@ -1283,7 +1272,7 @@ def sync_market_data(kind, start_date=None, end_date=None, page_size=500, max_pa
             batch = ids[start:start + 50]
             offset = 0
             batch_pages = 0
-            while batch_pages < max_pages:
+            while True:
                 params = {"investats_id": batch, "limit": page_size, "offset": offset}
                 if historical:
                     params.update({"from": start_date, "to": end_date})
@@ -1424,8 +1413,6 @@ def sync_market_data(kind, start_date=None, end_date=None, page_size=500, max_pa
                 if not isinstance(next_offset, int) or next_offset <= offset:
                     raise ValueError(f"مقدار next_offset در {endpoint} معتبر نیست.")
                 offset = next_offset
-            if has_more:
-                partial = True
 
         status = "partial" if partial else "success"
         with connect() as db:
