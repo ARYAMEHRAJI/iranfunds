@@ -73,28 +73,23 @@ def test_flow_sync_requires_existing_asset_mapping(tmp_path, monkeypatch):
 
 
 
-def test_cash_flow_partial_range_can_be_retried(tmp_path, monkeypatch):
-    import iranfunds.database as database
 
+def test_cash_flow_range_follows_all_pages_and_marks_complete(tmp_path, monkeypatch):
+    import iranfunds.database as database
     monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
     database.initialize()
-    add_fund(database)
     calls = []
 
     def fake_get_json(endpoint, params=None):
-        calls.append(params)
-        return {
-            "data": [],
-            "meta": {"has_more": True, "next_offset": params["offset"] + 100},
-        }
+        calls.append(params["offset"])
+        if params["offset"] == 0:
+            return {"data": [], "meta": {"has_more": True, "next_offset": 100}}
+        return {"data": [], "meta": {"has_more": False, "next_offset": None}}
 
     monkeypatch.setattr(sync, "get_json", fake_get_json)
-    for _ in range(2):
-        result = sync.sync_fund_flow_data(
-            "cash_flow", "2026-12-01", "2026-12-31", max_pages=1
-        )
-        assert result["status"] == "partial"
+    first = sync.sync_fund_flow_data("cash_flow", "2026-12-01", "2026-12-31", max_pages=1)
+    second = sync.sync_fund_flow_data("cash_flow", "2026-12-01", "2026-12-31", max_pages=1)
 
-    assert len(calls) == 2
-    with database.connect() as db:
-        assert db.execute("SELECT COUNT(*) FROM api_sync_coverage").fetchone()[0] == 0
+    assert first["status"] == "success"
+    assert second["status"] == "skipped"
+    assert calls == [0, 100]
