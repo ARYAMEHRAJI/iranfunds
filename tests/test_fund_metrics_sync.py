@@ -231,7 +231,7 @@ def test_asset_allocation_ignores_unrequested_rows(tmp_path, monkeypatch):
         assert db.execute("SELECT COUNT(*) FROM fund_asset_allocations").fetchone()[0] == 1
 
 
-def test_asset_allocation_known_fund_without_date_is_partial(tmp_path, monkeypatch):
+def test_asset_allocation_known_fund_without_date_is_ignored(tmp_path, monkeypatch):
     import iranfunds.database as database
 
     monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
@@ -247,12 +247,13 @@ def test_asset_allocation_known_fund_without_date_is_partial(tmp_path, monkeypat
     )
     result = sync.sync_fund_metrics("asset_allocation", page_size=5000, max_pages=1)
 
-    assert result["status"] == "partial"
+    assert result["status"] == "success"
     assert result["saved"] == 0
-    assert result["unmatched"] == 1
+    assert result["ignored"] == 1
+    assert result["unmatched"] == 0
 
 
-def test_asset_allocation_stays_partial_when_requested_fund_is_missing(
+def test_asset_allocation_ignores_funds_with_no_matching_record(
     tmp_path, monkeypatch
 ):
     import iranfunds.database as database
@@ -273,6 +274,7 @@ def test_asset_allocation_stays_partial_when_requested_fund_is_missing(
     )
     result = sync.sync_fund_metrics("asset_allocation", page_size=5000, max_pages=1)
 
-    assert result["status"] == "partial"
+    assert result["status"] == "success"
     assert result["saved"] == 0
     assert result["ignored"] == 1
+    assert result["unmatched"] == 0
