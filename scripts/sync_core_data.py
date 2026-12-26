@@ -32,7 +32,9 @@ def main():
         run([
             sys.executable, "scripts/sync_fund_metrics.py",
             "--kind", kind, "--page-size", "5000",
-            "--max-pages", "20",
+            # بعضی endpointها بیش از ۱۰۰ هزار رکورد دارند.
+            # سقف تابع همگام‌سازی ۱۰۰ صفحه است.
+            "--max-pages", "100",
             "--pause-seconds", str(args.pause_seconds),
         ], f"دریافت {kind}")
 
