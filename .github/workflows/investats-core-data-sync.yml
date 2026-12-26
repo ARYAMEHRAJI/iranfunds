@@ -51,10 +51,10 @@ jobs:
           rm -f data/iranfunds.db
 
       - name: Download base fund data
-        run: python scripts/sync_reference_data.py --page-size 100 --max-pages 10 --pause-seconds 15
+        run: python scripts/sync_reference_data.py --page-size 100 --max-pages 10 --pause-seconds 0
 
       - name: Download core fund data
-        run: python scripts/sync_core_data.py --page-size 5000 --pause-seconds 15
+        run: python scripts/sync_core_data.py --page-size 5000 --pause-seconds 0
 
       - name: Validate the rebuilt database before publishing
         run: |
