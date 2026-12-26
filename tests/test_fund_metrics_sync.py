@@ -65,6 +65,7 @@ def test_fund_metrics_reports_unknown_fund(tmp_path, monkeypatch):
 
     monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
     database.initialize()
+    add_fund(database)
     monkeypatch.setattr(
         sync, "get_json",
         lambda endpoint, params=None: {
