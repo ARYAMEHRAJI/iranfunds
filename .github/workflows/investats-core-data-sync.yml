@@ -11,7 +11,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      # آدرس API طبق اطلاعات ارائه‌شده توسط Investats
       INVESTATS_BASE_URL: http://5.61.25.227:37088
       INVESTATS_API_KEY: ${{ secrets.INVESTATS_API_KEY }}
       INVESTATS_API_SECRET: ${{ secrets.INVESTATS_API_SECRET }}
@@ -33,29 +32,30 @@ jobs:
       - name: Check API address and credentials
         shell: bash
         run: |
-          # فقط میزبان اعلام‌شده توسط Investats پذیرفته می‌شود.
           test "$INVESTATS_BASE_URL" = "http://5.61.25.227:37088" || { echo "::error::آدرس API معتبر نیست."; exit 1; }
           test -n "$INVESTATS_API_KEY" || { echo "::error::INVESTATS_API_KEY تنظیم نشده است."; exit 1; }
           test -n "$INVESTATS_API_SECRET" || { echo "::error::INVESTATS_API_SECRET تنظیم نشده است."; exit 1; }
 
+      # سهمیه API پیش از شروع کنترل می‌شود. در صورت اتمام سهمیه، دریافت آغاز نمی‌شود.
       - name: Check credit usage before sync
         run: python scripts/check_api_usage.py
 
       - name: Back up the current database before updating it
         run: |
-          # اطلاعات قبلی و تاریخچه‌ها حفظ می‌شوند و فقط داده‌های تازه به‌روزرسانی می‌شوند.
           mkdir -p data
           if [ -f data/iranfunds.db ]; then
             cp data/iranfunds.db "$RUNNER_TEMP/iranfunds.db.backup"
           fi
 
+      # اگر یک مسیر مرجع خطا داد، مسیرهای دیگر همچنان اجرا می‌شوند.
       - name: Download base fund data
+        continue-on-error: true
         run: python scripts/sync_reference_data.py --page-size 100 --max-pages 10 --pause-seconds 0
 
       - name: Download core fund data
         run: python scripts/sync_core_data.py --page-size 5000 --pause-seconds 0
 
-      - name: Validate the rebuilt database before publishing
+      - name: Validate database before publishing
         run: |
           python - <<'PY'
           import sqlite3
@@ -63,7 +63,7 @@ jobs:
 
           path = Path("data/iranfunds.db")
           if not path.exists() or path.stat().st_size == 0:
-              raise SystemExit("دیتابیس جدید ساخته نشده یا خالی است.")
+              raise SystemExit("دیتابیس وجود ندارد یا خالی است.")
 
           db = sqlite3.connect(path)
           integrity = db.execute("PRAGMA integrity_check").fetchone()[0]
@@ -76,24 +76,29 @@ jobs:
           }
           print("تعداد اطلاعات پایه:", counts)
           if counts["fund_categories"] < 10 or counts["funds"] < 300 or counts["assets"] < 300:
-              raise SystemExit("اطلاعات پایه ناقص است و دیتابیس منتشر نمی‌شود.")
+              raise SystemExit("اطلاعات پایه کافی نیست. دیتابیس منتشر نمی‌شود.")
 
+          # خطای یک endpoint مانع انتشار داده‌های سالم سایر بخش‌ها نمی‌شود.
+          # وضعیت هر endpoint در گزارش همگام‌سازی باقی می‌ماند.
           failed = db.execute(
               """SELECT endpoint, status FROM api_sync_log
-               WHERE id IN (SELECT MAX(id) FROM api_sync_log GROUP BY endpoint)
-                 AND status != 'success'"""
+                 WHERE id IN (SELECT MAX(id) FROM api_sync_log GROUP BY endpoint)
+                   AND status != 'success'"""
           ).fetchall()
           if failed:
-              raise SystemExit(f"دریافت بعضی اطلاعات کامل نشده است: {failed}")
+              print("هشدار: این بخش‌ها به‌طور کامل به‌روزرسانی نشدند و داده قبلی آن‌ها حفظ می‌شود:")
+              for item in failed:
+                  print("-", item)
 
           violations = db.execute("PRAGMA foreign_key_check").fetchall()
           if violations:
               raise SystemExit(f"ارتباط جدول‌ها مشکل دارد: {violations[:10]}")
 
           db.close()
-          print("اعتبارسنجی دیتابیس با موفقیت انجام شد.")
+          print("اعتبارسنجی سلامت دیتابیس انجام شد.")
           PY
 
+      # کنترل سهمیه بعد از دریافت هم حفظ می‌شود تا مصرف بیش از حد بی‌صدا نماند.
       - name: Check credit usage after sync
         run: python scripts/check_api_usage.py
 
