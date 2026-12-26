@@ -518,7 +518,8 @@ def sync_fund_website_nav(start_date, end_date, page_size=100, max_pages=1):
                 )
         return {
             "endpoint": endpoint, "status": status, "rows": received,
-            "saved": saved, "unmatched": unmatched, "pages": pages,
+            "saved": saved, "unmatched": unmatched, "ignored": ignored,
+            "pages": pages,
         }
     except Exception as exc:
         with connect() as db:
@@ -592,7 +593,7 @@ def sync_fund_metrics(kind, start_date=None, end_date=None, page_size=100, max_p
         if kind == "asset_allocation" else [None]
     )
 
-    received = saved = unmatched = pages = 0
+    received = saved = unmatched = ignored = pages = 0
     incomplete = False
     latest_dates = {}
     try:
@@ -625,6 +626,7 @@ def sync_fund_metrics(kind, start_date=None, end_date=None, page_size=100, max_p
                         # اما رکورد بدون تاریخ برای صندوق شناخته‌شده همچنان خطای پوشش است.
                         if fund_id is None:
                             if kind == "asset_allocation":
+                                ignored += 1
                                 continue
                             unmatched += 1
                             continue
@@ -698,6 +700,10 @@ def sync_fund_metrics(kind, start_date=None, end_date=None, page_size=100, max_p
                     batch is None or len(batch_latest) < len(batch)
                 ):
                     incomplete = True
+            # در حالت آخرین تصویر، موفقیت فقط وقتی مجاز است که برای تمام
+            # صندوق‌های درخواستی حداقل یک رکورد معتبر با تاریخ داشته باشیم.
+            if snapshot_mode and batch is not None and len(batch_latest) < len(batch):
+                incomplete = True
 
         status = "partial" if incomplete or unmatched else "success"
         with connect() as db:
