@@ -65,9 +65,10 @@ def test_website_nav_reports_unknown_profile(tmp_path, monkeypatch):
     )
 
     result = sync.sync_fund_website_nav("2026-12-01", "2026-12-31")
-    assert result["status"] == "partial"
+    assert result["status"] == "success"
     assert result["saved"] == 0
-    assert result["unmatched"] == 1
+    assert result["ignored"] == 1
+    assert result["unmatched"] == 0
 
 
 
@@ -112,10 +113,10 @@ def test_incomplete_nav_range_can_be_retried(tmp_path, monkeypatch):
         return {"data": [{
             "date": "2026-12-13", "registration_number": 99999,
             "fund_subunit": None, "redemption_nav": 100,
-        }], "meta": {"has_more": False}}
+        }], "meta": {"has_more": True, "next_offset": 100}}
 
     monkeypatch.setattr(sync, "get_json", fake_get_json)
-    first = sync.sync_fund_website_nav("2026-12-01", "2026-12-31")
+    first = sync.sync_fund_website_nav("2026-12-01", "2026-12-31", max_pages=1)
     second = sync.sync_fund_website_nav("2026-12-01", "2026-12-31")
 
     assert first["status"] == "partial"
