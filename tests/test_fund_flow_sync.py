@@ -78,6 +78,7 @@ def test_cash_flow_range_follows_all_pages_and_marks_complete(tmp_path, monkeypa
     import iranfunds.database as database
     monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
     database.initialize()
+    add_fund(database)
     calls = []
 
     def fake_get_json(endpoint, params=None):
