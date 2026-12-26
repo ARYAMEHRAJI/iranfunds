@@ -1179,8 +1179,6 @@ def sync_selected_data(kind, start_date=None, end_date=None, page_size=500, max_
                 if not isinstance(next_offset, int) or next_offset <= offset:
                     raise ValueError(f"مقدار next_offset در {endpoint} معتبر نیست.")
                 offset = next_offset
-            if has_more and not (snapshot_mode and len(seen_batch) >= len(batch)):
-                partial = True
 
         status = "partial" if partial else "success"
         with connect() as db:
