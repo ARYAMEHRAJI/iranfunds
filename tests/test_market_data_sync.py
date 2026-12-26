@@ -131,7 +131,11 @@ def test_historical_market_range_is_not_requested_twice(tmp_path, monkeypatch, k
 
 
 @pytest.mark.parametrize("kind", ["price_bubble", "gold_bubble", "silver_bubble", "ohlcv"])
-def test_partial_historical_market_range_can_be_retried(tmp_path, monkeypatch, kind):
+
+@pytest.mark.parametrize("kind", ["price_bubble", "gold_bubble", "silver_bubble", "ohlcv"])
+def test_historical_market_range_follows_all_pages_and_marks_complete(
+    tmp_path, monkeypatch, kind
+):
     import iranfunds.database as database
     monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
     database.initialize()
@@ -139,20 +143,18 @@ def test_partial_historical_market_range_can_be_retried(tmp_path, monkeypatch, k
     calls = []
 
     def fake(endpoint, params=None):
-        calls.append(endpoint)
-        return {"data": [], "meta": {"has_more": True, "next_offset": 500}}
+        calls.append(params["offset"])
+        if params["offset"] == 0:
+            return {"data": [], "meta": {"has_more": True, "next_offset": 500}}
+        return {"data": [], "meta": {"has_more": False, "next_offset": None}}
 
     monkeypatch.setattr(sync, "get_json", fake)
     first = sync.sync_market_data(kind, "2026-12-01", "2026-12-31", max_pages=1)
     second = sync.sync_market_data(kind, "2026-12-01", "2026-12-31", max_pages=1)
 
-    assert first["status"] == "partial"
-    assert second["status"] == "partial"
-    assert len(calls) == 2
-    with database.connect() as db:
-        assert db.execute("SELECT COUNT(*) FROM api_sync_coverage").fetchone()[0] == 0
-
-
+    assert first["status"] == "success"
+    assert second["status"] == "skipped"
+    assert calls == [0, 500]
 def test_unmatched_historical_market_rows_are_ignored(tmp_path, monkeypatch):
     import iranfunds.database as database
     monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
