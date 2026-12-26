@@ -32,7 +32,7 @@ def main():
         run([
             sys.executable, "scripts/sync_fund_metrics.py",
             "--kind", kind, "--page-size", "5000",
-            "--max-pages", "1",
+            "--max-pages", "20",
             "--pause-seconds", str(args.pause_seconds),
         ], f"دریافت {kind}")
 
@@ -58,7 +58,7 @@ def main():
         run([
             sys.executable, "scripts/sync_market_data.py",
             "--kind", kind, "--page-size", "5000",
-            "--max-pages", "1",
+            "--max-pages", "20",
             "--pause-seconds", str(args.pause_seconds),
         ], f"دریافت {kind}")
 
