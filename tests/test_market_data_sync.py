@@ -131,8 +131,6 @@ def test_historical_market_range_is_not_requested_twice(tmp_path, monkeypatch, k
 
 
 @pytest.mark.parametrize("kind", ["price_bubble", "gold_bubble", "silver_bubble", "ohlcv"])
-
-@pytest.mark.parametrize("kind", ["price_bubble", "gold_bubble", "silver_bubble", "ohlcv"])
 def test_historical_market_range_follows_all_pages_and_marks_complete(
     tmp_path, monkeypatch, kind
 ):
