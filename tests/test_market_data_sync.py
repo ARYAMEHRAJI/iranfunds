@@ -87,21 +87,24 @@ def test_live_ohlcv_does_not_send_interval(tmp_path, monkeypatch):
     assert result["saved"] == 1
 
 
-def test_bubble_reports_partial_when_page_limit_is_reached(tmp_path, monkeypatch):
+
+def test_bubble_fetches_all_pages(tmp_path, monkeypatch):
     import iranfunds.database as database
     monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
     database.initialize()
     add_fund(database)
+    calls = []
 
     def fake(endpoint, params=None):
-        return {"data": [], "meta": {"has_more": True, "next_offset": 500}}
+        calls.append(params["offset"])
+        if params["offset"] == 0:
+            return {"data": [], "meta": {"has_more": True, "next_offset": 500}}
+        return {"data": [], "meta": {"has_more": False, "next_offset": None}}
 
     monkeypatch.setattr(sync, "get_json", fake)
     result = sync.sync_market_data("price_bubble", "2026-12-01", "2026-12-31", max_pages=1)
-    assert result["status"] == "partial"
-
-
-
+    assert result["status"] == "success"
+    assert calls == [0, 500]
 @pytest.mark.parametrize("kind", ["price_bubble", "gold_bubble", "silver_bubble", "ohlcv"])
 def test_historical_market_range_is_not_requested_twice(tmp_path, monkeypatch, kind):
     import iranfunds.database as database
