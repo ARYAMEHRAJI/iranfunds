@@ -9,7 +9,7 @@ permissions:
 jobs:
   sync:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     env:
       # آدرس API طبق اطلاعات ارائه‌شده توسط Investats
       INVESTATS_BASE_URL: http://5.61.25.227:37088
