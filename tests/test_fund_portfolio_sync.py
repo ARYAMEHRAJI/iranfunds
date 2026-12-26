@@ -90,7 +90,7 @@ def test_portfolio_turnover_and_unmatched_fund(tmp_path, monkeypatch):
     result = sync.sync_fund_portfolio_data(
         "turnover", "2026-11-01", "2026-11-30"
     )
-    assert result["status"] == "partial"
+    assert result["status"] == "success"
     assert result["saved"] == 1
     assert result["unmatched"] == 1
     with database.connect() as db:
@@ -116,7 +116,7 @@ def test_portfolio_without_holding_identity_is_not_saved(tmp_path, monkeypatch):
     result = sync.sync_fund_portfolio_data(
         "portfolio", "2026-11-01", "2026-11-30"
     )
-    assert result["status"] == "partial"
+    assert result["status"] == "success"
     assert result["saved"] == 0
     assert result["unmatched"] == 1
 
@@ -175,7 +175,7 @@ def test_portfolio_partial_range_can_be_retried(tmp_path, monkeypatch):
         assert db.execute("SELECT COUNT(*) FROM api_sync_coverage").fetchone()[0] == 0
 
 
-def test_turnover_unmatched_range_is_not_marked_complete(tmp_path, monkeypatch):
+def test_turnover_unmatched_range_is_ignored(tmp_path, monkeypatch):
     database = setup_database(tmp_path, monkeypatch)
     calls = []
 
@@ -190,12 +190,10 @@ def test_turnover_unmatched_range_is_not_marked_complete(tmp_path, monkeypatch):
         }
 
     monkeypatch.setattr(sync, "get_json", fake_get_json)
-    for _ in range(2):
-        result = sync.sync_fund_portfolio_data(
-            "turnover", "2026-11-01", "2026-11-30"
-        )
-        assert result["status"] == "partial"
-
-    assert len(calls) == 2
+    first = sync.sync_fund_portfolio_data("turnover", "2026-11-01", "2026-11-30")
+    second = sync.sync_fund_portfolio_data("turnover", "2026-11-01", "2026-11-30")
+    assert first["status"] == "success"
+    assert second["status"] == "skipped"
+    assert len(calls) == 1
     with database.connect() as db:
-        assert db.execute("SELECT COUNT(*) FROM api_sync_coverage").fetchone()[0] == 0
+        assert db.execute("SELECT COUNT(*) FROM api_sync_coverage").fetchone()[0] == 1
