@@ -54,7 +54,6 @@ def main():
         run([
             sys.executable, "scripts/sync_market_data.py",
             "--kind", kind, "--page-size", "5000",
-            "--max-pages", "20",
             "--pause-seconds", str(args.pause_seconds),
         ], f"دریافت {kind}")
 
