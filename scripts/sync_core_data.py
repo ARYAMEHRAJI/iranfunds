@@ -10,7 +10,7 @@ def main():
     parser.add_argument("--start-date")
     parser.add_argument("--end-date")
     parser.add_argument("--page-size", type=int, default=5000)
-    parser.add_argument("--pause-seconds", type=float, default=15)
+    parser.add_argument("--pause-seconds", type=float, default=0)
     args = parser.parse_args()
 
     # تقویم معاملاتی فعلاً از دسترس کلید فعلی خارج است.
