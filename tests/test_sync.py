@@ -53,7 +53,8 @@ def test_reference_sync_saves_rows_and_raw_payload(tmp_path, monkeypatch):
         assert db.execute("SELECT COUNT(*) FROM api_sync_log WHERE status='success'").fetchone()[0] == 3
 
 
-def test_reference_sync_stops_at_page_limit(tmp_path, monkeypatch):
+
+def test_reference_sync_fetches_all_pages(tmp_path, monkeypatch):
     import iranfunds.database as database
 
     monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
@@ -62,7 +63,9 @@ def test_reference_sync_stops_at_page_limit(tmp_path, monkeypatch):
     def fake_get_json(endpoint, params=None):
         calls.append((endpoint, params["offset"]))
         if endpoint == "/api/v2/funds/categories":
-            return {"data": [], "meta": {"has_more": True, "next_offset": 10}}
+            if params["offset"] == 0:
+                return {"data": [], "meta": {"has_more": True, "next_offset": 10}}
+            return {"data": [], "meta": {"has_more": False, "next_offset": None}}
         if endpoint == "/api/v2/funds":
             return {"data": [{"investats_id": "fund:100", "name": "صندوق"}],
                     "meta": {"has_more": False, "next_offset": None}}
@@ -71,13 +74,9 @@ def test_reference_sync_stops_at_page_limit(tmp_path, monkeypatch):
     monkeypatch.setattr(sync, "get_json", fake_get_json)
     result = sync.sync_reference_data(page_size=10, max_pages=1)
 
-    assert result[0]["status"] == "partial"
-    assert result[0]["pages"] == 1
-    assert calls.count(("/api/v2/funds/categories", 0)) == 1
-    assert not any(offset == 10 for endpoint, offset in calls)
-
-
-
+    assert result[0]["status"] == "success"
+    assert result[0]["pages"] == 2
+    assert ("/api/v2/funds/categories", 10) in calls
 def test_reference_sync_refreshes_existing_rows(tmp_path, monkeypatch):
     import iranfunds.database as database
 
