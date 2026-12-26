@@ -118,8 +118,6 @@ def test_completed_fund_metrics_range_is_not_requested_twice(
 
 
 @pytest.mark.parametrize("kind", ["alpha_beta", "sector_beta", "asset_allocation"])
-
-@pytest.mark.parametrize("kind", ["alpha_beta", "sector_beta", "asset_allocation"])
 def test_fund_metrics_range_follows_all_pages_and_marks_complete(
     tmp_path, monkeypatch, kind
 ):
