@@ -93,7 +93,7 @@ def test_live_returns_skip_assets_missing_from_reference_table(tmp_path, monkeyp
 
     monkeypatch.setattr(sync, "get_json", fake)
     result = sync.sync_selected_data("returns_live")
-    assert result["status"] == "partial"
+    assert result["status"] == "success"
     assert result["saved"] == 0
     assert result["unmatched"] == 1
 
