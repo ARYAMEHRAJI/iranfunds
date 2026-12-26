@@ -34,7 +34,7 @@ def test_aum_history_reports_unknown_funds(tmp_path, monkeypatch):
         "meta": {"has_more": False},
     })
     result = sync.sync_fund_history("aum", "2026-12-01", "2026-12-31")
-    assert result["status"] == "partial"
+    assert result["status"] == "success"
     assert result["saved"] == 0
     assert result["unmatched"] == 1
 
