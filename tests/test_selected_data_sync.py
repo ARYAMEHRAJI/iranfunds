@@ -65,19 +65,24 @@ def test_trading_days_are_saved(tmp_path, monkeypatch):
         assert db.execute("SELECT COUNT(*) FROM trading_days").fetchone()[0] == 2
 
 
-def test_returns_report_partial_when_page_limit_is_reached(tmp_path, monkeypatch):
+
+def test_returns_fetches_all_pages(tmp_path, monkeypatch):
     import iranfunds.database as database
     monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
     database.initialize()
     add_fund(database)
+    calls = []
+
     def fake(endpoint, params=None):
-        return {"data": [], "meta": {"has_more": True, "next_offset": 500}}
+        calls.append(params["offset"])
+        if params["offset"] == 0:
+            return {"data": [], "meta": {"has_more": True, "next_offset": 500}}
+        return {"data": [], "meta": {"has_more": False, "next_offset": None}}
 
     monkeypatch.setattr(sync, "get_json", fake)
     result = sync.sync_selected_data("returns", "2026-12-01", "2026-12-31", max_pages=1)
-    assert result["status"] == "partial"
-
-
+    assert result["status"] == "success"
+    assert calls == [0, 500]
 def test_live_returns_skip_assets_missing_from_reference_table(tmp_path, monkeypatch):
     import iranfunds.database as database
     monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
