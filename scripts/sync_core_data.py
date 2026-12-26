@@ -17,7 +17,7 @@ def main():
     # داده‌ها بدون بازه تاریخی دریافت می‌شوند تا آخرین رکورد هر صندوق ذخیره شود.
     kinds = [
         ("metadata", None, None, 1),
-        ("returns", None, None, 1),
+        ("returns", None, None, 20),
         ("returns_live", None, None, 1),
     ]
     metrics = ["alpha_beta", "sector_beta", "asset_allocation"]
