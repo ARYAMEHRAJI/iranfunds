@@ -620,7 +620,12 @@ def sync_fund_metrics(kind, start_date=None, end_date=None, page_size=100, max_p
                         investats_id = row.get("investats_id")
                         fund_id = fund_map.get(investats_id)
                         report_date = row.get("date")
-                        if fund_id is None or not report_date:
+                        # پاسخ API ممکن است چند رکورد خارج از شناسه‌های درخواستی
+                        # یا رکورد ناقص داشته باشد. رکورد خارج از فهرست را نادیده می‌گیریم،
+                        # اما رکورد بدون تاریخ برای صندوق شناخته‌شده همچنان خطای پوشش است.
+                        if fund_id is None:
+                            continue
+                        if not report_date:
                             unmatched += 1
                             continue
 
