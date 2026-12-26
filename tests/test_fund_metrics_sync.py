@@ -201,3 +201,51 @@ def test_asset_allocation_requests_only_known_fund_ids(tmp_path, monkeypatch):
     assert len(calls) == 1
     assert calls[0]["investats_id"] == ["fund:1"]
 
+
+
+def test_asset_allocation_ignores_unrequested_rows(tmp_path, monkeypatch):
+    import iranfunds.database as database
+
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
+    database.initialize()
+    add_fund(database)
+
+    def fake_get_json(endpoint, params=None):
+        return {
+            "data": [
+                {"date": "2026-12-08", "investats_id": "fund:1",
+                 "stock_pct": 60, "bond_pct": 20},
+                {"date": "2026-12-08", "investats_id": "fund:not-requested",
+                 "stock_pct": 30, "bond_pct": 30},
+            ],
+            "meta": {"has_more": False, "next_offset": None},
+        }
+
+    monkeypatch.setattr(sync, "get_json", fake_get_json)
+    result = sync.sync_fund_metrics("asset_allocation", page_size=5000, max_pages=1)
+
+    assert result["status"] == "success"
+    assert result["saved"] == 1
+    with database.connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM fund_asset_allocations").fetchone()[0] == 1
+
+
+def test_asset_allocation_known_fund_without_date_is_partial(tmp_path, monkeypatch):
+    import iranfunds.database as database
+
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
+    database.initialize()
+    add_fund(database)
+
+    monkeypatch.setattr(
+        sync, "get_json",
+        lambda endpoint, params=None: {
+            "data": [{"investats_id": "fund:1", "stock_pct": 60}],
+            "meta": {"has_more": False, "next_offset": None},
+        },
+    )
+    result = sync.sync_fund_metrics("asset_allocation", page_size=5000, max_pages=1)
+
+    assert result["status"] == "partial"
+    assert result["saved"] == 0
+    assert result["unmatched"] == 1
