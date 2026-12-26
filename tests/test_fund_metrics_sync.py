@@ -249,3 +249,29 @@ def test_asset_allocation_known_fund_without_date_is_partial(tmp_path, monkeypat
     assert result["status"] == "partial"
     assert result["saved"] == 0
     assert result["unmatched"] == 1
+
+
+def test_asset_allocation_stays_partial_when_requested_fund_is_missing(
+    tmp_path, monkeypatch
+):
+    import iranfunds.database as database
+
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
+    database.initialize()
+    add_fund(database)
+
+    monkeypatch.setattr(
+        sync, "get_json",
+        lambda endpoint, params=None: {
+            "data": [{
+                "date": "2026-12-08", "investats_id": "fund:outside",
+                "stock_pct": 40,
+            }],
+            "meta": {"has_more": False, "next_offset": None},
+        },
+    )
+    result = sync.sync_fund_metrics("asset_allocation", page_size=5000, max_pages=1)
+
+    assert result["status"] == "partial"
+    assert result["saved"] == 0
+    assert result["ignored"] == 1
