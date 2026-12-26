@@ -542,7 +542,7 @@ def sync_fund_metrics(kind, start_date=None, end_date=None, page_size=100, max_p
         date.fromisoformat(start_date)
         date.fromisoformat(end_date)
         if start_date > end_date:
-            raise ValueError("تاریخ شروع نباید بعد از پایان باشد.")
+            raise ValueError("تاریخ شروع نباید بعد از تاریخ پایان باشد.")
     if kind not in ("alpha_beta", "sector_beta", "asset_allocation"):
         raise ValueError("نوع داده نامعتبر است.")
     if not 1 <= page_size <= 5000 or not 1 <= max_pages <= 100:
@@ -566,106 +566,147 @@ def sync_fund_metrics(kind, start_date=None, end_date=None, page_size=100, max_p
             if previous:
                 return {"endpoint": endpoint, "status": "skipped",
                         "reason": "این بازه قبلاً کامل دریافت شده است."}
-        fund_ids = {row[0] for row in db.execute("SELECT id FROM funds").fetchall()}
+        fund_rows = db.execute(
+            "SELECT id, investats_id FROM funds ORDER BY investats_id"
+        ).fetchall()
+        fund_map = {row[1]: row[0] for row in fund_rows}
+        fund_ids = set(fund_map.values())
         sync_id = db.execute(
             "INSERT INTO api_sync_log (endpoint, status) VALUES (?, 'running')",
             (endpoint,),
         ).lastrowid
 
+    if not fund_map:
+        with connect() as db:
+            db.execute(
+                "UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP, status='failed', error_message=? WHERE id=?",
+                ("فهرست صندوق‌ها خالی است.", sync_id),
+            )
+        return {"endpoint": endpoint, "status": "failed",
+                "error": "فهرست صندوق‌ها خالی است."}
+
+    # مسیر ترکیب دارایی‌ها باید فقط برای شناسه‌های صندوق‌های خودمان درخواست شود.
+    # این فیلتر مانع دریافت رکوردهای سایر دارایی‌ها و صندوق‌های خارج از فهرست می‌شود.
+    batches = (
+        [list(fund_map.keys())[i:i + 50] for i in range(0, len(fund_map), 50)]
+        if kind == "asset_allocation" else [None]
+    )
+
     received = saved = unmatched = pages = 0
-    has_more = False
+    incomplete = False
     latest_dates = {}
     try:
-        offset = 0
-        while pages < max_pages:
-            params = {"limit": page_size, "offset": offset, "sort": "-date"}
-            if start_date:
-                params.update({"start_date": start_date, "end_date": end_date})
-            payload = get_json(endpoint, params=params)
-            if pause_seconds > 0:
-                time.sleep(pause_seconds)
-            if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
-                raise ValueError("ساختار پاسخ اطلاعات ریسک صندوق‌ها معتبر نیست.")
+        for batch in batches:
+            offset = 0
+            batch_pages = 0
+            batch_latest = set()
+            has_more = False
+            while batch_pages < max_pages:
+                params = {"limit": page_size, "offset": offset, "sort": "-date"}
+                if batch is not None:
+                    params["investats_id"] = batch
+                if start_date:
+                    params.update({"start_date": start_date, "end_date": end_date})
+                payload = get_json(endpoint, params=params)
+                if pause_seconds > 0:
+                    time.sleep(pause_seconds)
+                if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
+                    raise ValueError("ساختار پاسخ اطلاعات ریسک صندوق‌ها معتبر نیست.")
 
-            rows = payload["data"]
-            with connect() as db:
-                _save_raw(db, endpoint, params, payload)
-                for row in rows:
-                    fund = db.execute(
-                        "SELECT id FROM funds WHERE investats_id = ?",
-                        (row.get("investats_id"),),
-                    ).fetchone()
-                    report_date = row.get("date")
-                    if not fund or not report_date:
-                        unmatched += 1
-                        continue
+                rows = payload["data"]
+                with connect() as db:
+                    _save_raw(db, endpoint, params, payload)
+                    for row in rows:
+                        investats_id = row.get("investats_id")
+                        fund_id = fund_map.get(investats_id)
+                        report_date = row.get("date")
+                        if fund_id is None or not report_date:
+                            unmatched += 1
+                            continue
 
-                    latest_dates[fund[0]] = max(report_date, latest_dates.get(fund[0], report_date))
-
-                    if kind == "asset_allocation":
-                        db.execute(
-                            """INSERT INTO fund_asset_allocations (
-                                   fund_id, report_date, stock_pct, bond_pct,
-                                   deposit_pct, cash_pct, other_pct, top5_pct
-                               ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                               ON CONFLICT(fund_id, report_date) DO UPDATE SET
-                                   stock_pct=excluded.stock_pct,
-                                   bond_pct=excluded.bond_pct,
-                                   deposit_pct=excluded.deposit_pct,
-                                   cash_pct=excluded.cash_pct,
-                                   other_pct=excluded.other_pct,
-                                   top5_pct=excluded.top5_pct""",
-                            (
-                                fund[0], report_date, row.get("stock_pct"),
-                                row.get("bond_pct"), row.get("deposit_pct"),
-                                row.get("cash_pct"), row.get("other_pct"),
-                                row.get("top5_pct"),
-                            ),
+                        batch_latest.add(investats_id)
+                        latest_dates[fund_id] = max(
+                            report_date, latest_dates.get(fund_id, report_date)
                         )
-                    else:
-                        benchmark = "industry" if kind == "sector_beta" else "market"
-                        db.execute(
-                            """INSERT INTO fund_risk_metrics (
-                                   fund_id, metric_date, benchmark_type,
-                                   alpha_pct, beta, industry_id, industry_name
-                               ) VALUES (?, ?, ?, ?, ?, ?, ?)
-                               ON CONFLICT(fund_id, metric_date, benchmark_type)
-                               DO UPDATE SET
-                                   alpha_pct=excluded.alpha_pct,
-                                   beta=excluded.beta,
-                                   industry_id=excluded.industry_id,
-                                   industry_name=excluded.industry_name""",
-                            (
-                                fund[0], report_date, benchmark,
-                                row.get("alpha_pct"), row.get("beta"),
-                                row.get("industry_id"), row.get("industry"),
-                            ),
-                        )
-                    saved += 1
 
-            received += len(rows)
-            pages += 1
-            meta = payload.get("meta") or {}
-            has_more = bool(meta.get("has_more"))
-            if not has_more or (snapshot_mode and len(latest_dates) >= len(fund_ids)):
-                break
-            next_offset = meta.get("next_offset")
-            if not isinstance(next_offset, int) or next_offset <= offset:
-                raise ValueError("مقدار next_offset در پاسخ معتبر نیست.")
-            offset = next_offset
+                        if kind == "asset_allocation":
+                            db.execute(
+                                """INSERT INTO fund_asset_allocations (
+                                       fund_id, report_date, stock_pct, bond_pct,
+                                       deposit_pct, cash_pct, other_pct, top5_pct
+                                   ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                                   ON CONFLICT(fund_id, report_date) DO UPDATE SET
+                                       stock_pct=excluded.stock_pct,
+                                       bond_pct=excluded.bond_pct,
+                                       deposit_pct=excluded.deposit_pct,
+                                       cash_pct=excluded.cash_pct,
+                                       other_pct=excluded.other_pct,
+                                       top5_pct=excluded.top5_pct""",
+                                (
+                                    fund_id, report_date, row.get("stock_pct"),
+                                    row.get("bond_pct"), row.get("deposit_pct"),
+                                    row.get("cash_pct"), row.get("other_pct"),
+                                    row.get("top5_pct"),
+                                ),
+                            )
+                        else:
+                            benchmark = "industry" if kind == "sector_beta" else "market"
+                            db.execute(
+                                """INSERT INTO fund_risk_metrics (
+                                       fund_id, metric_date, benchmark_type,
+                                       alpha_pct, beta, industry_id, industry_name
+                                   ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                                   ON CONFLICT(fund_id, metric_date, benchmark_type)
+                                   DO UPDATE SET
+                                       alpha_pct=excluded.alpha_pct,
+                                       beta=excluded.beta,
+                                       industry_id=excluded.industry_id,
+                                       industry_name=excluded.industry_name""",
+                                (
+                                    fund_id, report_date, benchmark,
+                                    row.get("alpha_pct"), row.get("beta"),
+                                    row.get("industry_id"), row.get("industry"),
+                                ),
+                            )
+                        saved += 1
 
-        status = "partial" if (has_more and pages >= max_pages and len(latest_dates) < len(fund_ids)) or unmatched else "success"
+                received += len(rows)
+                pages += 1
+                batch_pages += 1
+                meta = payload.get("meta") or {}
+                has_more = bool(meta.get("has_more"))
+                if not has_more or (
+                    snapshot_mode and batch is not None
+                    and len(batch_latest) >= len(batch)
+                ):
+                    break
+                next_offset = meta.get("next_offset")
+                if not isinstance(next_offset, int) or next_offset <= offset:
+                    raise ValueError("مقدار next_offset در پاسخ معتبر نیست.")
+                offset = next_offset
+
+            if has_more and batch_pages >= max_pages:
+                if not snapshot_mode or (
+                    batch is None or len(batch_latest) < len(batch)
+                ):
+                    incomplete = True
+
+        status = "partial" if incomplete or unmatched else "success"
         with connect() as db:
             if status == "success" and snapshot_mode:
                 if kind == "asset_allocation":
                     for fund_id, latest_day in latest_dates.items():
-                        db.execute("DELETE FROM fund_asset_allocations WHERE fund_id=? AND report_date < ?",
-                                   (fund_id, latest_day))
+                        db.execute(
+                            "DELETE FROM fund_asset_allocations WHERE fund_id=? AND report_date < ?",
+                            (fund_id, latest_day),
+                        )
                 else:
                     benchmark = "industry" if kind == "sector_beta" else "market"
                     for fund_id, latest_day in latest_dates.items():
-                        db.execute("DELETE FROM fund_risk_metrics WHERE fund_id=? AND benchmark_type=? AND metric_date < ?",
-                                   (fund_id, benchmark, latest_day))
+                        db.execute(
+                            "DELETE FROM fund_risk_metrics WHERE fund_id=? AND benchmark_type=? AND metric_date < ?",
+                            (fund_id, benchmark, latest_day),
+                        )
             db.execute(
                 """UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP,
                    status=?, rows_received=? WHERE id=?""",
@@ -689,7 +730,6 @@ def sync_fund_metrics(kind, start_date=None, end_date=None, page_size=100, max_p
                 (received, str(exc)[:1000], sync_id),
             )
         return {"endpoint": endpoint, "status": "failed", "error": str(exc)}
-
 
 
 # دریافت جریان پول حقیقی و ترکیب سرمایه‌گذاران صندوق‌ها
