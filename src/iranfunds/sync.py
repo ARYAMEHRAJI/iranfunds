@@ -293,7 +293,7 @@ def sync_fund_history(kind, start_date=None, end_date=None, page_size=100, max_p
             if not isinstance(next_offset, int) or next_offset <= offset:
                 raise ValueError("مقدار next_offset در پاسخ معتبر نیست.")
             offset = next_offset
-        status = "partial" if (has_more and pages >= max_pages and len(latest_dates) < len(fund_ids)) or unmatched else "success"
+        status = "partial" if ((not snapshot_mode and has_more) or (snapshot_mode and has_more and len(latest_dates) < len(fund_ids)) or unmatched) else "success"
         with connect() as db:
             if status == "success":
                 for fund_id, latest_day in latest_dates.items():
