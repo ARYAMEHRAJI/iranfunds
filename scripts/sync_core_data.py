@@ -40,7 +40,7 @@ def main():
     run([
         sys.executable, "scripts/sync_fund_history.py",
         "--kind", "aum", "--page-size", "5000",
-        "--max-pages", "1",
+        "--max-pages", "20",
         "--pause-seconds", str(args.pause_seconds),
     ], "دریافت آخرین AUM صندوق‌ها")
 
@@ -49,7 +49,7 @@ def main():
         run([
             sys.executable, "scripts/sync_portfolio.py",
             "--kind", kind, "--page-size", "5000",
-            "--max-pages", "10",
+            "--max-pages", "20",
             "--pause-seconds", str(args.pause_seconds),
         ], f"دریافت {kind}")
 
