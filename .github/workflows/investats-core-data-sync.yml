@@ -9,13 +9,12 @@ permissions:
 jobs:
   sync:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     env:
       # آدرس API طبق اطلاعات ارائه‌شده توسط Investats
       INVESTATS_BASE_URL: http://5.61.25.227:37088
       INVESTATS_API_KEY: ${{ secrets.INVESTATS_API_KEY }}
       INVESTATS_API_SECRET: ${{ secrets.INVESTATS_API_SECRET }}
-      # بعضی پاسخ‌های تجمیعی Investats بیش از ۳۰ ثانیه زمان می‌برند.
       API_TIMEOUT: "120"
     steps:
       - name: Check out application branch
@@ -42,20 +41,19 @@ jobs:
       - name: Check credit usage before sync
         run: python scripts/check_api_usage.py
 
-      - name: Back up the current database and prepare a fresh one
+      - name: Back up the current database before updating it
         run: |
-          # نسخه قبلی تا پایان اعتبارسنجی نگه داشته می‌شود.
+          # اطلاعات قبلی و تاریخچه‌ها حفظ می‌شوند و فقط داده‌های تازه به‌روزرسانی می‌شوند.
           mkdir -p data
           if [ -f data/iranfunds.db ]; then
             cp data/iranfunds.db "$RUNNER_TEMP/iranfunds.db.backup"
           fi
-          rm -f data/iranfunds.db
 
       - name: Download base fund data
-        run: python scripts/sync_reference_data.py --page-size 100 --max-pages 10 --pause-seconds 15
+        run: python scripts/sync_reference_data.py --page-size 100 --max-pages 10 --pause-seconds 0
 
       - name: Download core fund data
-        run: python scripts/sync_core_data.py --page-size 5000 --pause-seconds 15
+        run: python scripts/sync_core_data.py --page-size 5000 --pause-seconds 0
 
       - name: Validate the rebuilt database before publishing
         run: |
@@ -81,7 +79,9 @@ jobs:
               raise SystemExit("اطلاعات پایه ناقص است و دیتابیس منتشر نمی‌شود.")
 
           failed = db.execute(
-              "SELECT endpoint, status FROM api_sync_log WHERE status != 'success'"
+              """SELECT endpoint, status FROM api_sync_log
+               WHERE id IN (SELECT MAX(id) FROM api_sync_log GROUP BY endpoint)
+                 AND status != 'success'"""
           ).fetchall()
           if failed:
               raise SystemExit(f"دریافت بعضی اطلاعات کامل نشده است: {failed}")
