@@ -173,3 +173,30 @@ def test_unmatched_fund_metrics_range_is_not_marked_complete(tmp_path, monkeypat
     assert len(calls) == 2
     with database.connect() as db:
         assert db.execute("SELECT COUNT(*) FROM api_sync_coverage").fetchone()[0] == 0
+
+def test_asset_allocation_requests_only_known_fund_ids(tmp_path, monkeypatch):
+    import iranfunds.database as database
+
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
+    database.initialize()
+    add_fund(database)
+    calls = []
+
+    def fake_get_json(endpoint, params=None):
+        calls.append(params)
+        return {
+            "data": [{
+                "date": "2026-12-08", "investats_id": "fund:1",
+                "stock_pct": 60, "bond_pct": 20,
+            }],
+            "meta": {"has_more": False, "next_offset": None},
+        }
+
+    monkeypatch.setattr(sync, "get_json", fake_get_json)
+    result = sync.sync_fund_metrics("asset_allocation", page_size=5000, max_pages=1)
+
+    assert result["status"] == "success"
+    assert result["saved"] == 1
+    assert len(calls) == 1
+    assert calls[0]["investats_id"] == ["fund:1"]
+
