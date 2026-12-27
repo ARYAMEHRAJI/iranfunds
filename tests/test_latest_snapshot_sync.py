@@ -105,3 +105,44 @@ def test_snapshot_functions_reject_historical_date_ranges():
         sync.sync_fund_history("aum", start_date="2026-01-01", end_date="2026-12-01")
     with pytest.raises(ValueError, match="تاریخچه"):
         sync.sync_fund_metrics("alpha_beta", start_date="2026-01-01", end_date="2026-12-01")
+
+
+def test_portfolio_fetches_all_holdings_from_latest_report_only(tmp_path, monkeypatch):
+    database = _prepare_db(tmp_path, monkeypatch)
+    monkeypatch.setattr(sync, "SNAPSHOT_MIN_INTERVAL", 0)
+    calls = []
+
+    def fake(endpoint, params=None):
+        calls.append(dict(params))
+        fund_id = params["investats_id"]
+        if "start_date" not in params:
+            return {"data": [{
+                "investats_id": fund_id, "date": "2026-12-25",
+                "holding_symbol": "AAA", "holding": "دارایی الف",
+            }], "meta": {"has_more": True}}
+        assert params["start_date"] == params["end_date"] == "2026-12-25"
+        return {"data": [{
+            "investats_id": fund_id, "date": "2026-12-25",
+            "holding_symbol": f"AAA-{fund_id}", "holding": "دارایی الف",
+            "quantity": 10, "market_value": 1000, "weight": 12.5,
+        }], "meta": {"has_more": False}}
+
+    monkeypatch.setattr(sync, "get_json", fake)
+    result = sync.sync_fund_portfolio_data("portfolio", page_size=5000)
+    assert result["status"] == "success"
+    assert result["funds_saved"] == 2
+    assert result["saved"] == 2
+    assert len(calls) == 4
+    assert all(call["limit"] == 1 for call in calls if "start_date" not in call)
+    assert all(call["start_date"] == call["end_date"] for call in calls if "start_date" in call)
+    with database.connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM fund_portfolio").fetchone()[0] == 2
+        assert db.execute("SELECT COUNT(DISTINCT report_date) FROM fund_portfolio").fetchone()[0] == 1
+
+
+def test_portfolio_rejects_historical_date_ranges():
+    import pytest
+    with pytest.raises(ValueError, match="آخرین گزارش"):
+        sync.sync_fund_portfolio_data(
+            "portfolio", start_date="2026-01-01", end_date="2026-12-01"
+        )
