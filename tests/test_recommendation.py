@@ -53,13 +53,12 @@ def test_five_fund_limit_preserves_full_allocation_when_capacity_exists():
 def test_score_breakdown_matches_final_score():
     row = {
         "id": 1, "پوشش داده ٪": 100, "امتیاز": 75,
-        "امتیاز بازدهی": 80, "امتیاز نوسان": 70, "امتیاز افت": 60,
-        "امتیاز آلفا": 90, "امتیاز بتا": 80,
+        "امتیاز بازدهی": 80, "امتیاز آلفا": 90, "امتیاز بتا": 80,
         "امتیاز اندازه دارایی": 70, "امتیاز ترکیب دارایی": 80,
         "امتیاز حباب": 60, "امتیاز تنوع": 70,
     }
     result = score_breakdown(pd.DataFrame([row]), 1)
-    assert len(result) == 9
+    assert len(result) == 7
     assert round(result["سهم در امتیاز نهایی"].sum(), 6) == 75
 
 
