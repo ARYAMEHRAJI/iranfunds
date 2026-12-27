@@ -235,6 +235,16 @@ CREATE TABLE IF NOT EXISTS trading_days (
     trade_date TEXT PRIMARY KEY
 );
 
+-- Raw responses preserve source fields and allow safe reprocessing.
+CREATE TABLE IF NOT EXISTS api_raw_data (
+    id INTEGER PRIMARY KEY,
+    endpoint TEXT NOT NULL,
+    query_params TEXT NOT NULL DEFAULT '',
+    fetched_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    payload TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_raw_endpoint_date ON api_raw_data(endpoint, fetched_at);
+
 CREATE TABLE IF NOT EXISTS api_sync_log (
     id INTEGER PRIMARY KEY,
     endpoint TEXT NOT NULL,
