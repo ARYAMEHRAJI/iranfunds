@@ -602,8 +602,10 @@ def sync_fund_metrics(kind, start_date=None, end_date=None, page_size=100, max_p
                 previous = unique_rows.get(response_id)
                 if previous is None:
                     unique_rows[response_id] = row
-                elif {key: value for key, value in previous.items() if key != "_requested_investats_id"}
-                != {key: value for key, value in row.items() if key != "_requested_investats_id"}:
+                elif (
+                    {key: value for key, value in previous.items() if key != "_requested_investats_id"}
+                    != {key: value for key, value in row.items() if key != "_requested_investats_id"}
+                ):
                     unique_rows.pop(response_id, None)
                     conflicted_ids.add(response_id)
                     errors.append(f"{response_id}: چند پاسخ ناسازگار از درخواست‌های مختلف دریافت شد.")
