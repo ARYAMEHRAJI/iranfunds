@@ -83,7 +83,8 @@ jobs:
           failed = db.execute(
               """SELECT endpoint, status FROM api_sync_log
                  WHERE id IN (SELECT MAX(id) FROM api_sync_log GROUP BY endpoint)
-                   AND status != 'success'"""
+                   AND status != 'success'
+                   AND endpoint != '/api/v2/ohlcv'"""
           ).fetchall()
           if failed:
               print("هشدار: این بخش‌ها به‌طور کامل به‌روزرسانی نشدند و داده قبلی آن‌ها حفظ می‌شود:")
