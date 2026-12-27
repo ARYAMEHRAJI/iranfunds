@@ -1,5 +1,4 @@
 """دریافت محدود اطلاعات پایه و تاریخی Investats و ذخیره آن در SQLite."""
-import json
 import time
 
 from .api import get_json
@@ -10,20 +9,6 @@ ENDPOINTS = {
     "funds": "/api/v2/funds",
     "assets": "/api/v2/assets",
 }
-
-
-def _save_raw(db, endpoint, params, payload):
-    db.execute(
-        """INSERT INTO api_raw_data (endpoint, query_params, payload)
-           VALUES (?, ?, ?)""",
-        (
-            endpoint,
-            json.dumps(params, ensure_ascii=False, sort_keys=True),
-            json.dumps(payload, ensure_ascii=False),
-        ),
-    )
-
-
 def _save_categories(db, rows):
     for row in rows:
         category_id = row.get("category_id")
@@ -149,7 +134,6 @@ def _sync_endpoint(name, endpoint, page_size, max_pages, asset_types=None, pause
                 rows = payload["data"]
                 meta = payload.get("meta") or {}
                 with connect() as db:
-                    _save_raw(db, endpoint, params, payload)
                     if name == "categories":
                         _save_categories(db, rows)
                     elif name == "funds":
@@ -160,7 +144,7 @@ def _sync_endpoint(name, endpoint, page_size, max_pages, asset_types=None, pause
                 pages += 1
                 batch_pages += 1
                 has_more = bool(meta.get("has_more"))
-                if not has_more:
+                if not has_more or (snapshot_mode and set(batch).issubset(batch_latest)):
                     break
                 next_offset = meta.get("next_offset")
                 if not isinstance(next_offset, int) or next_offset <= offset:
@@ -265,7 +249,6 @@ def sync_fund_history(kind, start_date=None, end_date=None, page_size=100, max_p
                 raise ValueError(f"ساختار پاسخ {endpoint} معتبر نیست.")
             rows = payload["data"]
             with connect() as db:
-                _save_raw(db, endpoint, params, payload)
                 for row in rows:
                     fund = db.execute("SELECT id FROM funds WHERE investats_id=?", (row.get("investats_id"),)).fetchone()
                     day = row.get("date")
@@ -340,7 +323,6 @@ def sync_fund_website_profiles(page_size=100, max_pages=1):
 
             rows = payload["data"]
             with connect() as db:
-                _save_raw(db, endpoint, params, payload)
                 for row in rows:
                     registration_number = row.get("registration_number")
                     if registration_number is None:
@@ -457,7 +439,6 @@ def sync_fund_website_nav(start_date, end_date, page_size=100, max_pages=1):
 
             rows = payload["data"]
             with connect() as db:
-                _save_raw(db, endpoint, params, payload)
                 for row in rows:
                     registration_number = row.get("registration_number")
                     nav_date = row.get("date")
@@ -614,7 +595,6 @@ def sync_fund_metrics(kind, start_date=None, end_date=None, page_size=100, max_p
 
                 rows = payload["data"]
                 with connect() as db:
-                    _save_raw(db, endpoint, params, payload)
                     for row in rows:
                         investats_id = row.get("investats_id")
                         fund_id = fund_map.get(investats_id)
@@ -677,10 +657,8 @@ def sync_fund_metrics(kind, start_date=None, end_date=None, page_size=100, max_p
                 batch_pages += 1
                 meta = payload.get("meta") or {}
                 has_more = bool(meta.get("has_more"))
-                if not has_more or (
-                    snapshot_mode and batch is not None
-                    and len(batch_latest) >= len(batch)
-                ):
+                expected_ids = set(batch) if batch is not None else set(fund_map.keys())
+                if not has_more or (snapshot_mode and expected_ids.issubset(batch_latest)):
                     break
                 next_offset = meta.get("next_offset")
                 if not isinstance(next_offset, int) or next_offset <= offset:
@@ -770,6 +748,7 @@ def sync_fund_flow_data(kind, start_date, end_date, page_size=100, max_pages=1, 
     try:
         for start in range(0, len(ids), 50):
             batch, offset, batch_pages = ids[start:start + 50], 0, 0
+            batch_latest = set()
             while True:
                 params = {"investats_id": batch, "start_date": start_date,
                           "end_date": end_date, "limit": page_size, "offset": offset}
@@ -780,7 +759,6 @@ def sync_fund_flow_data(kind, start_date, end_date, page_size=100, max_pages=1, 
                     raise ValueError("ساختار پاسخ جریان نقدینگی معتبر نیست.")
                 rows = payload["data"]
                 with connect() as db:
-                    _save_raw(db, endpoint, params, payload)
                     for row in rows:
                         asset_id, day = row.get("investats_id"), row.get("date")
                         if asset_id not in batch or not day:
@@ -895,7 +873,6 @@ def sync_fund_portfolio_data(kind, start_date=None, end_date=None, page_size=100
                     raise ValueError("ساختار پاسخ پرتفوی معتبر نیست.")
                 rows = payload["data"]
                 with connect() as db:
-                    _save_raw(db, endpoint, params, payload)
                     for row in rows:
                         key, day = row.get("investats_id"), row.get("date")
                         fund = db.execute("SELECT id FROM funds WHERE investats_id=?", (key,)).fetchone()
@@ -903,6 +880,7 @@ def sync_fund_portfolio_data(kind, start_date=None, end_date=None, page_size=100
                             unmatched += 1
                             continue
                         latest_dates[fund[0]] = max(day, latest_dates.get(fund[0], day))
+                        batch_latest.add(key)
                         if kind == "turnover":
                             db.execute(
                                 """INSERT INTO fund_portfolio_turnover (
@@ -1078,7 +1056,6 @@ def sync_selected_data(kind, start_date=None, end_date=None, page_size=500, max_
                 meta = payload.get("meta") or {}
 
                 with connect() as db:
-                    _save_raw(db, endpoint, params, payload)
                     for row in rows:
                         asset_id = row.get("investats_id")
                         day = row.get("date")
@@ -1287,7 +1264,6 @@ def sync_market_data(kind, start_date=None, end_date=None, page_size=500, max_pa
                 meta = payload.get("meta") or {}
 
                 with connect() as db:
-                    _save_raw(db, endpoint, params, payload)
                     for row in rows:
                         asset_id = row.get("investats_id")
                         day = row.get("date")
