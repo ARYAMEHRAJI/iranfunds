@@ -6,6 +6,61 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from .api import get_json
 from .database import connect, initialize
 
+
+
+# دریافت موازی آخرین رکورد هر صندوق، بدون صفحه‌بندی تاریخچه
+SNAPSHOT_MAX_WORKERS = 8
+SNAPSHOT_MIN_INTERVAL = 0.12
+
+
+def _fetch_latest_fund_rows(endpoint, fund_ids):
+    """برای هر صندوق فقط یک ردیف با جدیدترین تاریخ درخواست می‌کند."""
+    pace_lock = threading.Lock()
+    next_request_at = [0.0]
+
+    def fetch_one(fund_id):
+        # فاصله سراسری درخواست‌ها کمتر از سقف اعلام‌شده API نمی‌شود.
+        with pace_lock:
+            wait = next_request_at[0] - time.monotonic()
+            if wait > 0:
+                time.sleep(wait)
+            next_request_at[0] = time.monotonic() + SNAPSHOT_MIN_INTERVAL
+
+        payload = get_json(endpoint, params={
+            "investats_id": [fund_id],
+            "limit": 1,
+            "offset": 0,
+            "sort": "-date",
+        })
+        if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
+            raise ValueError("ساختار پاسخ API معتبر نیست.")
+        rows = payload["data"]
+        if len(rows) > 1:
+            raise ValueError("API با وجود limit=1 بیش از یک ردیف برگرداند.")
+        if not rows:
+            return None
+        row = rows[0]
+        if row.get("investats_id") != fund_id:
+            raise ValueError("شناسه صندوق در پاسخ با شناسه درخواستی یکسان نیست.")
+        if not row.get("date"):
+            raise ValueError("تاریخ آخرین رکورد در پاسخ وجود ندارد.")
+        return row
+
+    rows, errors = [], []
+    if not fund_ids:
+        return rows, errors
+    with ThreadPoolExecutor(max_workers=min(SNAPSHOT_MAX_WORKERS, len(fund_ids))) as pool:
+        futures = {pool.submit(fetch_one, fund_id): fund_id for fund_id in fund_ids}
+        for future in as_completed(futures):
+            fund_id = futures[future]
+            try:
+                row = future.result()
+                if row is not None:
+                    rows.append(row)
+            except Exception as exc:
+                errors.append(f"{fund_id}: {str(exc)[:250]}")
+    return rows, errors
+
 ENDPOINTS = {
     "categories": "/api/v2/funds/categories",
     "funds": "/api/v2/funds",
@@ -202,36 +257,20 @@ def sync_reference_data(page_size=100, max_pages=1, asset_types=None, pause_seco
 
 
 # دریافت آخرین گزارش AUM هر صندوق
-def sync_fund_history(kind, start_date=None, end_date=None, page_size=100, max_pages=1, pause_seconds=0):
-    """آخرین گزارش AUM هر صندوق را بدون دریافت تاریخچه ذخیره می‌کند."""
-    from datetime import date
 
+def sync_fund_history(kind, start_date=None, end_date=None, page_size=100, max_pages=1, pause_seconds=0):
+    """فقط آخرین گزارش AUM هر صندوق را با درخواست limit=1 دریافت می‌کند."""
     if kind != "aum":
         raise ValueError("نوع داده فقط aum است.")
-    if bool(start_date) != bool(end_date):
-        raise ValueError("تاریخ شروع و پایان باید هر دو وارد شوند یا هر دو خالی باشند.")
-    if start_date:
-        date.fromisoformat(start_date)
-        date.fromisoformat(end_date)
-        if start_date > end_date:
-            raise ValueError("تاریخ شروع نباید بعد از پایان باشد.")
+    if start_date or end_date:
+        raise ValueError("دریافت تاریخچه AUM غیرفعال است؛ فقط آخرین snapshot مجاز است.")
     if not 1 <= page_size <= 5000:
         raise ValueError("اندازه صفحه نامعتبر است.")
 
     endpoint = "/api/v2/funds/aum"
     fields = "redemption_nav, units, aum, aum_usd, nav_return, net_fund_flow"
     initialize()
-    snapshot_mode = not start_date
     with connect() as db:
-        if not snapshot_mode:
-            previous = db.execute(
-                """SELECT 1 FROM api_sync_coverage
-                   WHERE endpoint=? AND start_date=? AND end_date=?""",
-                (endpoint, start_date, end_date),
-            ).fetchone()
-            if previous:
-                return {"endpoint": endpoint, "status": "skipped",
-                        "reason": "این بازه قبلاً کامل دریافت شده است."}
         fund_ids = [row[0] for row in db.execute(
             "SELECT investats_id FROM funds ORDER BY investats_id"
         ).fetchall()]
@@ -249,100 +288,44 @@ def sync_fund_history(kind, start_date=None, end_date=None, page_size=100, max_p
             )
         return {"endpoint": endpoint, "status": "failed", "error": error}
 
-    received = saved = unmatched = pages = 0
-    latest_dates = {}
     try:
-        batches = [fund_ids[i:i + 50] for i in range(0, len(fund_ids), 50)]
-        for batch in batches:
-            offset = 0
-            batch_latest = set()
-            while True:
-                params = {
-                    "limit": page_size,
-                    "offset": offset,
-                    "sort": "-date",
-                    "investats_id": batch,
-                }
-                if start_date:
-                    params.update({"start_date": start_date, "end_date": end_date})
-
-                payload = get_json(endpoint, params=params)
-                if pause_seconds > 0:
-                    time.sleep(pause_seconds)
-                if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
-                    raise ValueError(f"ساختار پاسخ {endpoint} معتبر نیست.")
-
-                rows = payload["data"]
-                with connect() as db:
-                    for row in rows:
-                        investats_id = row.get("investats_id")
-                        fund = db.execute(
-                            "SELECT id FROM funds WHERE investats_id=?",
-                            (investats_id,),
-                        ).fetchone()
-                        report_date = row.get("date")
-                        if not fund or not report_date:
-                            unmatched += 1
-                            continue
-
-                        batch_latest.add(investats_id)
-                        latest_dates[fund[0]] = max(
-                            report_date, latest_dates.get(fund[0], report_date)
-                        )
-                        values = [fund[0], report_date] + [
-                            row.get(field.strip()) for field in fields.split(",")
-                        ]
-                        marks = ", ".join("?" for _ in values)
-                        updates = ", ".join(
-                            f"{field.strip()}=excluded.{field.strip()}"
-                            for field in fields.split(",")
-                        )
-                        db.execute(
-                            f"INSERT INTO fund_aum (fund_id, report_date, {fields}) "
-                            f"VALUES ({marks}) ON CONFLICT(fund_id, report_date) "
-                            f"DO UPDATE SET {updates}",
-                            values,
-                        )
-                        saved += 1
-
-                received += len(rows)
-                pages += 1
-                meta = payload.get("meta") or {}
-                has_more = bool(meta.get("has_more"))
-                if not has_more or (snapshot_mode and set(batch).issubset(batch_latest)):
-                    break
-                next_offset = meta.get("next_offset")
-                if not isinstance(next_offset, int) or next_offset <= offset:
-                    raise ValueError("مقدار next_offset در پاسخ معتبر نیست.")
-                offset = next_offset
-
+        rows, errors = _fetch_latest_fund_rows(endpoint, fund_ids)
+        saved = 0
         with connect() as db:
-            for fund_id, latest_day in latest_dates.items():
-                    db.execute(
-                        "DELETE FROM fund_aum WHERE fund_id=? AND report_date < ?",
-                        (fund_id, latest_day),
-                    )
-            db.execute(
-                """UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP,
-                   status='success', rows_received=? WHERE id=?""",
-                (received, sync_id),
-            )
-            if not snapshot_mode:
+            for row in rows:
+                fund = db.execute(
+                    "SELECT id FROM funds WHERE investats_id=?",
+                    (row["investats_id"],),
+                ).fetchone()
+                if not fund:
+                    continue
+                values = [fund[0], row["date"]] + [row.get(field.strip()) for field in fields.split(",")]
+                marks = ", ".join("?" for _ in values)
+                updates = ", ".join(f"{field.strip()}=excluded.{field.strip()}" for field in fields.split(","))
                 db.execute(
-                    """INSERT OR IGNORE INTO api_sync_coverage
-                       (endpoint, start_date, end_date) VALUES (?, ?, ?)""",
-                    (endpoint, start_date, end_date),
+                    f"INSERT INTO fund_aum (fund_id, report_date, {fields}) "
+                    f"VALUES ({marks}) ON CONFLICT(fund_id, report_date) DO UPDATE SET {updates}",
+                    values,
                 )
+                db.execute(
+                    "DELETE FROM fund_aum WHERE fund_id=? AND report_date < ?",
+                    (fund[0], row["date"]),
+                )
+                saved += 1
+            status = "partial" if errors else "success"
+            db.execute(
+                "UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP, status=?, rows_received=?, error_message=? WHERE id=?",
+                (status, len(rows), "\n".join(errors)[:1000] or None, sync_id),
+            )
         return {
-            "endpoint": endpoint, "status": "success", "rows": received,
-            "saved": saved, "unmatched": unmatched, "pages": pages,
+            "endpoint": endpoint, "status": status, "rows": len(rows),
+            "saved": saved, "pages": len(fund_ids), "failed_funds": len(errors),
         }
     except Exception as exc:
         with connect() as db:
             db.execute(
-                """UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP,
-                   status='failed', rows_received=?, error_message=? WHERE id=?""",
-                (received, str(exc)[:1000], sync_id),
+                "UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP, status='failed', error_message=? WHERE id=?",
+                (str(exc)[:1000], sync_id),
             )
         return {"endpoint": endpoint, "status": "failed", "error": str(exc)}
 
@@ -560,19 +543,12 @@ def sync_fund_website_nav(start_date, end_date, page_size=100, max_pages=1):
         return {"endpoint": endpoint, "status": "failed", "error": str(exc)}
 
 
-# دریافت ترکیب کلی و جزئی دارایی‌های صندوق‌ها
-# دریافت ریسک و ترکیب دارایی صندوق‌ها
-def sync_fund_metrics(kind, start_date=None, end_date=None, page_size=100, max_pages=1, pause_seconds=0):
-    """آخرین آلفا، بتا و تخصیص دارایی هر صندوق را ذخیره می‌کند."""
-    from datetime import date
+# دریافت آخرین ریسک و تخصیص دارایی هر صندوق
 
-    if bool(start_date) != bool(end_date):
-        raise ValueError("تاریخ شروع و پایان باید هر دو وارد شوند یا هر دو خالی باشند.")
-    if start_date:
-        date.fromisoformat(start_date)
-        date.fromisoformat(end_date)
-        if start_date > end_date:
-            raise ValueError("تاریخ شروع نباید بعد از تاریخ پایان باشد.")
+def sync_fund_metrics(kind, start_date=None, end_date=None, page_size=100, max_pages=1, pause_seconds=0):
+    """آخرین آلفا/بتا یا تخصیص دارایی هر صندوق را بدون تاریخچه دریافت می‌کند."""
+    if start_date or end_date:
+        raise ValueError("دریافت تاریخچه این شاخص‌ها غیرفعال است؛ فقط آخرین snapshot مجاز است.")
     if kind not in ("alpha_beta", "sector_beta", "asset_allocation"):
         raise ValueError("نوع داده نامعتبر است.")
     if not 1 <= page_size <= 5000:
@@ -585,17 +561,7 @@ def sync_fund_metrics(kind, start_date=None, end_date=None, page_size=100, max_p
     }
     endpoint = endpoints[kind]
     initialize()
-    snapshot_mode = not start_date
     with connect() as db:
-        if not snapshot_mode:
-            previous = db.execute(
-                """SELECT 1 FROM api_sync_coverage
-                   WHERE endpoint=? AND start_date=? AND end_date=?""",
-                (endpoint, start_date, end_date),
-            ).fetchone()
-            if previous:
-                return {"endpoint": endpoint, "status": "skipped",
-                        "reason": "این بازه قبلاً کامل دریافت شده است."}
         fund_rows = db.execute(
             "SELECT id, investats_id FROM funds ORDER BY investats_id"
         ).fetchall()
@@ -606,150 +572,72 @@ def sync_fund_metrics(kind, start_date=None, end_date=None, page_size=100, max_p
         ).lastrowid
 
     if not fund_map:
+        error = "فهرست صندوق‌ها خالی است."
         with connect() as db:
             db.execute(
                 "UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP, status='failed', error_message=? WHERE id=?",
-                ("فهرست صندوق‌ها خالی است.", sync_id),
+                (error, sync_id),
             )
-        return {"endpoint": endpoint, "status": "failed",
-                "error": "فهرست صندوق‌ها خالی است."}
+        return {"endpoint": endpoint, "status": "failed", "error": error}
 
-    # همه شاخص‌ها فقط برای شناسه صندوق‌های خودمان و به‌صورت دسته‌های کوچک دریافت می‌شوند.
-    batches = [
-        list(fund_map.keys())[i:i + 50]
-        for i in range(0, len(fund_map), 50)
-    ]
-
-    received = saved = ignored = pages = 0
-    incomplete = False
-    latest_dates = {}
     try:
-        for batch in batches:
-            offset = 0
-            batch_pages = 0
-            batch_latest = set()
-            has_more = False
-            while True:
-                params = {"limit": page_size, "offset": offset, "sort": "-date"}
-                if batch is not None:
-                    params["investats_id"] = batch
-                if start_date:
-                    params.update({"start_date": start_date, "end_date": end_date})
-                payload = get_json(endpoint, params=params)
-                if pause_seconds > 0:
-                    time.sleep(pause_seconds)
-                if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
-                    raise ValueError("ساختار پاسخ اطلاعات ریسک صندوق‌ها معتبر نیست.")
-
-                rows = payload["data"]
-                with connect() as db:
-                    for row in rows:
-                        investats_id = row.get("investats_id")
-                        fund_id = fund_map.get(investats_id)
-                        report_date = row.get("date")
-                        # پاسخ API ممکن است چند رکورد خارج از شناسه‌های درخواستی
-                        # یا رکورد ناقص داشته باشد. رکورد خارج از فهرست را نادیده می‌گیریم،
-                        # اما رکورد بدون تاریخ برای صندوق شناخته‌شده همچنان خطای پوشش است.
-                        if fund_id is None or not report_date:
-                            ignored += 1
-                            continue
-
-                        batch_latest.add(investats_id)
-                        latest_dates[fund_id] = max(
-                            report_date, latest_dates.get(fund_id, report_date)
-                        )
-
-                        if kind == "asset_allocation":
-                            db.execute(
-                                """INSERT INTO fund_asset_allocations (
-                                       fund_id, report_date, stock_pct, bond_pct,
-                                       deposit_pct, cash_pct, other_pct, top5_pct
-                                   ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                                   ON CONFLICT(fund_id, report_date) DO UPDATE SET
-                                       stock_pct=excluded.stock_pct,
-                                       bond_pct=excluded.bond_pct,
-                                       deposit_pct=excluded.deposit_pct,
-                                       cash_pct=excluded.cash_pct,
-                                       other_pct=excluded.other_pct,
-                                       top5_pct=excluded.top5_pct""",
-                                (
-                                    fund_id, report_date, row.get("stock_pct"),
-                                    row.get("bond_pct"), row.get("deposit_pct"),
-                                    row.get("cash_pct"), row.get("other_pct"),
-                                    row.get("top5_pct"),
-                                ),
-                            )
-                        else:
-                            benchmark = "industry" if kind == "sector_beta" else "market"
-                            db.execute(
-                                """INSERT INTO fund_risk_metrics (
-                                       fund_id, metric_date, benchmark_type,
-                                       alpha_pct, beta, industry_id, industry_name
-                                   ) VALUES (?, ?, ?, ?, ?, ?, ?)
-                                   ON CONFLICT(fund_id, metric_date, benchmark_type)
-                                   DO UPDATE SET
-                                       alpha_pct=excluded.alpha_pct,
-                                       beta=excluded.beta,
-                                       industry_id=excluded.industry_id,
-                                       industry_name=excluded.industry_name""",
-                                (
-                                    fund_id, report_date, benchmark,
-                                    row.get("alpha_pct"), row.get("beta"),
-                                    row.get("industry_id"), row.get("industry"),
-                                ),
-                            )
-                        saved += 1
-
-                received += len(rows)
-                pages += 1
-                batch_pages += 1
-                meta = payload.get("meta") or {}
-                has_more = bool(meta.get("has_more"))
-                if not has_more or (snapshot_mode and set(batch).issubset(batch_latest)):
-                    break
-                next_offset = meta.get("next_offset")
-                if not isinstance(next_offset, int) or next_offset <= offset:
-                    raise ValueError("مقدار next_offset در پاسخ معتبر نیست.")
-                offset = next_offset
-
-        status = "partial" if incomplete else "success"
+        rows, errors = _fetch_latest_fund_rows(endpoint, list(fund_map.keys()))
+        saved = 0
         with connect() as db:
-            if status == "success" and snapshot_mode:
+            for row in rows:
+                fund_id = fund_map[row["investats_id"]]
+                report_date = row["date"]
                 if kind == "asset_allocation":
-                    for fund_id, latest_day in latest_dates.items():
-                        db.execute(
-                            "DELETE FROM fund_asset_allocations WHERE fund_id=? AND report_date < ?",
-                            (fund_id, latest_day),
-                        )
+                    db.execute(
+                        """INSERT INTO fund_asset_allocations (
+                               fund_id, report_date, stock_pct, bond_pct,
+                               deposit_pct, cash_pct, other_pct, top5_pct
+                           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                           ON CONFLICT(fund_id, report_date) DO UPDATE SET
+                               stock_pct=excluded.stock_pct, bond_pct=excluded.bond_pct,
+                               deposit_pct=excluded.deposit_pct, cash_pct=excluded.cash_pct,
+                               other_pct=excluded.other_pct, top5_pct=excluded.top5_pct""",
+                        (fund_id, report_date, row.get("stock_pct"), row.get("bond_pct"),
+                         row.get("deposit_pct"), row.get("cash_pct"), row.get("other_pct"),
+                         row.get("top5_pct")),
+                    )
+                    db.execute(
+                        "DELETE FROM fund_asset_allocations WHERE fund_id=? AND report_date < ?",
+                        (fund_id, report_date),
+                    )
                 else:
                     benchmark = "industry" if kind == "sector_beta" else "market"
-                    for fund_id, latest_day in latest_dates.items():
-                        db.execute(
-                            "DELETE FROM fund_risk_metrics WHERE fund_id=? AND benchmark_type=? AND metric_date < ?",
-                            (fund_id, benchmark, latest_day),
-                        )
+                    db.execute(
+                        """INSERT INTO fund_risk_metrics (
+                               fund_id, metric_date, benchmark_type, alpha_pct, beta,
+                               industry_id, industry_name
+                           ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                           ON CONFLICT(fund_id, metric_date, benchmark_type) DO UPDATE SET
+                               alpha_pct=excluded.alpha_pct, beta=excluded.beta,
+                               industry_id=excluded.industry_id, industry_name=excluded.industry_name""",
+                        (fund_id, report_date, benchmark, row.get("alpha_pct"), row.get("beta"),
+                         row.get("industry_id"), row.get("industry")),
+                    )
+                    db.execute(
+                        "DELETE FROM fund_risk_metrics WHERE fund_id=? AND benchmark_type=? AND metric_date < ?",
+                        (fund_id, benchmark, report_date),
+                    )
+                saved += 1
+
+            status = "partial" if errors else "success"
             db.execute(
-                """UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP,
-                   status=?, rows_received=? WHERE id=?""",
-                (status, received, sync_id),
+                "UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP, status=?, rows_received=?, error_message=? WHERE id=?",
+                (status, len(rows), "\n".join(errors)[:1000] or None, sync_id),
             )
-            if status == "success" and not snapshot_mode:
-                db.execute(
-                    """INSERT OR IGNORE INTO api_sync_coverage
-                       (endpoint, start_date, end_date) VALUES (?, ?, ?)""",
-                    (endpoint, start_date, end_date),
-                )
         return {
-            "endpoint": endpoint, "status": status, "rows": received,
-            "saved": saved, "unmatched": 0, "ignored": ignored,
-            "pages": pages,
+            "endpoint": endpoint, "status": status, "rows": len(rows),
+            "saved": saved, "pages": len(fund_map), "failed_funds": len(errors),
         }
     except Exception as exc:
         with connect() as db:
             db.execute(
-                """UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP,
-                   status='failed', rows_received=?, error_message=? WHERE id=?""",
-                (received, str(exc)[:1000], sync_id),
+                "UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP, status='failed', error_message=? WHERE id=?",
+                (str(exc)[:1000], sync_id),
             )
         return {"endpoint": endpoint, "status": "failed", "error": str(exc)}
 
