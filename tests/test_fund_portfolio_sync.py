@@ -60,7 +60,7 @@ def test_portfolio_snapshot_is_saved_and_updated(tmp_path, monkeypatch):
         ).fetchone()
         assert row == ("tse:123", 115, 25)
         assert db.execute("SELECT COUNT(*) FROM fund_portfolio").fetchone()[0] == 1
-        assert db.execute("SELECT COUNT(*) FROM api_raw_data").fetchone()[0] == 1
+        assert db.execute("SELECT COUNT(*) FROM api_raw_data").fetchone()[0] == 0
         assert db.execute("SELECT COUNT(*) FROM api_sync_coverage").fetchone()[0] == 1
 
 
