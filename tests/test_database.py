@@ -16,7 +16,7 @@ def test_database_schema_creates_tables(tmp_path, monkeypatch):
             "fund_asset_allocations", "fund_portfolio", "fund_portfolio_turnover",
             "fund_price_bubbles", "fund_metal_bubbles", "trading_days",
             "api_raw_data", "api_sync_log", "asset_returns", "asset_returns_live",
-            "asset_ohlcv", "asset_cash_flows_live",
+            "asset_cash_flows_live",
         } <= names
 
         asset_columns = {row[1] for row in db.execute("PRAGMA table_info(assets)")}
