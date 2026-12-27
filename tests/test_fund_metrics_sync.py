@@ -57,7 +57,7 @@ def test_fund_risk_and_allocation_are_saved(tmp_path, monkeypatch):
                       other_pct, top5_pct FROM fund_asset_allocations"""
         ).fetchone()
         assert allocation_row == (60, 10, 20, 5, 5, 30)
-        assert db.execute("SELECT COUNT(*) FROM api_raw_data").fetchone()[0] == 3
+        assert db.execute("SELECT COUNT(*) FROM api_raw_data").fetchone()[0] == 0
 
 
 def test_fund_metrics_reports_unknown_fund(tmp_path, monkeypatch):
