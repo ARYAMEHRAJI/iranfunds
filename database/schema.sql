@@ -235,7 +235,7 @@ CREATE TABLE IF NOT EXISTS trading_days (
     trade_date TEXT PRIMARY KEY
 );
 
--- Raw responses preserve source fields and allow safe reprocessing.
+-- Compatibility table only. API response payloads are intentionally not stored.
 CREATE TABLE IF NOT EXISTS api_raw_data (
     id INTEGER PRIMARY KEY,
     endpoint TEXT NOT NULL,
