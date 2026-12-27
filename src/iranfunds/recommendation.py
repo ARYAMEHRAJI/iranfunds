@@ -100,7 +100,7 @@ def fund_peer_group(row):
 def classify_fund(row):
     """کلاس دارایی صندوق را برای تعیین وزن سبد مشخص می‌کند."""
     strategy = fund_strategy(row)
-    if strategy in ["خصوصی", "پروژه‌ای", "بازارگردانی", "املاک و مستغلات", "جسورانه", "صندوق در صندوق", "تضمین اصل سرمایه", "نامشخص"]:
+    if strategy in ["خصوصی", "پروژه‌ای", "بازارگردانی", "املاک و مستغلات", "جسورانه", "صندوق در صندوق", "تضمین اصل سرمایه", "سایر کالایی", "بازنشستگی", "نامشخص"]:
         return strategy
     if strategy in ["نقره", "طلا", "درآمد ثابت", "مختلط", "سایر کالایی"]:
         return strategy
@@ -158,10 +158,16 @@ def make_portfolio(scored, targets, min_coverage=35, min_score=50, max_funds=5, 
     eligible["پوشش داده ٪"] = pd.to_numeric(eligible["پوشش داده ٪"], errors="coerce")
     if "سبک صندوق" not in eligible:
         eligible["سبک صندوق"] = eligible.apply(fund_strategy, axis=1)
-    excluded = ["مختلط", "نامشخص", "خصوصی", "پروژه‌ای", "بازارگردانی", "املاک و مستغلات", "جسورانه", "صندوق در صندوق", "تضمین اصل سرمایه", "سایر کالایی", "بازنشستگی"]
+    excluded = ["نامشخص", "خصوصی", "پروژه‌ای", "بازارگردانی", "املاک و مستغلات", "جسورانه", "صندوق در صندوق", "تضمین اصل سرمایه", "سایر کالایی", "بازنشستگی"]
     blocked_styles = ["خصوصی", "پروژه‌ای", "بازارگردانی", "املاک و مستغلات", "جسورانه", "صندوق در صندوق", "تضمین اصل سرمایه", "سایر کالایی", "بازنشستگی"]
     eligible = eligible[~eligible["سبک صندوق"].isin(blocked_styles)].copy()
     eligible = eligible[~eligible["نوع دارایی"].isin(excluded)].copy()
+    mixed = eligible["نوع دارایی"].eq("مختلط")
+    mixed_data = pd.to_numeric(eligible.get("stock_pct"), errors="coerce").notna() & (
+        pd.to_numeric(eligible.get("bond_pct"), errors="coerce").notna()
+        | pd.to_numeric(eligible.get("deposit_pct"), errors="coerce").notna()
+    )
+    eligible = eligible[~mixed | mixed_data].copy()
     if exclude_sector or conservative:
         eligible = eligible[eligible["سبک صندوق"] != "بخشی"].copy()
     leverage_ok = (risk_level == "ریسک‌پذیر" and experienced
@@ -295,7 +301,13 @@ def exclusion_report(scored, portfolio, targets, min_coverage=35, min_score=50, 
     eligible = data[(coverage >= min_coverage) & (score >= min_score)].copy()
     if "سبک صندوق" not in eligible:
         eligible["سبک صندوق"] = eligible.apply(fund_strategy, axis=1)
-    eligible = eligible[~eligible["نوع دارایی"].isin(["مختلط", "نامشخص", "خصوصی", "پروژه‌ای", "بازارگردانی", "املاک و مستغلات", "جسورانه", "صندوق در صندوق", "تضمین اصل سرمایه", "سایر کالایی", "بازنشستگی"])].copy()
+    eligible = eligible[~eligible["نوع دارایی"].isin(["نامشخص", "خصوصی", "پروژه‌ای", "بازارگردانی", "املاک و مستغلات", "جسورانه", "صندوق در صندوق", "تضمین اصل سرمایه", "سایر کالایی", "بازنشستگی"])].copy()
+    mixed = eligible["نوع دارایی"].eq("مختلط")
+    mixed_data = pd.to_numeric(eligible.get("stock_pct"), errors="coerce").notna() & (
+        pd.to_numeric(eligible.get("bond_pct"), errors="coerce").notna()
+        | pd.to_numeric(eligible.get("deposit_pct"), errors="coerce").notna()
+    )
+    eligible = eligible[~mixed | mixed_data].copy()
     eligible = eligible[~eligible["سبک صندوق"].isin(["خصوصی", "پروژه‌ای", "بازارگردانی", "املاک و مستغلات", "جسورانه", "صندوق در صندوق", "تضمین اصل سرمایه", "سایر کالایی", "بازنشستگی"])].copy()
     if exclude_sector or conservative:
         eligible = eligible[eligible["سبک صندوق"] != "بخشی"].copy()
