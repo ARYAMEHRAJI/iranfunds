@@ -1233,9 +1233,9 @@ def sync_selected_data(kind, start_date=None, end_date=None, page_size=500, max_
         return {"endpoint": endpoint, "status": "failed", "error": str(exc)}
 
 
-# دریافت حباب، ارزش معاملات و جریان نقدینگی زنده
+# دریافت حباب و جریان نقدینگی زنده
 def sync_market_data(kind, start_date=None, end_date=None, page_size=500, max_pages=1, pause_seconds=0):
-    """دریافت حباب، OHLCV یا آخرین تصویر جریان پول صندوق‌ها."""
+    """دریافت حباب یا آخرین تصویر جریان پول صندوق‌ها."""
     from datetime import date
 
     endpoints = {
@@ -1245,15 +1245,13 @@ def sync_market_data(kind, start_date=None, end_date=None, page_size=500, max_pa
         "gold_bubble_live": "/api/v2/funds/gold-bubble/live",
         "silver_bubble": "/api/v2/funds/silver-bubble",
         "silver_bubble_live": "/api/v2/funds/silver-bubble/live",
-        "ohlcv": "/api/v2/ohlcv",
-        "ohlcv_live": "/api/v2/ohlcv/live",
         "cash_flow_live": "/api/v2/cash-flow/assets/live",
     }
     if kind not in endpoints:
         raise ValueError("نوع داده نامعتبر است.")
     if not 1 <= page_size <= 5000:
         raise ValueError("اندازه صفحه نامعتبر است.")
-    historical = kind in ("price_bubble", "gold_bubble", "silver_bubble", "ohlcv")
+    historical = kind in ("price_bubble", "gold_bubble", "silver_bubble")
     if historical:
         if not start_date or not end_date:
             raise ValueError("تاریخ شروع و پایان اجباری است.")
@@ -1297,9 +1295,6 @@ def sync_market_data(kind, start_date=None, end_date=None, page_size=500, max_pa
                 params = {"investats_id": batch, "limit": page_size, "offset": offset}
                 if historical:
                     params.update({"from": start_date, "to": end_date})
-                if kind == "ohlcv":
-                    params["interval"] = "1d"
-
                 payload = get_json(endpoint, params=params)
                 # بین درخواست‌های متوالی مکث می‌کنیم تا فشار روی API کمتر شود.
                 if pause_seconds > 0:
@@ -1381,28 +1376,6 @@ def sync_market_data(kind, start_date=None, end_date=None, page_size=500, max_pa
                                          AND metal_type=? AND bubble_date < ?""",
                                     (asset_id, metal, day),
                                 )
-                        elif kind in ("ohlcv", "ohlcv_live"):
-                            if not day:
-                                unmatched += 1
-                                continue
-                            db.execute(
-                                """INSERT INTO asset_ohlcv (
-                                       asset_id, candle_date, interval, open, high, low, close,
-                                       final_price, change_price, volume, volume_value,
-                                       transaction_count, updated_at
-                                   ) VALUES (?, ?, '1d', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                                   ON CONFLICT(asset_id, candle_date, interval) DO UPDATE SET
-                                       open=excluded.open, high=excluded.high, low=excluded.low,
-                                       close=excluded.close, final_price=excluded.final_price,
-                                       change_price=excluded.change_price, volume=excluded.volume,
-                                       volume_value=excluded.volume_value,
-                                       transaction_count=excluded.transaction_count,
-                                       updated_at=excluded.updated_at""",
-                                (asset_id, day, row.get("open"), row.get("high"), row.get("low"),
-                                 row.get("close"), row.get("final_price"), row.get("change_price"),
-                                 row.get("volume"), row.get("volume_value"),
-                                 row.get("transaction_count"), row.get("updated_at")),
-                            )
                         else:
                             db.execute(
                                 """INSERT INTO asset_cash_flows_live (
