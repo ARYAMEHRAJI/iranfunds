@@ -43,11 +43,18 @@ def test_mixed_funds_are_not_selected_without_asset_decomposition():
     assert "مختلط" not in result["نوع دارایی"].tolist()
 
 
-def test_five_fund_limit_preserves_full_allocation_when_capacity_exists():
-    data = sample_funds()
-    targets = {"درآمد ثابت": 80, "طلا": 10, "سهامی": 7, "مختلط": 1, "نقره": 2}
+def test_portfolio_has_no_fixed_fund_count_limit():
+    data = pd.DataFrame([
+        {"id": 1, "symbol": "FIX", "name": "درآمد ثابت", "نوع دارایی": "درآمد ثابت", "سبک صندوق": "درآمد ثابت", "امتیاز": 90, "پوشش داده ٪": 80},
+        {"id": 2, "symbol": "GOLD", "name": "طلا", "نوع دارایی": "طلا", "سبک صندوق": "طلا", "امتیاز": 90, "پوشش داده ٪": 80},
+        {"id": 3, "symbol": "SIL", "name": "نقره", "نوع دارایی": "نقره", "سبک صندوق": "نقره", "امتیاز": 90, "پوشش داده ٪": 80},
+        {"id": 4, "symbol": "EQ", "name": "سهامی", "نوع دارایی": "سهامی", "سبک صندوق": "سهامی متنوع", "امتیاز": 90, "پوشش داده ٪": 80},
+        {"id": 5, "symbol": "IDX", "name": "شاخصی", "نوع دارایی": "شاخصی", "سبک صندوق": "شاخصی", "امتیاز": 90, "پوشش داده ٪": 80},
+        {"id": 6, "symbol": "SEC", "name": "بخشی", "نوع دارایی": "بخشی", "سبک صندوق": "بخشی", "امتیاز": 90, "پوشش داده ٪": 80},
+    ])
+    targets = {"درآمد ثابت": 17, "طلا": 17, "نقره": 17, "سهامی": 17, "شاخصی": 16, "بخشی": 16}
     result, _ = make_portfolio(data, targets)
-    assert len(result) <= 5
+    assert len(result) == 6
     assert round(result["سهم پیشنهادی ٪"].sum(), 6) == 100
 
 def test_score_breakdown_matches_final_score():
