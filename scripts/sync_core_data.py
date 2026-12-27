@@ -62,7 +62,7 @@ def compact_database():
         db.execute(statement)
 
     # پاسخ خام API تکرار داده‌های اصلی بود و دیگر ذخیره نمی‌شود.
-    db.execute("DROP TABLE IF EXISTS api_raw_data")
+    db.execute("DELETE FROM api_raw_data")
     db.commit()
 
     counts = {}
