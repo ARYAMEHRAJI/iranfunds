@@ -30,7 +30,7 @@ def compact_database():
     # این داده‌ها دیگر جزو نیاز پروژه نیستند و هیچ درخواست تازه‌ای هم برایشان نمی‌رود.
     for table in (
         "fund_nav", "fund_website_profiles", "asset_returns",
-        "trading_days", "asset_cash_flows", "fund_portfolio",
+        "trading_days", "asset_cash_flows",
     ):
         db.execute(f"DELETE FROM {table}")
 
@@ -49,6 +49,9 @@ def compact_database():
         """DELETE FROM fund_portfolio_turnover
            WHERE report_date < (SELECT MAX(x.report_date) FROM fund_portfolio_turnover x
                                 WHERE x.fund_id=fund_portfolio_turnover.fund_id)""",
+        """DELETE FROM fund_portfolio
+           WHERE report_date < (SELECT MAX(x.report_date) FROM fund_portfolio x
+                                WHERE x.fund_id=fund_portfolio.fund_id)""",
         """DELETE FROM fund_price_bubbles
            WHERE bubble_date < (SELECT MAX(x.bubble_date) FROM fund_price_bubbles x
                                 WHERE x.fund_id=fund_price_bubbles.fund_id)""",
@@ -60,6 +63,9 @@ def compact_database():
     for statement in statements:
         db.execute(statement)
 
+    # لاگ قدیمی مسیر حذف‌شده ارزش معاملات از گزارش خطا خارج می‌شود.
+    db.execute("DELETE FROM api_sync_log WHERE endpoint = '/api/v2/ohlcv'")
+
     # پاسخ خام API تکرار داده‌های اصلی بود و دیگر ذخیره نمی‌شود.
     db.execute("DELETE FROM api_raw_data")
     db.commit()
@@ -68,7 +74,7 @@ def compact_database():
     for table in (
         "funds", "fund_categories", "fund_metadata", "fund_aum",
         "fund_risk_metrics", "fund_asset_allocations",
-        "fund_portfolio_turnover", "fund_price_bubbles",
+        "fund_portfolio", "fund_portfolio_turnover", "fund_price_bubbles",
         "fund_metal_bubbles", "asset_returns_live",
     ):
         counts[table] = db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
@@ -114,6 +120,12 @@ def main():
         "--kind", "turnover", "--page-size", "5000",
         "--pause-seconds", str(args.pause_seconds),
     ], "دریافت آخرین گردش پرتفوی صندوق‌ها", failures)
+
+    run([
+        sys.executable, "scripts/sync_portfolio.py",
+        "--kind", "portfolio", "--page-size", "5000",
+        "--pause-seconds", str(args.pause_seconds),
+    ], "دریافت آخرین ترکیب پرتفوی صندوق‌ها", failures)
 
     for kind in ("price_bubble_live", "gold_bubble_live", "silver_bubble_live"):
         run([
