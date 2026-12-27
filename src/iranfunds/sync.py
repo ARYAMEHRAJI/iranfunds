@@ -13,7 +13,7 @@ SNAPSHOT_MAX_WORKERS = 8
 SNAPSHOT_MIN_INTERVAL = 0.12
 
 
-def _fetch_latest_fund_rows(endpoint, fund_ids, allow_known_response_ids=False):
+def _fetch_latest_fund_rows(endpoint, fund_ids):
     """برای هر صندوق فقط یک ردیف با جدیدترین تاریخ درخواست می‌کند."""
     pace_lock = threading.Lock()
     next_request_at = [0.0]
@@ -41,13 +41,9 @@ def _fetch_latest_fund_rows(endpoint, fund_ids, allow_known_response_ids=False):
             return None
         row = rows[0]
         if str(row.get("investats_id")) != str(fund_id):
-            known_ids = {str(value) for value in fund_ids}
-            if not allow_known_response_ids or str(row.get("investats_id")) not in known_ids:
-                raise ValueError(
-                    f"شناسه پاسخ ({row.get('investats_id')!r}) با شناسه درخواستی ({fund_id!r}) یکسان نیست."
-                )
-            row = dict(row)
-            row["_requested_investats_id"] = str(fund_id)
+            raise ValueError(
+                f"شناسه پاسخ ({row.get('investats_id')!r}) با شناسه درخواستی ({fund_id!r}) یکسان نیست."
+            )
         if not row.get("date"):
             raise ValueError("تاریخ آخرین رکورد در پاسخ وجود ندارد.")
         return row
@@ -587,29 +583,7 @@ def sync_fund_metrics(kind, start_date=None, end_date=None, page_size=100, max_p
         return {"endpoint": endpoint, "status": "failed", "error": error}
 
     try:
-        rows, errors = _fetch_latest_fund_rows(
-            endpoint, list(fund_map.keys()),
-            allow_known_response_ids=(kind == "asset_allocation"),
-        )
-        redirected = [row for row in rows if row.get("_requested_investats_id")]
-        if kind == "asset_allocation":
-            unique_rows = {}
-            conflicted_ids = set()
-            for row in rows:
-                response_id = str(row["investats_id"])
-                if response_id in conflicted_ids:
-                    continue
-                previous = unique_rows.get(response_id)
-                if previous is None:
-                    unique_rows[response_id] = row
-                elif (
-                    {key: value for key, value in previous.items() if key != "_requested_investats_id"}
-                    != {key: value for key, value in row.items() if key != "_requested_investats_id"}
-                ):
-                    unique_rows.pop(response_id, None)
-                    conflicted_ids.add(response_id)
-                    errors.append(f"{response_id}: چند پاسخ ناسازگار از درخواست‌های مختلف دریافت شد.")
-            rows = list(unique_rows.values())
+        rows, errors = _fetch_latest_fund_rows(endpoint, list(fund_map.keys()))
         saved = 0
         with connect() as db:
             for row in rows:
@@ -660,7 +634,6 @@ def sync_fund_metrics(kind, start_date=None, end_date=None, page_size=100, max_p
         return {
             "endpoint": endpoint, "status": status, "rows": len(rows),
             "saved": saved, "pages": len(fund_map), "failed_funds": len(errors),
-            "redirected_responses": len(redirected),
         }
     except Exception as exc:
         with connect() as db:
