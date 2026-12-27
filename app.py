@@ -13,7 +13,7 @@ import streamlit as st
 # معرفی مسیر پوشه src پیش از وارد کردن ماژول‌های پروژه
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 
-from iranfunds.recommendation import classify_fund, fund_strategy, fund_peer_group, make_portfolio, score_breakdown, exclusion_report
+from iranfunds.recommendation import classify_fund, fund_strategy, fund_peer_group, make_portfolio, score_breakdown, exclusion_report, portfolio_targets
 from iranfunds.database import initialize as initialize_database
 
 # ساخت جدول‌ها و نماهای SQL در صورت نبودن آن‌ها، بدون حذف داده‌های قبلی
@@ -166,16 +166,6 @@ def score_funds(funds, risk_level):
     return data.reset_index()
 
 
-def portfolio_targets(risk_level, inflation_hedge, horizon, experienced=False,
-                     priority=None, behavior=None, max_loss=None, experience=None):
-    """وزن‌های ثابت گروه‌های دارایی را بر اساس سطح ریسک برمی‌گرداند."""
-    allocations = {
-        "محافظه‌کار": {"درآمد ثابت": 35, "طلا": 40, "سهامی": 15, "مختلط": 5, "شاخصی": 5},
-        "متوسط": {"درآمد ثابت": 25, "طلا": 35, "سهامی": 25, "مختلط": 5, "بخشی": 5, "شاخصی": 5},
-        "رشدگرا": {"درآمد ثابت": 15, "طلا": 35, "نقره": 3, "سهامی": 30, "مختلط": 5, "بخشی": 6, "شاخصی": 6},
-        "ریسک‌پذیر": {"درآمد ثابت": 10, "طلا": 30, "نقره": 5, "سهامی": 25, "بخشی": 10, "شاخصی": 10, "سهامی اهرمی": 10},
-    }
-    return allocations[risk_level].copy()
 def sort_chart(data, category, value):
     """مرتب‌سازی دسته‌ها بر اساس بیشترین مقدار قدرمطلق."""
     if data.empty or category not in data.columns or value not in data.columns:
