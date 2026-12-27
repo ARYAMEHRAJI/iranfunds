@@ -28,26 +28,6 @@ def test_price_bubble_is_saved(tmp_path, monkeypatch):
         assert db.execute("SELECT bubble_pct FROM fund_price_bubbles").fetchone()[0] == 1.5
 
 
-def test_ohlcv_value_is_saved(tmp_path, monkeypatch):
-    import iranfunds.database as database
-    monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
-    database.initialize()
-    add_fund(database)
-
-    def fake(endpoint, params=None):
-        assert endpoint == "/api/v2/ohlcv"
-        assert params["interval"] == "1d"
-        return {"data": [{"investats_id": "fund:1", "date": "2026-12-10",
-                          "volume": 1000, "volume_value": 250000}],
-                "meta": {"has_more": False}}
-
-    monkeypatch.setattr(sync, "get_json", fake)
-    result = sync.sync_market_data("ohlcv", "2026-12-01", "2026-12-31")
-    assert result["saved"] == 1
-    with database.connect() as db:
-        row = db.execute("SELECT volume, volume_value FROM asset_ohlcv").fetchone()
-        assert row == (1000, 250000)
-
 
 def test_live_cash_flow_is_saved(tmp_path, monkeypatch):
     import iranfunds.database as database
@@ -69,23 +49,6 @@ def test_live_cash_flow_is_saved(tmp_path, monkeypatch):
         assert db.execute("SELECT individual_cash_flow FROM asset_cash_flows_live").fetchone()[0] == 500
 
 
-def test_live_ohlcv_does_not_send_interval(tmp_path, monkeypatch):
-    import iranfunds.database as database
-    monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
-    database.initialize()
-    add_fund(database)
-
-    def fake(endpoint, params=None):
-        assert endpoint == "/api/v2/ohlcv/live"
-        assert "interval" not in params
-        return {"data": [{"investats_id": "fund:1", "date": "2026-12-10",
-                          "volume_value": 900, "updated_at": "2026-12-10T10:00:00Z"}],
-                "meta": {"has_more": False}}
-
-    monkeypatch.setattr(sync, "get_json", fake)
-    result = sync.sync_market_data("ohlcv_live")
-    assert result["saved"] == 1
-
 
 
 def test_bubble_fetches_all_pages(tmp_path, monkeypatch):
@@ -105,7 +68,7 @@ def test_bubble_fetches_all_pages(tmp_path, monkeypatch):
     result = sync.sync_market_data("price_bubble", "2026-12-01", "2026-12-31", max_pages=1)
     assert result["status"] == "success"
     assert calls == [0, 500]
-@pytest.mark.parametrize("kind", ["price_bubble", "gold_bubble", "silver_bubble", "ohlcv"])
+@pytest.mark.parametrize("kind", ["price_bubble", "gold_bubble", "silver_bubble"])
 def test_historical_market_range_is_not_requested_twice(tmp_path, monkeypatch, kind):
     import iranfunds.database as database
     monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
@@ -116,7 +79,7 @@ def test_historical_market_range_is_not_requested_twice(tmp_path, monkeypatch, k
     def fake(endpoint, params=None):
         calls.append(endpoint)
         return {"data": [{"investats_id": "fund:1", "date": "2026-12-10",
-                          "bubble": 1.2, "volume_value": 100}],
+                          "bubble": 1.2}],
                 "meta": {"has_more": False}}
 
     monkeypatch.setattr(sync, "get_json", fake)
@@ -130,7 +93,7 @@ def test_historical_market_range_is_not_requested_twice(tmp_path, monkeypatch, k
         assert db.execute("SELECT COUNT(*) FROM api_sync_coverage").fetchone()[0] == 1
 
 
-@pytest.mark.parametrize("kind", ["price_bubble", "gold_bubble", "silver_bubble", "ohlcv"])
+@pytest.mark.parametrize("kind", ["price_bubble", "gold_bubble", "silver_bubble"])
 def test_historical_market_range_follows_all_pages_and_marks_complete(
     tmp_path, monkeypatch, kind
 ):
@@ -178,7 +141,7 @@ def test_unmatched_historical_market_rows_are_ignored(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("kind", [
     "price_bubble_live", "gold_bubble_live", "silver_bubble_live",
-    "ohlcv_live", "cash_flow_live",
+    "cash_flow_live",
 ])
 def test_live_market_data_is_never_covered_or_skipped(tmp_path, monkeypatch, kind):
     import iranfunds.database as database
@@ -190,7 +153,7 @@ def test_live_market_data_is_never_covered_or_skipped(tmp_path, monkeypatch, kin
     def fake(endpoint, params=None):
         calls.append(endpoint)
         return {"data": [{"investats_id": "fund:1", "date": "2026-12-10",
-                          "bubble": 1.0, "volume_value": 100,
+                          "bubble": 1.0,
                           "individual_cash_flow": 50}],
                 "meta": {"has_more": False}}
 
