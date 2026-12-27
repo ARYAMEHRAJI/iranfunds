@@ -166,3 +166,71 @@ def test_live_market_data_is_never_covered_or_skipped(tmp_path, monkeypatch, kin
     assert len(calls) == 2
     with database.connect() as db:
         assert db.execute("SELECT COUNT(*) FROM api_sync_coverage").fetchone()[0] == 0
+
+
+
+def test_portfolio_turnover_requests_only_latest_row_per_fund(tmp_path, monkeypatch):
+    import iranfunds.database as database
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
+    database.initialize()
+    with database.connect() as db:
+        db.execute("INSERT INTO funds (investats_id, name) VALUES ('fund:1', 'صندوق یک')")
+        db.execute("INSERT INTO funds (investats_id, name) VALUES ('fund:2', 'صندوق دو')")
+
+    calls = []
+
+    def fake(endpoint, params=None):
+        calls.append(dict(params))
+        assert endpoint == "/api/v2/funds/portfolio-turnover"
+        assert params["limit"] == 1
+        assert params["offset"] == 0
+        assert params["sort"] == "-date"
+        assert isinstance(params["investats_id"], str)
+        return {
+            "data": [{
+                "investats_id": params["investats_id"],
+                "date": "2026-12-20",
+                "publish_date": "2026-12-22",
+                "turnover_pct": 4.5,
+            }],
+            # حتی اگر API صفحه بعدی داشته باشد، برای snapshot نباید سراغ آن برویم.
+            "meta": {"has_more": True, "next_offset": 1},
+        }
+
+    monkeypatch.setattr(sync, "get_json", fake)
+    result = sync.sync_fund_portfolio_data("turnover", page_size=5000)
+
+    assert result["status"] == "success"
+    assert result["rows"] == 2
+    assert result["saved"] == 2
+    assert result["pages"] == 2
+    assert len(calls) == 2
+    assert {call["investats_id"] for call in calls} == {"fund:1", "fund:2"}
+    with database.connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM fund_portfolio_turnover").fetchone()[0] == 2
+
+
+def test_portfolio_turnover_stops_if_api_ignores_limit_one(tmp_path, monkeypatch):
+    import iranfunds.database as database
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
+    database.initialize()
+    with database.connect() as db:
+        db.execute("INSERT INTO funds (investats_id, name) VALUES ('fund:1', 'صندوق یک')")
+
+    def fake(endpoint, params=None):
+        assert params["limit"] == 1
+        return {
+            "data": [
+                {"investats_id": "fund:1", "date": "2026-12-20"},
+                {"investats_id": "fund:1", "date": "2026-11-20"},
+            ],
+            "meta": {"has_more": True, "next_offset": 2},
+        }
+
+    monkeypatch.setattr(sync, "get_json", fake)
+    result = sync.sync_fund_portfolio_data("turnover", page_size=5000)
+
+    assert result["status"] == "failed"
+    assert "limit=1" in result["error"]
+    with database.connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM fund_portfolio_turnover").fetchone()[0] == 0
