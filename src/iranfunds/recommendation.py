@@ -20,6 +20,9 @@ def fund_strategy(row):
     name = str(row.get("name") or "").strip().lower()
     label = f"{category} {name}"
     # دسته رسمی منبع بر نام صندوق اولویت دارد، اما کلاس دارایی مقدم بر سبک است.
+    blocked = [("بازنشستگی", "بازنشستگی"), ("تضمین اصل", "تضمین اصل سرمایه"), ("بازارگردانی", "بازارگردانی"), ("خصوصی", "خصوصی"), ("جسورانه", "جسورانه"), ("پروژه", "پروژه‌ای"), ("زمین و ساختمان", "املاک و مستغلات"), ("املاک", "املاک و مستغلات"), ("مستغلات", "املاک و مستغلات"), ("صندوق در صندوق", "صندوق در صندوق")]
+    for word, result in blocked:
+        if word in category: return result
     if "بخشی" in category: return "بخشی"
     if "سپرده کالایی" in category: return "سایر کالایی"
     if any(x in category for x in ["درآمد ثابت", "اوراق", "ثابت"]): return "درآمد ثابت"
@@ -94,11 +97,12 @@ def classify_fund(row):
     deposit = pd.to_numeric(row.get("deposit_pct"), errors="coerce")
     fixed = sum(value for value in [bond, deposit] if pd.notna(value))
     if strategy == "مختلط": return "مختلط"
-    if strategy in ["سهامی متنوع", "شاخصی", "بخشی", "اهرمـی"]:
-        if strategy == "سهامی متنوع" and (pd.notna(bond) or pd.notna(deposit)) and fixed >= 55:
-            return "درآمد ثابت"
-        if strategy == "سهامی متنوع" and pd.notna(stock) and 20 <= stock < 50 and 20 <= fixed < 55:
-            return "مختلط"
+    if strategy == "شاخصی": return "شاخصی"
+    if strategy == "بخشی": return "بخشی"
+    if strategy == "اهرمـی": return "سهامی اهرمی"
+    if strategy == "سهامی متنوع":
+        if (pd.notna(bond) or pd.notna(deposit)) and fixed >= 55: return "درآمد ثابت"
+        if pd.notna(stock) and 20 <= stock < 50 and 20 <= fixed < 55: return "مختلط"
         return "سهامی"
     if (pd.notna(bond) or pd.notna(deposit)) and fixed >= 55: return "درآمد ثابت"
     if pd.notna(stock) and stock >= 50: return "سهامی"
@@ -142,7 +146,9 @@ def make_portfolio(scored, targets, min_coverage=35, min_score=50, max_funds=5, 
     eligible["پوشش داده ٪"] = pd.to_numeric(eligible["پوشش داده ٪"], errors="coerce")
     if "سبک صندوق" not in eligible:
         eligible["سبک صندوق"] = eligible.apply(fund_strategy, axis=1)
-    excluded = ["مختلط", "نامشخص", "خصوصی", "پروژه‌ای", "بازارگردانی", "املاک و مستغلات", "جسورانه", "صندوق در صندوق", "تضمین اصل سرمایه"]
+    excluded = ["مختلط", "نامشخص", "خصوصی", "پروژه‌ای", "بازارگردانی", "املاک و مستغلات", "جسورانه", "صندوق در صندوق", "تضمین اصل سرمایه", "سایر کالایی", "بازنشستگی"]
+    blocked_styles = ["خصوصی", "پروژه‌ای", "بازارگردانی", "املاک و مستغلات", "جسورانه", "صندوق در صندوق", "تضمین اصل سرمایه", "سایر کالایی", "بازنشستگی"]
+    eligible = eligible[~eligible["سبک صندوق"].isin(blocked_styles)].copy()
     eligible = eligible[~eligible["نوع دارایی"].isin(excluded)].copy()
     if exclude_sector or conservative:
         eligible = eligible[eligible["سبک صندوق"] != "بخشی"].copy()
@@ -277,7 +283,8 @@ def exclusion_report(scored, portfolio, targets, min_coverage=35, min_score=50, 
     eligible = data[(coverage >= min_coverage) & (score >= min_score)].copy()
     if "سبک صندوق" not in eligible:
         eligible["سبک صندوق"] = eligible.apply(fund_strategy, axis=1)
-    eligible = eligible[~eligible["نوع دارایی"].isin(["مختلط", "نامشخص", "خصوصی", "پروژه‌ای", "بازارگردانی", "املاک و مستغلات", "جسورانه", "صندوق در صندوق", "تضمین اصل سرمایه"])].copy()
+    eligible = eligible[~eligible["نوع دارایی"].isin(["مختلط", "نامشخص", "خصوصی", "پروژه‌ای", "بازارگردانی", "املاک و مستغلات", "جسورانه", "صندوق در صندوق", "تضمین اصل سرمایه", "سایر کالایی", "بازنشستگی"])].copy()
+    eligible = eligible[~eligible["سبک صندوق"].isin(["خصوصی", "پروژه‌ای", "بازارگردانی", "املاک و مستغلات", "جسورانه", "صندوق در صندوق", "تضمین اصل سرمایه", "سایر کالایی", "بازنشستگی"])].copy()
     if exclude_sector or conservative:
         eligible = eligible[eligible["سبک صندوق"] != "بخشی"].copy()
     leverage_ok = (risk_level == "ریسک‌پذیر" and experienced
