@@ -64,7 +64,7 @@ def test_score_breakdown_matches_final_score():
 
 def test_fund_classification_handles_gold_and_leverage():
     assert classify_fund({"name": "صندوق طلا", "category_name": "طلا"}) == "طلا"
-    assert classify_fund({"name": "سهامی اهرمی نارنج", "category_name": "سهامی اهرمی"}) == "سهامی"
+    assert classify_fund({"name": "سهامی اهرمی نارنج", "category_name": "سهامی اهرمی"}) == "سهامی اهرمی"
     assert classify_fund({"name": "پروژه برق خورشیدی", "category_name": "صندوق پروژه"}) == "پروژه‌ای"
 
 
@@ -89,9 +89,9 @@ def test_exclusion_report_explains_unallocated_group_capacity():
 
 
 def test_index_and_sector_funds_are_equity_strategies():
-    assert classify_fund({"name": "صندوق شاخصی", "category_name": "شاخصی"}) == "سهامی"
+    assert classify_fund({"name": "صندوق شاخصی", "category_name": "شاخصی"}) == "شاخصی"
     assert fund_strategy({"name": "صندوق شاخصی", "category_name": "شاخصی"}) == "شاخصی"
-    assert classify_fund({"name": "صندوق بخشی فلزات", "category_name": "بخشی"}) == "سهامی"
+    assert classify_fund({"name": "صندوق بخشی فلزات", "category_name": "بخشی"}) == "بخشی"
     assert fund_strategy({"name": "صندوق بخشی فلزات", "category_name": "بخشی"}) == "بخشی"
 
 
@@ -143,6 +143,20 @@ def test_special_fund_categories_are_classified_without_guessing():
     assert classify_fund({"name": "صندوق کالایی", "category_name": "در اوراق بهادار مبتنی بر سپرده کالایی"}) == "سایر کالایی"
     assert classify_fund({"name": "صندوق شاخصی درآمد ثابت", "category_name": "شاخصی درآمد ثابت"}) == "درآمد ثابت"
     assert classify_fund({"name": "صندوق زمین و ساختمان", "category_name": "زمین و ساختمان"}) == "املاک و مستغلات"
+
+
+def test_risk_basket_targets_match_approved_allocations():
+    from app import portfolio_targets
+
+    expected = {
+        "محافظه‌کار": {"درآمد ثابت": 35, "طلا": 40, "سهامی": 15, "مختلط": 5, "شاخصی": 5},
+        "متوسط": {"درآمد ثابت": 25, "طلا": 35, "سهامی": 25, "مختلط": 5, "بخشی": 5, "شاخصی": 5},
+        "رشدگرا": {"درآمد ثابت": 15, "طلا": 35, "نقره": 3, "سهامی": 30, "مختلط": 5, "بخشی": 6, "شاخصی": 6},
+        "ریسک‌پذیر": {"درآمد ثابت": 10, "طلا": 30, "نقره": 5, "سهامی": 25, "بخشی": 10, "شاخصی": 10, "سهامی اهرمی": 10},
+    }
+    for risk, targets in expected.items():
+        assert portfolio_targets(risk, False, None) == targets
+        assert sum(targets.values()) == 100
 
 
 def test_funds_are_compared_with_similar_strategies_and_sectors():
