@@ -16,16 +16,14 @@ def main():
         choices=["alpha_beta", "sector_beta", "asset_allocation"],
         required=True,
     )
-    parser.add_argument("--start-date")
-    parser.add_argument("--end-date")
     parser.add_argument("--page-size", type=int, default=500)
     parser.add_argument("--max-pages", type=int, default=1)
     parser.add_argument("--pause-seconds", type=float, default=15)
     args = parser.parse_args()
 
     result = sync_fund_metrics(
-        args.kind, args.start_date, args.end_date,
-        args.page_size, args.max_pages, args.pause_seconds,
+        args.kind, page_size=args.page_size,
+        max_pages=args.max_pages, pause_seconds=args.pause_seconds,
     )
     print(json.dumps(result, ensure_ascii=False, indent=2))
     if result["status"] in ("failed", "partial"):
