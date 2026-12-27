@@ -866,8 +866,9 @@ def _portfolio_holding_key(row):
 
 
 def sync_fund_portfolio_data(kind, start_date=None, end_date=None, page_size=100, max_pages=1, pause_seconds=0):
-    """آخرین گزارش پرتفوی یا گردش ماهانه صندوق‌ها را ذخیره می‌کند."""
+    """آخرین گزارش پرتفوی یا آخرین خلاصه گردش هر صندوق را ذخیره می‌کند."""
     from datetime import date
+
     if bool(start_date) != bool(end_date):
         raise ValueError("تاریخ شروع و پایان باید هر دو وارد شوند یا هر دو خالی باشند.")
     if start_date:
@@ -875,14 +876,131 @@ def sync_fund_portfolio_data(kind, start_date=None, end_date=None, page_size=100
         date.fromisoformat(end_date)
         if start_date > end_date:
             raise ValueError("تاریخ شروع نباید بعد از پایان باشد.")
-    endpoints = {"portfolio": "/api/v2/funds/portfolio",
-                 "turnover": "/api/v2/funds/portfolio-turnover"}
+    endpoints = {
+        "portfolio": "/api/v2/funds/portfolio",
+        "turnover": "/api/v2/funds/portfolio-turnover",
+    }
     if kind not in endpoints:
         raise ValueError("نوع داده باید portfolio یا turnover باشد.")
     if not 1 <= page_size <= 5000:
         raise ValueError("اندازه صفحه نامعتبر است.")
+
     endpoint = endpoints[kind]
     snapshot_mode = not start_date
+
+    # گردش پرتفوی فقط یک ردیف ماهانه برای هر صندوق دارد.
+    # بنابراین برای هر شناسه، یک درخواست مستقل با limit=1 می‌فرستیم.
+    # این کار مانع دریافت صفحات تاریخچه‌ای می‌شود که فیلتر چندشناسه‌ای
+    # در اجرای قبلی عملاً جلوی آن را نگرفته بود.
+    if kind == "turnover":
+        if not snapshot_mode:
+            raise ValueError("دریافت تاریخچه گردش پرتفوی غیرفعال است؛ فقط آخرین گزارش مجاز است.")
+        initialize()
+        with connect() as db:
+            ids = [r[0] for r in db.execute(
+                "SELECT investats_id FROM funds ORDER BY investats_id"
+            ).fetchall()]
+            sync_id = db.execute(
+                "INSERT INTO api_sync_log (endpoint, status) VALUES (?, 'running')",
+                (endpoint,),
+            ).lastrowid
+
+        if not ids:
+            error = "فهرست صندوق‌ها خالی است. ابتدا اطلاعات پایه را دریافت کنید."
+            with connect() as db:
+                db.execute(
+                    "UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP, status='failed', error_message=? WHERE id=?",
+                    (error, sync_id),
+                )
+            return {"endpoint": endpoint, "status": "failed", "error": error}
+
+        received = saved = unmatched = pages = 0
+        try:
+            for fund_key in ids:
+                params = {
+                    "investats_id": fund_key,
+                    "limit": 1,
+                    "offset": 0,
+                    "sort": "-date",
+                }
+                payload = get_json(endpoint, params=params)
+                if pause_seconds > 0:
+                    time.sleep(pause_seconds)
+                if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
+                    raise ValueError("ساختار پاسخ گردش پرتفوی معتبر نیست.")
+
+                rows = payload["data"]
+                pages += 1
+                if len(rows) > 1:
+                    raise ValueError(
+                        "API با وجود limit=1 بیش از یک ردیف برگرداند؛ برای جلوگیری از دریافت تاریخچه، همگام‌سازی متوقف شد."
+                    )
+                if not rows:
+                    continue
+
+                row = rows[0]
+                key, day = row.get("investats_id"), row.get("date")
+                if key != fund_key or not day:
+                    unmatched += 1
+                    continue
+
+                with connect() as db:
+                    fund = db.execute(
+                        "SELECT id FROM funds WHERE investats_id=?", (fund_key,)
+                    ).fetchone()
+                    if not fund:
+                        unmatched += 1
+                        continue
+                    db.execute(
+                        """INSERT INTO fund_portfolio_turnover (
+                            fund_id, report_date, publish_date, purchases, sales,
+                            net_purchases, holdings, holdings_bought, holdings_sold,
+                            portfolio_value, turnover_pct, gross_turnover_pct
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        ON CONFLICT(fund_id, report_date) DO UPDATE SET
+                            publish_date=excluded.publish_date, purchases=excluded.purchases,
+                            sales=excluded.sales, net_purchases=excluded.net_purchases,
+                            holdings=excluded.holdings, holdings_bought=excluded.holdings_bought,
+                            holdings_sold=excluded.holdings_sold, portfolio_value=excluded.portfolio_value,
+                            turnover_pct=excluded.turnover_pct, gross_turnover_pct=excluded.gross_turnover_pct""",
+                        (fund[0], day, row.get("publish_date"), row.get("purchases"),
+                         row.get("sales"), row.get("net_purchases"), row.get("holdings"),
+                         row.get("holdings_bought"), row.get("holdings_sold"),
+                         row.get("portfolio_value"), row.get("turnover_pct"),
+                         row.get("gross_turnover_pct")),
+                    )
+                    db.execute(
+                        "DELETE FROM fund_portfolio_turnover WHERE fund_id=? AND report_date < ?",
+                        (fund[0], day),
+                    )
+                received += 1
+                saved += 1
+
+            with connect() as db:
+                db.execute(
+                    """UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP,
+                       status='success', rows_received=? WHERE id=?""",
+                    (received, sync_id),
+                )
+            return {
+                "endpoint": endpoint, "status": "success", "rows": received,
+                "saved": saved, "unmatched": unmatched, "pages": pages,
+            }
+        except Exception as exc:
+            with connect() as db:
+                db.execute(
+                    """UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP,
+                       status='failed', rows_received=?, error_message=? WHERE id=?""",
+                    (received, str(exc)[:1000], sync_id),
+                )
+            return {
+                "endpoint": endpoint, "status": "failed", "rows": received,
+                "saved": saved, "unmatched": unmatched, "pages": pages,
+                "error": str(exc),
+            }
+
+    # دریافت پرتفوی ترکیبی: هر صندوق چندین قلم دارایی دارد؛ endpoint بدون
+    # بازه تاریخی فقط آخرین گزارش را می‌دهد و باید همه اقلام همان گزارش دریافت شوند.
     initialize()
     with connect() as db:
         if not snapshot_mode:
@@ -894,20 +1012,28 @@ def sync_fund_portfolio_data(kind, start_date=None, end_date=None, page_size=100
             if previous:
                 return {"endpoint": endpoint, "status": "skipped",
                         "reason": "این بازه قبلاً کامل دریافت شده است."}
-        ids = [r[0] for r in db.execute("SELECT investats_id FROM funds ORDER BY investats_id").fetchall()]
-        sync_id = db.execute("INSERT INTO api_sync_log (endpoint, status) VALUES (?, 'running')", (endpoint,)).lastrowid
+        ids = [r[0] for r in db.execute(
+            "SELECT investats_id FROM funds ORDER BY investats_id"
+        ).fetchall()]
+        sync_id = db.execute(
+            "INSERT INTO api_sync_log (endpoint, status) VALUES (?, 'running')",
+            (endpoint,),
+        ).lastrowid
     if not ids:
         error = "فهرست صندوق‌ها خالی است. ابتدا اطلاعات پایه را دریافت کنید."
         with connect() as db:
-            db.execute("UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP, status='failed', error_message=? WHERE id=?", (error, sync_id))
+            db.execute(
+                "UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP, status='failed', error_message=? WHERE id=?",
+                (error, sync_id),
+            )
         return {"endpoint": endpoint, "status": "failed", "error": error}
+
     received = saved = unmatched = pages = 0
     incomplete = False
     latest_dates = {}
     try:
         for start in range(0, len(ids), 50):
-            batch, offset, batch_pages = ids[start:start + 50], 0, 0
-            batch_latest = set()
+            batch, offset = ids[start:start + 50], 0
             while True:
                 params = {"investats_id": batch, "limit": page_size, "offset": offset, "sort": "-date"}
                 if not snapshot_mode:
@@ -921,98 +1047,83 @@ def sync_fund_portfolio_data(kind, start_date=None, end_date=None, page_size=100
                 with connect() as db:
                     for row in rows:
                         key, day = row.get("investats_id"), row.get("date")
-                        fund = db.execute("SELECT id FROM funds WHERE investats_id=?", (key,)).fetchone()
+                        fund = db.execute(
+                            "SELECT id FROM funds WHERE investats_id=?", (key,)
+                        ).fetchone()
                         if key not in batch or not fund or not day:
                             unmatched += 1
                             continue
                         latest_dates[fund[0]] = max(day, latest_dates.get(fund[0], day))
-                        batch_latest.add(key)
-                        if kind == "turnover":
-                            db.execute(
-                                """INSERT INTO fund_portfolio_turnover (
-                                    fund_id, report_date, publish_date, purchases, sales,
-                                    net_purchases, holdings, holdings_bought, holdings_sold,
-                                    portfolio_value, turnover_pct, gross_turnover_pct
-                                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                                ON CONFLICT(fund_id, report_date) DO UPDATE SET
-                                    publish_date=excluded.publish_date, purchases=excluded.purchases,
-                                    sales=excluded.sales, net_purchases=excluded.net_purchases,
-                                    holdings=excluded.holdings, holdings_bought=excluded.holdings_bought,
-                                    holdings_sold=excluded.holdings_sold, portfolio_value=excluded.portfolio_value,
-                                    turnover_pct=excluded.turnover_pct, gross_turnover_pct=excluded.gross_turnover_pct""",
-                                (fund[0], day, row.get("publish_date"), row.get("purchases"),
-                                 row.get("sales"), row.get("net_purchases"), row.get("holdings"),
-                                 row.get("holdings_bought"), row.get("holdings_sold"),
-                                 row.get("portfolio_value"), row.get("turnover_pct"),
-                                 row.get("gross_turnover_pct")),
-                            )
-                        else:
-                            holding_key = _portfolio_holding_key(row)
-                            if not holding_key:
-                                unmatched += 1
-                                continue
-                            db.execute(
-                                """INSERT INTO fund_portfolio (
-                                    fund_id, report_date, publish_date, holding_key, holding,
-                                    holding_symbol, holding_investats_id, holding_group,
-                                    previous_quantity, purchased_quantity, purchase_cost,
-                                    sold_quantity, sale_proceeds, quantity, market_price,
-                                    cost, market_value, weight
-                                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                                ON CONFLICT(fund_id, report_date, holding_key) DO UPDATE SET
-                                    publish_date=excluded.publish_date, holding=excluded.holding,
-                                    holding_symbol=excluded.holding_symbol,
-                                    holding_investats_id=excluded.holding_investats_id,
-                                    holding_group=excluded.holding_group,
-                                    previous_quantity=excluded.previous_quantity,
-                                    purchased_quantity=excluded.purchased_quantity,
-                                    purchase_cost=excluded.purchase_cost,
-                                    sold_quantity=excluded.sold_quantity, sale_proceeds=excluded.sale_proceeds,
-                                    quantity=excluded.quantity, market_price=excluded.market_price,
-                                    cost=excluded.cost, market_value=excluded.market_value,
-                                    weight=excluded.weight""",
-                                (fund[0], day, row.get("publish_date"), holding_key, row.get("holding"),
-                                 row.get("holding_symbol"), row.get("holding_investats_id"),
-                                 row.get("holding_group"), row.get("previous_quantity"),
-                                 row.get("purchased_quantity"), row.get("purchase_cost"),
-                                 row.get("sold_quantity"), row.get("sale_proceeds"),
-                                 row.get("quantity"), row.get("market_price"), row.get("cost"),
-                                 row.get("market_value"), row.get("weight")),
-                            )
+                        holding_key = _portfolio_holding_key(row)
+                        if not holding_key:
+                            unmatched += 1
+                            continue
+                        db.execute(
+                            """INSERT INTO fund_portfolio (
+                                fund_id, report_date, publish_date, holding_key, holding,
+                                holding_symbol, holding_investats_id, holding_group,
+                                previous_quantity, purchased_quantity, purchase_cost,
+                                sold_quantity, sale_proceeds, quantity, market_price,
+                                cost, market_value, weight
+                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            ON CONFLICT(fund_id, report_date, holding_key) DO UPDATE SET
+                                publish_date=excluded.publish_date, holding=excluded.holding,
+                                holding_symbol=excluded.holding_symbol,
+                                holding_investats_id=excluded.holding_investats_id,
+                                holding_group=excluded.holding_group,
+                                previous_quantity=excluded.previous_quantity,
+                                purchased_quantity=excluded.purchased_quantity,
+                                purchase_cost=excluded.purchase_cost,
+                                sold_quantity=excluded.sold_quantity, sale_proceeds=excluded.sale_proceeds,
+                                quantity=excluded.quantity, market_price=excluded.market_price,
+                                cost=excluded.cost, market_value=excluded.market_value,
+                                weight=excluded.weight""",
+                            (fund[0], day, row.get("publish_date"), holding_key, row.get("holding"),
+                             row.get("holding_symbol"), row.get("holding_investats_id"),
+                             row.get("holding_group"), row.get("previous_quantity"),
+                             row.get("purchased_quantity"), row.get("purchase_cost"),
+                             row.get("sold_quantity"), row.get("sale_proceeds"),
+                             row.get("quantity"), row.get("market_price"), row.get("cost"),
+                             row.get("market_value"), row.get("weight")),
+                        )
                         saved += 1
                 received += len(rows)
                 pages += 1
-                batch_pages += 1
                 meta = payload.get("meta") or {}
-                has_more = bool(meta.get("has_more"))
-                if not has_more or (snapshot_mode and set(batch).issubset(batch_latest)):
+                if not meta.get("has_more"):
                     break
                 next_offset = meta.get("next_offset")
                 if not isinstance(next_offset, int) or next_offset <= offset:
                     raise ValueError("مقدار next_offset در پاسخ معتبر نیست.")
                 offset = next_offset
+
         status = "partial" if incomplete else "success"
         with connect() as db:
             if status == "success":
                 if snapshot_mode:
-                    table = "fund_portfolio" if kind == "portfolio" else "fund_portfolio_turnover"
                     for fund_id, latest_day in latest_dates.items():
-                        db.execute(f"DELETE FROM {table} WHERE fund_id=? AND report_date < ?",
-                                   (fund_id, latest_day))
+                        db.execute(
+                            "DELETE FROM fund_portfolio WHERE fund_id=? AND report_date < ?",
+                            (fund_id, latest_day),
+                        )
                 else:
                     db.execute(
                         """INSERT OR IGNORE INTO api_sync_coverage
                            (endpoint, start_date, end_date) VALUES (?, ?, ?)""",
                         (endpoint, start_date, end_date),
                     )
-            db.execute("UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP, status=?, rows_received=? WHERE id=?",
-                       (status, received, sync_id))
+            db.execute(
+                "UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP, status=?, rows_received=? WHERE id=?",
+                (status, received, sync_id),
+            )
         return {"endpoint": endpoint, "status": status, "rows": received,
                 "saved": saved, "unmatched": unmatched, "pages": pages}
     except Exception as exc:
         with connect() as db:
-            db.execute("UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP, status='failed', rows_received=?, error_message=? WHERE id=?",
-                       (received, str(exc)[:1000], sync_id))
+            db.execute(
+                "UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP, status='failed', rows_received=?, error_message=? WHERE id=?",
+                (received, str(exc)[:1000], sync_id),
+            )
         return {"endpoint": endpoint, "status": "failed", "error": str(exc)}
 
 
