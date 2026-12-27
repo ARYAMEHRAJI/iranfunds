@@ -231,6 +231,7 @@ def test_portfolio_turnover_stops_if_api_ignores_limit_one(tmp_path, monkeypatch
     result = sync.sync_fund_portfolio_data("turnover", page_size=5000)
 
     assert result["status"] == "partial"
-    assert "limit=1" in result["error"]
+    assert result["failed_funds"] == 1
+    assert "limit=1" in result["errors"][0]
     with database.connect() as db:
         assert db.execute("SELECT COUNT(*) FROM fund_portfolio_turnover").fetchone()[0] == 0
