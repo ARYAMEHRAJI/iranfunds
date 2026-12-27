@@ -146,6 +146,7 @@ def test_fund_history_uses_start_and_end_date_filters(tmp_path, monkeypatch):
     import iranfunds.database as database
 
     monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
+    database.initialize()
     captured = {}
 
     def fake_get_json(endpoint, params=None):
