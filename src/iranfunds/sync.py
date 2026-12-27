@@ -1,5 +1,6 @@
 """دریافت و ذخیره آخرین داده‌های موردنیاز صندوق‌ها از Investats."""
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from .api import get_json
 from .database import connect, initialize
@@ -888,10 +889,8 @@ def sync_fund_portfolio_data(kind, start_date=None, end_date=None, page_size=100
     endpoint = endpoints[kind]
     snapshot_mode = not start_date
 
-    # گردش پرتفوی فقط یک ردیف ماهانه برای هر صندوق دارد.
-    # بنابراین برای هر شناسه، یک درخواست مستقل با limit=1 می‌فرستیم.
-    # این کار مانع دریافت صفحات تاریخچه‌ای می‌شود که فیلتر چندشناسه‌ای
-    # در اجرای قبلی عملاً جلوی آن را نگرفته بود.
+    # هر صندوق فقط یک ردیف آخر لازم دارد. درخواست‌ها به‌صورت موازی و
+    # با سقف همزمانی کنترل‌شده اجرا می‌شوند تا صدها درخواست ترتیبی طول نکشد.
     if kind == "turnover":
         if not snapshot_mode:
             raise ValueError("دریافت تاریخچه گردش پرتفوی غیرفعال است؛ فقط آخرین گزارش مجاز است.")
@@ -914,77 +913,84 @@ def sync_fund_portfolio_data(kind, start_date=None, end_date=None, page_size=100
                 )
             return {"endpoint": endpoint, "status": "failed", "error": error}
 
+        def fetch_latest(fund_key):
+            params = {"investats_id": fund_key, "limit": 1, "offset": 0, "sort": "-date"}
+            return fund_key, get_json(endpoint, params=params)
+
         received = saved = unmatched = pages = 0
+        errors = []
         try:
-            for fund_key in ids:
-                params = {
-                    "investats_id": fund_key,
-                    "limit": 1,
-                    "offset": 0,
-                    "sort": "-date",
-                }
-                payload = get_json(endpoint, params=params)
-                if pause_seconds > 0:
-                    time.sleep(pause_seconds)
-                if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
-                    raise ValueError("ساختار پاسخ گردش پرتفوی معتبر نیست.")
+            # شش درخواست همزمان، برای سریع‌شدن دریافت بدون فشار بی‌رویه به API.
+            with ThreadPoolExecutor(max_workers=6) as pool:
+                futures = {pool.submit(fetch_latest, fund_key): fund_key for fund_key in ids}
+                for future in as_completed(futures):
+                    fund_key = futures[future]
+                    pages += 1
+                    try:
+                        _, payload = future.result()
+                        if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
+                            raise ValueError("ساختار پاسخ گردش پرتفوی معتبر نیست.")
+                        rows = payload["data"]
+                        if len(rows) > 1:
+                            raise ValueError(
+                                "API با وجود limit=1 بیش از یک ردیف برگرداند؛ تاریخچه ذخیره نشد."
+                            )
+                        if not rows:
+                            continue
 
-                rows = payload["data"]
-                pages += 1
-                if len(rows) > 1:
-                    raise ValueError(
-                        "API با وجود limit=1 بیش از یک ردیف برگرداند؛ برای جلوگیری از دریافت تاریخچه، همگام‌سازی متوقف شد."
-                    )
-                if not rows:
-                    continue
+                        row = rows[0]
+                        key, day = row.get("investats_id"), row.get("date")
+                        if key != fund_key or not day:
+                            unmatched += 1
+                            continue
 
-                row = rows[0]
-                key, day = row.get("investats_id"), row.get("date")
-                if key != fund_key or not day:
-                    unmatched += 1
-                    continue
+                        with connect() as db:
+                            fund = db.execute(
+                                "SELECT id FROM funds WHERE investats_id=?", (fund_key,)
+                            ).fetchone()
+                            if not fund:
+                                unmatched += 1
+                                continue
+                            db.execute(
+                                """INSERT INTO fund_portfolio_turnover (
+                                    fund_id, report_date, publish_date, purchases, sales,
+                                    net_purchases, holdings, holdings_bought, holdings_sold,
+                                    portfolio_value, turnover_pct, gross_turnover_pct
+                                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                ON CONFLICT(fund_id, report_date) DO UPDATE SET
+                                    publish_date=excluded.publish_date, purchases=excluded.purchases,
+                                    sales=excluded.sales, net_purchases=excluded.net_purchases,
+                                    holdings=excluded.holdings, holdings_bought=excluded.holdings_bought,
+                                    holdings_sold=excluded.holdings_sold, portfolio_value=excluded.portfolio_value,
+                                    turnover_pct=excluded.turnover_pct, gross_turnover_pct=excluded.gross_turnover_pct""",
+                                (fund[0], day, row.get("publish_date"), row.get("purchases"),
+                                 row.get("sales"), row.get("net_purchases"), row.get("holdings"),
+                                 row.get("holdings_bought"), row.get("holdings_sold"),
+                                 row.get("portfolio_value"), row.get("turnover_pct"),
+                                 row.get("gross_turnover_pct")),
+                            )
+                            db.execute(
+                                "DELETE FROM fund_portfolio_turnover WHERE fund_id=? AND report_date < ?",
+                                (fund[0], day),
+                            )
+                        received += 1
+                        saved += 1
+                    except Exception as exc:
+                        errors.append(f"{fund_key}: {str(exc)[:180]}")
 
-                with connect() as db:
-                    fund = db.execute(
-                        "SELECT id FROM funds WHERE investats_id=?", (fund_key,)
-                    ).fetchone()
-                    if not fund:
-                        unmatched += 1
-                        continue
-                    db.execute(
-                        """INSERT INTO fund_portfolio_turnover (
-                            fund_id, report_date, publish_date, purchases, sales,
-                            net_purchases, holdings, holdings_bought, holdings_sold,
-                            portfolio_value, turnover_pct, gross_turnover_pct
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                        ON CONFLICT(fund_id, report_date) DO UPDATE SET
-                            publish_date=excluded.publish_date, purchases=excluded.purchases,
-                            sales=excluded.sales, net_purchases=excluded.net_purchases,
-                            holdings=excluded.holdings, holdings_bought=excluded.holdings_bought,
-                            holdings_sold=excluded.holdings_sold, portfolio_value=excluded.portfolio_value,
-                            turnover_pct=excluded.turnover_pct, gross_turnover_pct=excluded.gross_turnover_pct""",
-                        (fund[0], day, row.get("publish_date"), row.get("purchases"),
-                         row.get("sales"), row.get("net_purchases"), row.get("holdings"),
-                         row.get("holdings_bought"), row.get("holdings_sold"),
-                         row.get("portfolio_value"), row.get("turnover_pct"),
-                         row.get("gross_turnover_pct")),
-                    )
-                    db.execute(
-                        "DELETE FROM fund_portfolio_turnover WHERE fund_id=? AND report_date < ?",
-                        (fund[0], day),
-                    )
-                received += 1
-                saved += 1
-
+            status = "partial" if errors else "success"
+            error_text = " | ".join(errors[:10]) if errors else None
             with connect() as db:
                 db.execute(
                     """UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP,
-                       status='success', rows_received=? WHERE id=?""",
-                    (received, sync_id),
+                       status=?, rows_received=?, error_message=? WHERE id=?""",
+                    (status, received, error_text, sync_id),
                 )
             return {
-                "endpoint": endpoint, "status": "success", "rows": received,
+                "endpoint": endpoint, "status": status, "rows": received,
                 "saved": saved, "unmatched": unmatched, "pages": pages,
+                "failed_funds": len(errors),
+                "errors": errors[:10],
             }
         except Exception as exc:
             with connect() as db:
