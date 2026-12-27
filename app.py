@@ -43,30 +43,22 @@ def load_funds():
            meta.initiation_date, meta.custodian, meta.guarantor, meta.auditor, meta.fund_type_id,
            live.updated_at AS live_updated_at,
            COALESCE(live.return_1d * 100, hist.return_1d) AS return_1d,
-           COALESCE(live.return_week, hist.return_week, hist.return_7d) AS return_week,
-           COALESCE(live.return_month, hist.return_month, hist.return_30d) AS return_month,
-           COALESCE(live.return_quarter, hist.return_quarter, hist.return_90d) AS return_quarter,
-           COALESCE(live.return_six_month, hist.return_six_month, hist.return_180d) AS return_six_month,
-           COALESCE(live.return_year, hist.return_year, hist.return_365d) AS return_year,
+           live.return_week AS return_week,
+           live.return_month AS return_month,
+           live.return_quarter AS return_quarter,
+           live.return_six_month AS return_six_month,
+           live.return_year AS return_year,
            risk.alpha_pct, risk.beta, sector.beta AS sector_beta,
            alloc.stock_pct, alloc.bond_pct, alloc.deposit_pct,
            alloc.cash_pct, alloc.other_pct, alloc.top5_pct,
-           aum.aum AS reported_aum, aum.net_fund_flow,
+           aum.aum AS reported_aum,
            bubble.bubble_pct AS price_bubble_pct,
            turnover.turnover_pct, turnover.gross_turnover_pct,
-           turnover.purchases, turnover.sales, turnover.net_purchases,
            portfolio.holding_count, portfolio.portfolio_weight,
-           flow.individual_cash_flow, flow.individual_buy_value,
-           flow.individual_sell_value,
            metal.total_bubble AS metal_total_bubble
     FROM funds f
     LEFT JOIN fund_metadata meta ON meta.fund_id = f.id
     LEFT JOIN asset_returns_live live ON live.asset_id = f.investats_id
-    LEFT JOIN (
-        SELECT r.* FROM asset_returns r
-        JOIN (SELECT asset_id, MAX(return_date) d FROM asset_returns GROUP BY asset_id) x
-        ON x.asset_id = r.asset_id AND x.d = r.return_date
-    ) hist ON hist.asset_id = f.investats_id
     LEFT JOIN fund_risk_metrics risk ON risk.fund_id = f.id
         AND risk.benchmark_type = 'market'
         AND risk.metric_date = (SELECT MAX(z.metric_date) FROM fund_risk_metrics z
@@ -83,7 +75,6 @@ def load_funds():
         AND bubble.bubble_date=(SELECT MAX(z.bubble_date) FROM fund_price_bubbles z WHERE z.fund_id=f.id)
     LEFT JOIN fund_portfolio_turnover turnover ON turnover.fund_id=f.id
         AND turnover.report_date=(SELECT MAX(z.report_date) FROM fund_portfolio_turnover z WHERE z.fund_id=f.id)
-    LEFT JOIN asset_cash_flows_live flow ON flow.asset_id=f.investats_id
     LEFT JOIN (
         SELECT p.fund_id, COUNT(*) holding_count, SUM(p.weight) portfolio_weight
         FROM fund_portfolio p
@@ -678,7 +669,6 @@ if menu == "معرفی سبد سرمایه‌گذاری":
                     hide_index=True, use_container_width=True
                 )
                 st.caption("امتیاز هر معیار به‌صورت نسبی در گروه همتای همان صندوق و با توجه به سبک و صنعت محاسبه شده است. به‌دلیل تفاوت گروه‌ها، مقایسه مستقیم امتیاز نهایی صندوق‌های طلا و سهامی به معنی مقایسه هم‌جنس نیست.")
-                st.caption("نوسان تاریخی و بیشترین افت فقط با حداقل ۶۰ روز معاملاتی محاسبه می‌شوند؛ اگر تاریخچه کوتاه‌تر باشد، این دو معیار در امتیاز نهایی وارد نمی‌شوند.")
                 with st.expander("راهنمای معیارها، وزن‌ها و روش امتیازدهی"):
                     st.markdown("""
                     **مقیاس همه معیارها از صفر تا ۱۰۰ است.** امتیازها در مقایسه با صندوق‌های هم‌سبک محاسبه می‌شوند، نه همه صندوق‌ها.
@@ -686,8 +676,6 @@ if menu == "معرفی سبد سرمایه‌گذاری":
                     | معیار | وزن پایه | روش محاسبه و تفسیر |
                     |---|---:|---|
                     | بازدهی چنددوره‌ای | ۲۵٪ | رتبه نسبی بازدهی در دوره‌های یک‌ساله، شش‌ماهه، سه‌ماهه و ماهانه با وزن‌های ۳۵، ۳۰، ۲۰ و ۱۵ درصد. بازدهی بالاتر امتیاز بیشتری می‌گیرد. |
-                    | نوسان تاریخی | ۱۵٪ | انحراف معیار بازدهی روزانه در تاریخچه موجود. نوسان کمتر امتیاز بیشتری می‌گیرد. حداقل ۶۰ روز معاملاتی لازم است. |
-                    | بیشترین افت | ۱۰٪ | بیشترین افت قیمت از قله قبلی در تاریخچه. افت کمتر و نزدیک‌تر به صفر بهتر است. حداقل ۶۰ روز معاملاتی لازم است. |
                     | آلفا | ۱۰٪ | بازده مازاد نسبت به معیار مبنا طبق داده منبع. مقدار بالاتر امتیاز بیشتری می‌گیرد. |
                     | تناسب بتا با ریسک | ۱۰٪ | فاصله بتای صندوق از هدف سطح ریسک. بتای هدف محافظه‌کار ۰٫۵، متوسط ۰٫۸، رشدگرا ۱ و ریسک‌پذیر ۱٫۲ است. |
                     | اندازه دارایی | ۱۰٪ | رتبه نسبی لگاریتم ارزش دارایی صندوق. اندازه بزرگ‌تر امتیاز بیشتری می‌گیرد، اما به‌تنهایی نشانه کیفیت نیست. |
@@ -695,7 +683,7 @@ if menu == "معرفی سبد سرمایه‌گذاری":
                     | حباب | ۵٪ | قدرمطلق حباب قیمت. حباب کمتر امتیاز بیشتری می‌گیرد. |
                     | تنوع پرتفوی | ۵٪ | درصد تمرکز در پنج دارایی بزرگ. تمرکز کمتر امتیاز بیشتری می‌گیرد. |
 
-                    **نحوه جمع شدن امتیازها:** امتیاز هر معیار در وزن مؤثر همان معیار ضرب می‌شود. سپس مجموع امتیازهای وزنی بر مجموع وزن معیارهایی که داده معتبر دارند تقسیم می‌شود. بنابراین اگر داده یک معیار موجود نباشد، وزن آن حذف و وزن معیارهای موجود متناسب می‌شود.
+                    **نحوه جمع شدن امتیازها:** امتیاز هر معیار در وزن مؤثر همان معیار ضرب می‌شود. سپس مجموع امتیازهای وزنی بر مجموع وزن معیارهایی که داده معتبر دارند تقسیم می‌شود. تاریخچه قیمت و بازدهی روزانه در این نسخه دریافت و امتیازدهی نمی‌شود.
 
                     **جدول بالا محاسبه هر صندوق را نشان می‌دهد:** «امتیاز وزنی خام» برابر امتیاز معیار ضربدر وزن مؤثر است. «سهم در امتیاز نهایی» برابر امتیاز وزنی خام تقسیم بر مجموع وزن‌های مؤثر است. جمع ستون سهم نهایی، امتیاز کل صندوق را می‌سازد.
 
@@ -840,18 +828,8 @@ elif menu == "مقایسه صندوق‌ها":
 
         with tab_flows:
             st.subheader("اندازه و جریان نقدینگی")
-            size = data[["symbol", "reported_aum", "net_fund_flow", "individual_cash_flow"]].melt(
-                id_vars="symbol", var_name="معیار", value_name="مقدار"
-            )
-            size["معیار"] = size["معیار"].map({
-                "reported_aum": "ارزش دارایی", "net_fund_flow": "جریان خالص صندوق",
-                "individual_cash_flow": "جریان پول حقیقی"
-            })
-            st.plotly_chart(
-                px.bar(size, x="symbol", y="مقدار", color="معیار", barmode="group",
-                       title="ارزش دارایی و جریان نقدینگی"),
-                use_container_width=True,
-            )
+            size = data[["symbol", "reported_aum"]].dropna().copy()
+            st.plotly_chart(px.bar(size, x="symbol", y="reported_aum", title="ارزش دارایی صندوق‌ها"), use_container_width=True)
 
             turnover = data[["symbol", "turnover_pct", "gross_turnover_pct"]].melt(
                 id_vars="symbol", var_name="معیار", value_name="درصد"
@@ -865,19 +843,6 @@ elif menu == "مقایسه صندوق‌ها":
                 use_container_width=True,
             )
 
-            trade_data = data[["symbol", "purchases", "sales", "net_purchases"]].melt(
-                id_vars="symbol", var_name="معیار", value_name="مبلغ"
-            )
-            trade_data["معیار"] = trade_data["معیار"].map({
-                "purchases": "خرید صندوق", "sales": "فروش صندوق",
-                "net_purchases": "خالص خرید صندوق"
-            })
-            st.plotly_chart(
-                px.bar(trade_data, x="symbol", y="مبلغ", color="معیار", barmode="group",
-                       title="خرید و فروش صندوق‌ها"),
-                use_container_width=True,
-            )
-
             assets = data[["symbol", "latest_aum", "reported_aum"]].melt(
                 id_vars="symbol", var_name="معیار", value_name="ارزش"
             )
@@ -887,20 +852,6 @@ elif menu == "مقایسه صندوق‌ها":
             st.plotly_chart(
                 px.bar(assets, x="symbol", y="ارزش", color="معیار", barmode="group",
                        title="مقایسه ارزش دارایی صندوق‌ها"),
-                use_container_width=True,
-            )
-
-            flows = data[["symbol", "individual_cash_flow", "individual_buy_value",
-                          "individual_sell_value"]].melt(
-                id_vars="symbol", var_name="معیار", value_name="مقدار"
-            )
-            flows["معیار"] = flows["معیار"].map({
-                "individual_cash_flow": "جریان خالص حقیقی",
-                "individual_buy_value": "خرید حقیقی", "individual_sell_value": "فروش حقیقی"
-            })
-            st.plotly_chart(
-                px.bar(flows, x="symbol", y="مقدار", color="معیار", barmode="group",
-                       title="جریان خرید و فروش حقیقی"),
                 use_container_width=True,
             )
 
@@ -939,8 +890,7 @@ elif menu == "مقایسه صندوق‌ها":
                 "بازدهی یک‌ساله (٪)": "return_year",
                 "آلفا (٪)": "alpha_pct", "بتا": "beta", "بتای صنعت": "sector_beta",
                 "حباب قیمتی (٪)": "price_bubble_pct", "ارزش دارایی": "reported_aum",
-                "جریان خالص صندوق": "net_fund_flow", "گردش پرتفوی (٪)": "turnover_pct",
-                "خالص خرید صندوق": "net_purchases", "جریان پول حقیقی": "individual_cash_flow",
+                "گردش پرتفوی (٪)": "turnover_pct",
                 "تمرکز پنج دارایی اول (٪)": "top5_pct",
                 "تعداد دارایی‌های پرتفوی": "holding_count",
             }
@@ -1137,8 +1087,7 @@ else:
             ("نوع صندوق در داده تکمیلی Investats", row["fund_type_id"]),
             ("مدیر", row["manager"]), ("تاریخ آغاز فعالیت", row["initiation_date"]),
             ("متولی", row["custodian"]), ("ضامن", row["guarantor"]),
-            ("حسابرس", row["auditor"]), ("جریان خالص صندوق", row["net_fund_flow"]),
-            ("جریان پول حقیقی", row["individual_cash_flow"]),
+            ("حسابرس", row["auditor"]),
             ("گردش پرتفوی ٪", row["turnover_pct"]),
             ("تعداد دارایی‌های پرتفوی", row["holding_count"]),
             ("تمرکز پنج دارایی اول ٪", row["top5_pct"]),
