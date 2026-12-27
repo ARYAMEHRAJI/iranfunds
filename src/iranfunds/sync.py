@@ -144,7 +144,7 @@ def _sync_endpoint(name, endpoint, page_size, max_pages, asset_types=None, pause
                 pages += 1
                 batch_pages += 1
                 has_more = bool(meta.get("has_more"))
-                if not has_more or (snapshot_mode and set(batch).issubset(batch_latest)):
+                if not has_more:
                     break
                 next_offset = meta.get("next_offset")
                 if not isinstance(next_offset, int) or next_offset <= offset:
