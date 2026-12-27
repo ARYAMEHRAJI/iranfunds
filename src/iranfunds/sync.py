@@ -1,4 +1,4 @@
-"""دریافت محدود اطلاعات پایه و تاریخی Investats و ذخیره آن در SQLite."""
+"""دریافت و ذخیره آخرین داده‌های موردنیاز صندوق‌ها از Investats."""
 import time
 
 from .api import get_json
@@ -199,7 +199,7 @@ def sync_reference_data(page_size=100, max_pages=1, asset_types=None, pause_seco
     return results
 
 
-# دریافت تاریخچه AUM و بازدهی صندوق‌ها با بازه و تعداد صفحه محدود
+# دریافت آخرین گزارش AUM هر صندوق
 def sync_fund_history(kind, start_date=None, end_date=None, page_size=100, max_pages=1, pause_seconds=0):
     """آخرین گزارش AUM هر صندوق را بدون دریافت تاریخچه ذخیره می‌کند."""
     from datetime import date
@@ -598,7 +598,6 @@ def sync_fund_metrics(kind, start_date=None, end_date=None, page_size=100, max_p
             "SELECT id, investats_id FROM funds ORDER BY investats_id"
         ).fetchall()
         fund_map = {row[1]: row[0] for row in fund_rows}
-        fund_ids = set(fund_map.values())
         sync_id = db.execute(
             "INSERT INTO api_sync_log (endpoint, status) VALUES (?, 'running')",
             (endpoint,),
@@ -613,8 +612,7 @@ def sync_fund_metrics(kind, start_date=None, end_date=None, page_size=100, max_p
         return {"endpoint": endpoint, "status": "failed",
                 "error": "فهرست صندوق‌ها خالی است."}
 
-    # مسیر ترکیب دارایی‌ها باید فقط برای شناسه‌های صندوق‌های خودمان درخواست شود.
-    # این فیلتر مانع دریافت رکوردهای سایر دارایی‌ها و صندوق‌های خارج از فهرست می‌شود.
+    # همه شاخص‌ها فقط برای شناسه صندوق‌های خودمان و به‌صورت دسته‌های کوچک دریافت می‌شوند.
     batches = [
         list(fund_map.keys())[i:i + 50]
         for i in range(0, len(fund_map), 50)
