@@ -755,6 +755,152 @@ def _portfolio_holding_key(row):
     )
 
 
+
+def _sync_latest_portfolio_snapshot(endpoint, page_size=5000):
+    """برای هر صندوق فقط اقلام آخرین تاریخ گزارش پرتفوی را دریافت می‌کند."""
+    initialize()
+    with connect() as db:
+        ids = [r[0] for r in db.execute(
+            "SELECT investats_id FROM funds ORDER BY investats_id"
+        ).fetchall()]
+        sync_id = db.execute(
+            "INSERT INTO api_sync_log (endpoint, status) VALUES (?, 'running')",
+            (endpoint,),
+        ).lastrowid
+    if not ids:
+        error = "فهرست صندوق‌ها خالی است."
+        with connect() as db:
+            db.execute("UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP, status='failed', error_message=? WHERE id=?", (error, sync_id))
+        return {"endpoint": endpoint, "status": "failed", "error": error}
+
+    pace_lock = threading.Lock()
+    next_request_at = [0.0]
+    def paced_get(params):
+        with pace_lock:
+            wait = next_request_at[0] - time.monotonic()
+            if wait > 0:
+                time.sleep(wait)
+            next_request_at[0] = time.monotonic() + SNAPSHOT_MIN_INTERVAL
+        return get_json(endpoint, params=params)
+
+    def probe(fund_key):
+        payload = paced_get({"investats_id": fund_key, "limit": 1, "offset": 0, "sort": "-date"})
+        if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
+            raise ValueError("ساختار پاسخ پرتفوی معتبر نیست.")
+        rows = payload["data"]
+        if len(rows) > 1:
+            raise ValueError("API با وجود limit=1 بیش از یک ردیف برگرداند.")
+        if not rows:
+            return fund_key, None
+        row = rows[0]
+        if str(row.get("investats_id")) != str(fund_key):
+            raise ValueError(f"شناسه پاسخ ({row.get('investats_id')!r}) با شناسه درخواستی یکسان نیست.")
+        if not row.get("date"):
+            raise ValueError("تاریخ گزارش پرتفوی وجود ندارد.")
+        return fund_key, row["date"]
+
+    latest, errors = {}, []
+    with ThreadPoolExecutor(max_workers=min(SNAPSHOT_MAX_WORKERS, len(ids))) as pool:
+        futures = {pool.submit(probe, key): key for key in ids}
+        for future in as_completed(futures):
+            key = futures[future]
+            try:
+                fund_key, day = future.result()
+                if day:
+                    latest[fund_key] = day
+            except Exception as exc:
+                errors.append(f"{key}: {str(exc)[:220]}")
+
+    def fetch_holdings(fund_key, day):
+        rows_all, offset, page_count = [], 0, 0
+        while True:
+            payload = paced_get({
+                "investats_id": fund_key, "start_date": day, "end_date": day,
+                "limit": page_size, "offset": offset, "sort": "-date",
+            })
+            if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
+                raise ValueError("ساختار پاسخ اقلام پرتفوی معتبر نیست.")
+            rows = payload["data"]
+            for row in rows:
+                if str(row.get("investats_id")) != str(fund_key):
+                    raise ValueError(f"شناسه پاسخ ({row.get('investats_id')!r}) با شناسه درخواستی یکسان نیست.")
+                if row.get("date") != day:
+                    raise ValueError("API فیلتر تاریخ آخرین گزارش را رعایت نکرد.")
+            rows_all.extend(rows)
+            page_count += 1
+            meta = payload.get("meta") or {}
+            if not meta.get("has_more"):
+                break
+            next_offset = meta.get("next_offset")
+            if not isinstance(next_offset, int) or next_offset <= offset:
+                raise ValueError("صفحه‌بندی اقلام پرتفوی معتبر نیست.")
+            offset = next_offset
+        return fund_key, day, rows_all, page_count
+
+    successful, received, pages = {}, 0, 0
+    with ThreadPoolExecutor(max_workers=min(SNAPSHOT_MAX_WORKERS, max(1, len(latest)))) as pool:
+        futures = {pool.submit(fetch_holdings, key, day): key for key, day in latest.items()}
+        for future in as_completed(futures):
+            key = futures[future]
+            try:
+                fund_key, day, rows, page_count = future.result()
+                successful[fund_key] = (day, rows)
+                received += len(rows)
+                pages += page_count
+            except Exception as exc:
+                errors.append(f"{key}: {str(exc)[:220]}")
+
+    saved = unmatched = 0
+    with connect() as db:
+        for fund_key, (day, rows) in successful.items():
+            fund = db.execute("SELECT id FROM funds WHERE investats_id=?", (fund_key,)).fetchone()
+            if not fund:
+                unmatched += 1
+                continue
+            fund_id = fund[0]
+            for row in rows:
+                holding_key = _portfolio_holding_key(row)
+                if not holding_key:
+                    unmatched += 1
+                    continue
+                db.execute(
+                    """INSERT INTO fund_portfolio (
+                        fund_id, report_date, publish_date, holding_key, holding,
+                        holding_symbol, holding_investats_id, holding_group,
+                        previous_quantity, purchased_quantity, purchase_cost,
+                        sold_quantity, sale_proceeds, quantity, market_price,
+                        cost, market_value, weight
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(fund_id, report_date, holding_key) DO UPDATE SET
+                        publish_date=excluded.publish_date, holding=excluded.holding,
+                        holding_symbol=excluded.holding_symbol,
+                        holding_investats_id=excluded.holding_investats_id,
+                        holding_group=excluded.holding_group,
+                        previous_quantity=excluded.previous_quantity,
+                        purchased_quantity=excluded.purchased_quantity,
+                        purchase_cost=excluded.purchase_cost,
+                        sold_quantity=excluded.sold_quantity, sale_proceeds=excluded.sale_proceeds,
+                        quantity=excluded.quantity, market_price=excluded.market_price,
+                        cost=excluded.cost, market_value=excluded.market_value,
+                        weight=excluded.weight""",
+                    (fund_id, day, row.get("publish_date"), holding_key, row.get("holding"),
+                     row.get("holding_symbol"), row.get("holding_investats_id"), row.get("holding_group"),
+                     row.get("previous_quantity"), row.get("purchased_quantity"), row.get("purchase_cost"),
+                     row.get("sold_quantity"), row.get("sale_proceeds"), row.get("quantity"),
+                     row.get("market_price"), row.get("cost"), row.get("market_value"), row.get("weight")),
+                )
+                saved += 1
+            db.execute("DELETE FROM fund_portfolio WHERE fund_id=? AND report_date < ?", (fund_id, day))
+        status = "partial" if errors else "success"
+        db.execute(
+            "UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP, status=?, rows_received=?, error_message=? WHERE id=?",
+            (status, received, "\n".join(errors)[:1000] or None, sync_id),
+        )
+    return {"endpoint": endpoint, "status": status, "funds_with_latest_date": len(latest),
+            "funds_saved": len(successful), "rows": received, "saved": saved,
+            "pages": pages, "unmatched": unmatched, "failed_funds": len(errors), "errors": errors[:10]}
+
+
 def sync_fund_portfolio_data(kind, start_date=None, end_date=None, page_size=100, max_pages=1, pause_seconds=0):
     """آخرین گزارش پرتفوی یا آخرین خلاصه گردش هر صندوق را ذخیره می‌کند."""
     from datetime import date
@@ -777,6 +923,13 @@ def sync_fund_portfolio_data(kind, start_date=None, end_date=None, page_size=100
 
     endpoint = endpoints[kind]
     snapshot_mode = not start_date
+    if kind == "portfolio":
+        if not snapshot_mode:
+            raise ValueError("دریافت تاریخچه پرتفوی غیرفعال است؛ فقط آخرین گزارش مجاز است.")
+        if not 1 <= page_size <= 5000:
+            raise ValueError("اندازه صفحه نامعتبر است.")
+        return _sync_latest_portfolio_snapshot(endpoint, page_size)
+
 
     # هر صندوق فقط یک ردیف آخر لازم دارد. درخواست‌ها به‌صورت موازی و
     # با سقف همزمانی کنترل‌شده اجرا می‌شوند تا صدها درخواست ترتیبی طول نکشد.
