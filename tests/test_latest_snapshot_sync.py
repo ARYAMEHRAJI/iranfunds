@@ -146,3 +146,42 @@ def test_portfolio_rejects_historical_date_ranges():
         sync.sync_fund_portfolio_data(
             "portfolio", start_date="2026-01-01", end_date="2026-12-01"
         )
+
+
+def test_asset_allocation_uses_known_returned_id_not_requested_id(tmp_path, monkeypatch):
+    database = _prepare_db(tmp_path, monkeypatch)
+
+    def fake(endpoint, params=None):
+        requested = params["investats_id"][0]
+        # API برای درخواست صندوق دوم، شناسه معتبر صندوق اول را برمی‌گرداند.
+        returned = "fund:1" if requested == "fund:2" else requested
+        return _latest_response(returned)
+
+    monkeypatch.setattr(sync, "get_json", fake)
+    result = sync.sync_fund_metrics("asset_allocation", page_size=5000)
+
+    assert result["status"] == "success"
+    assert result["saved"] == 1
+    assert result["redirected_responses"] == 1
+    with database.connect() as db:
+        rows = db.execute(
+            "SELECT f.investats_id FROM fund_asset_allocations a "
+            "JOIN funds f ON f.id=a.fund_id"
+        ).fetchall()
+        assert [row[0] for row in rows] == ["fund:1"]
+
+
+def test_asset_allocation_rejects_unknown_returned_id(tmp_path, monkeypatch):
+    database = _prepare_db(tmp_path, monkeypatch)
+
+    def fake(endpoint, params=None):
+        return _latest_response("fund:not-in-database")
+
+    monkeypatch.setattr(sync, "get_json", fake)
+    result = sync.sync_fund_metrics("asset_allocation", page_size=5000)
+
+    assert result["status"] == "partial"
+    assert result["saved"] == 0
+    assert result["failed_funds"] == 2
+    with database.connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM fund_asset_allocations").fetchone()[0] == 0
