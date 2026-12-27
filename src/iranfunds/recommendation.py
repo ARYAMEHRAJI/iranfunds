@@ -163,10 +163,10 @@ def make_portfolio(scored, targets, min_coverage=35, min_score=50, max_funds=5, 
     eligible = eligible[~eligible["سبک صندوق"].isin(blocked_styles)].copy()
     eligible = eligible[~eligible["نوع دارایی"].isin(excluded)].copy()
     mixed = eligible["نوع دارایی"].eq("مختلط")
-    mixed_data = pd.to_numeric(eligible.get("stock_pct"), errors="coerce").notna() & (
-        pd.to_numeric(eligible.get("bond_pct"), errors="coerce").notna()
-        | pd.to_numeric(eligible.get("deposit_pct"), errors="coerce").notna()
-    )
+    stock_data = pd.to_numeric(eligible["stock_pct"], errors="coerce") if "stock_pct" in eligible else pd.Series(index=eligible.index, dtype=float)
+    bond_data = pd.to_numeric(eligible["bond_pct"], errors="coerce") if "bond_pct" in eligible else pd.Series(index=eligible.index, dtype=float)
+    deposit_data = pd.to_numeric(eligible["deposit_pct"], errors="coerce") if "deposit_pct" in eligible else pd.Series(index=eligible.index, dtype=float)
+    mixed_data = stock_data.notna() & (bond_data.notna() | deposit_data.notna())
     eligible = eligible[~mixed | mixed_data].copy()
     if exclude_sector or conservative:
         eligible = eligible[eligible["سبک صندوق"] != "بخشی"].copy()
@@ -303,10 +303,10 @@ def exclusion_report(scored, portfolio, targets, min_coverage=35, min_score=50, 
         eligible["سبک صندوق"] = eligible.apply(fund_strategy, axis=1)
     eligible = eligible[~eligible["نوع دارایی"].isin(["نامشخص", "خصوصی", "پروژه‌ای", "بازارگردانی", "املاک و مستغلات", "جسورانه", "صندوق در صندوق", "تضمین اصل سرمایه", "سایر کالایی", "بازنشستگی"])].copy()
     mixed = eligible["نوع دارایی"].eq("مختلط")
-    mixed_data = pd.to_numeric(eligible.get("stock_pct"), errors="coerce").notna() & (
-        pd.to_numeric(eligible.get("bond_pct"), errors="coerce").notna()
-        | pd.to_numeric(eligible.get("deposit_pct"), errors="coerce").notna()
-    )
+    stock_data = pd.to_numeric(eligible["stock_pct"], errors="coerce") if "stock_pct" in eligible else pd.Series(index=eligible.index, dtype=float)
+    bond_data = pd.to_numeric(eligible["bond_pct"], errors="coerce") if "bond_pct" in eligible else pd.Series(index=eligible.index, dtype=float)
+    deposit_data = pd.to_numeric(eligible["deposit_pct"], errors="coerce") if "deposit_pct" in eligible else pd.Series(index=eligible.index, dtype=float)
+    mixed_data = stock_data.notna() & (bond_data.notna() | deposit_data.notna())
     eligible = eligible[~mixed | mixed_data].copy()
     eligible = eligible[~eligible["سبک صندوق"].isin(["خصوصی", "پروژه‌ای", "بازارگردانی", "املاک و مستغلات", "جسورانه", "صندوق در صندوق", "تضمین اصل سرمایه", "سایر کالایی", "بازنشستگی"])].copy()
     if exclude_sector or conservative:
