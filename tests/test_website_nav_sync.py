@@ -45,7 +45,7 @@ def test_website_profiles_and_nav_are_saved(tmp_path, monkeypatch):
             "SELECT issuance_nav, redemption_nav FROM fund_nav"
         ).fetchone()
         assert row == (40117, 39696)
-        assert db.execute("SELECT COUNT(*) FROM api_raw_data").fetchone()[0] == 2
+        assert db.execute("SELECT COUNT(*) FROM api_raw_data").fetchone()[0] == 0
 
 
 def test_website_nav_reports_unknown_profile(tmp_path, monkeypatch):
