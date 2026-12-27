@@ -24,6 +24,8 @@ def compact_database():
 
     db = sqlite3.connect(path)
     db.execute("PRAGMA foreign_keys = ON")
+    # حذف کامل جدول قدیمی ارزش معاملات از دیتابیس‌های قبلی.
+    db.execute("DROP TABLE IF EXISTS asset_ohlcv")
 
     # این داده‌ها دیگر جزو نیاز پروژه نیستند و هیچ درخواست تازه‌ای هم برایشان نمی‌رود.
     for table in (
@@ -54,8 +56,6 @@ def compact_database():
            WHERE bubble_date < (SELECT MAX(x.bubble_date) FROM fund_metal_bubbles x
                                 WHERE x.fund_id=fund_metal_bubbles.fund_id
                                   AND x.metal_type=fund_metal_bubbles.metal_type)""",
-        """DELETE FROM asset_ohlcv
-           WHERE candle_date < date('now', '-30 days')""",
     )
     for statement in statements:
         db.execute(statement)
@@ -69,7 +69,7 @@ def compact_database():
         "funds", "fund_categories", "fund_metadata", "fund_aum",
         "fund_risk_metrics", "fund_asset_allocations",
         "fund_portfolio_turnover", "fund_price_bubbles",
-        "fund_metal_bubbles", "asset_returns_live", "asset_ohlcv",
+        "fund_metal_bubbles", "asset_returns_live",
     ):
         counts[table] = db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
     db.close()
