@@ -1,6 +1,6 @@
 import pandas as pd
 
-from iranfunds.recommendation import classify_fund, fund_strategy, fund_peer_group, exclusion_report, make_portfolio, score_breakdown
+from iranfunds.recommendation import classify_fund, fund_strategy, fund_peer_group, exclusion_report, make_portfolio, score_breakdown, portfolio_targets
 
 
 def sample_funds():
@@ -146,8 +146,6 @@ def test_special_fund_categories_are_classified_without_guessing():
 
 
 def test_risk_basket_targets_match_approved_allocations():
-    from app import portfolio_targets
-
     expected = {
         "محافظه‌کار": {"درآمد ثابت": 35, "طلا": 40, "سهامی": 15, "مختلط": 5, "شاخصی": 5},
         "متوسط": {"درآمد ثابت": 25, "طلا": 35, "سهامی": 25, "مختلط": 5, "بخشی": 5, "شاخصی": 5},
