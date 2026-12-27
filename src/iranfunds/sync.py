@@ -247,11 +247,14 @@ def sync_fund_history(kind, start_date=None, end_date=None, page_size=100, max_p
             batch_latest = set()
             while True:
                 params = {
-                    "limit": page_size, "offset": offset,
-                    "sort": "-date", "investats_id": batch,
+                    "limit": page_size,
+                    "offset": offset,
+                    "sort": "-date",
+                    "investats_id": batch,
                 }
                 if start_date:
                     params.update({"start_date": start_date, "end_date": end_date})
+
                 payload = get_json(endpoint, params=params)
                 if pause_seconds > 0:
                     time.sleep(pause_seconds)
