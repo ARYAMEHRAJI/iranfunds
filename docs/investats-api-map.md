@@ -28,13 +28,12 @@
 - `GET /api/v2/funds/portfolio` ← `fund_portfolio`
 - `GET /api/v2/funds/portfolio-turnover` ← `fund_portfolio_turnover`
 
-### حباب، جریان نقدینگی و معاملات
+### حباب و جریان نقدینگی
 - `GET /api/v2/funds/price-bubble` و مسیر زنده ← `fund_price_bubbles`
 - `GET /api/v2/funds/gold-bubble` و مسیر زنده ← `fund_metal_bubbles` با نوع طلا
 - `GET /api/v2/funds/silver-bubble` و مسیر زنده ← `fund_metal_bubbles` با نوع نقره
 - `GET /api/v2/cash-flow/assets` ← `asset_cash_flows`
 - `GET /api/v2/cash-flow/assets/live` ← `asset_cash_flows_live`
-- `GET /api/v2/ohlcv` و مسیر زنده ← `asset_ohlcv`
 
 ## قواعد شناسایی و کیفیت
 - برای اتصال دارایی‌ها از `investats_id` استفاده می‌شود.
