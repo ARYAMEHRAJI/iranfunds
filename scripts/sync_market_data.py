@@ -1,4 +1,4 @@
-"""دریافت حباب، ارزش معاملات و جریان نقدینگی زنده."""
+"""دریافت حباب و جریان نقدینگی زنده."""
 import argparse
 import json
 import sys
@@ -12,7 +12,7 @@ def main():
     parser = argparse.ArgumentParser(description="همگام‌سازی داده‌های بازار صندوق‌ها")
     parser.add_argument("--kind", choices=[
         "price_bubble", "price_bubble_live", "gold_bubble", "gold_bubble_live",
-        "silver_bubble", "silver_bubble_live", "ohlcv", "ohlcv_live", "cash_flow_live"
+        "silver_bubble", "silver_bubble_live", "cash_flow_live"
     ], required=True)
     parser.add_argument("--start-date")
     parser.add_argument("--end-date")
