@@ -860,6 +860,7 @@ def _sync_latest_portfolio_snapshot(endpoint, page_size=5000):
                 unmatched += 1
                 continue
             fund_id = fund[0]
+            saved_for_fund = 0
             for row in rows:
                 holding_key = _portfolio_holding_key(row)
                 if not holding_key:
@@ -892,7 +893,9 @@ def _sync_latest_portfolio_snapshot(endpoint, page_size=5000):
                      row.get("market_price"), row.get("cost"), row.get("market_value"), row.get("weight")),
                 )
                 saved += 1
-            db.execute("DELETE FROM fund_portfolio WHERE fund_id=? AND report_date < ?", (fund_id, day))
+                saved_for_fund += 1
+            if saved_for_fund:
+                db.execute("DELETE FROM fund_portfolio WHERE fund_id=? AND report_date < ?", (fund_id, day))
         status = "partial" if errors else "success"
         db.execute(
             "UPDATE api_sync_log SET finished_at=CURRENT_TIMESTAMP, status=?, rows_received=?, error_message=? WHERE id=?",
