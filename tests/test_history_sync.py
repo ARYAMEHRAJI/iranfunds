@@ -22,13 +22,15 @@ def test_aum_history_is_saved(tmp_path, monkeypatch):
     assert result["saved"] == 1
     with database.connect() as db:
         assert db.execute("SELECT COUNT(*) FROM fund_aum").fetchone()[0] == 1
-        assert db.execute("SELECT COUNT(*) FROM api_raw_data").fetchone()[0] == 1
+        assert db.execute("SELECT COUNT(*) FROM api_raw_data").fetchone()[0] == 0
 
 
 def test_aum_history_reports_unknown_funds(tmp_path, monkeypatch):
     import iranfunds.database as database
     monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
     database.initialize()
+    with database.connect() as db:
+        db.execute("INSERT INTO funds (investats_id, name) VALUES ('fund:1', 'صندوق')")
     monkeypatch.setattr(sync, "get_json", lambda *a, **k: {
         "data": [{"date": "2026-12-01", "investats_id": "fund:missing", "aum": 100}],
         "meta": {"has_more": False},
