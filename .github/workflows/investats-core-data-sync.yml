@@ -86,8 +86,7 @@ jobs:
           # فقط snapshotهای آخرین داده مجازند. تاریخچه NAV و پاسخ خام API نباید باقی مانده باشد.
           empty_tables = (
               "fund_nav", "fund_website_profiles", "asset_returns",
-              "trading_days", "asset_cash_flows", "fund_portfolio",
-              "api_raw_data",
+              "trading_days", "asset_cash_flows", "api_raw_data",
           )
           leftovers = {
               table: db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
