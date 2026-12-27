@@ -50,7 +50,7 @@ def test_cash_flow_is_saved_and_updated(tmp_path, monkeypatch):
         ).fetchone()
         assert row == (100, 12.5)
         assert db.execute("SELECT COUNT(*) FROM asset_cash_flows").fetchone()[0] == 1
-        assert db.execute("SELECT COUNT(*) FROM api_raw_data").fetchone()[0] == 1
+        assert db.execute("SELECT COUNT(*) FROM api_raw_data").fetchone()[0] == 0
 
 
 def test_flow_sync_requires_existing_asset_mapping(tmp_path, monkeypatch):
