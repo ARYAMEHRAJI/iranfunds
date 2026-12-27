@@ -5,8 +5,6 @@ import pandas as pd
 
 CRITERIA = [
     ("بازدهی چنددوره‌ای", "امتیاز بازدهی", 25),
-    ("نوسان تاریخی", "امتیاز نوسان", 15),
-    ("بیشترین افت", "امتیاز افت", 10),
     ("آلفا", "امتیاز آلفا", 10),
     ("تناسب بتا با ریسک", "امتیاز بتا", 10),
     ("اندازه دارایی", "امتیاز اندازه دارایی", 10),
@@ -244,7 +242,8 @@ def score_breakdown(scored, fund_id):
 
     row = selected.iloc[0]
     coverage = pd.to_numeric(row.get("پوشش داده ٪"), errors="coerce")
-    if pd.isna(coverage) or coverage <= 0:
+    total_weight = pd.to_numeric(row.get("مجموع وزن مؤثر", coverage * 0.75), errors="coerce")
+    if pd.isna(coverage) or coverage <= 0 or pd.isna(total_weight) or total_weight <= 0:
         return pd.DataFrame()
 
     rows = []
@@ -263,9 +262,9 @@ def score_breakdown(scored, fund_id):
             "امتیاز معیار از ۱۰۰": float(value),
             "وزن پایه ٪": float(weight),
             "وزن مؤثر خام ٪": float(effective_weight),
-            "وزن معیار ٪": float(effective_weight) / float(coverage) * 100,
+            "وزن معیار ٪": float(effective_weight) / float(total_weight) * 100,
             "امتیاز وزنی خام": weighted_points,
-            "سهم در امتیاز نهایی": weighted_points / (float(coverage) / 100),
+            "سهم در امتیاز نهایی": weighted_points / (float(total_weight) / 100),
         })
     return pd.DataFrame(rows)
 
