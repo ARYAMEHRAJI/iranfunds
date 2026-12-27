@@ -228,20 +228,25 @@ def sync_fund_history(kind, start_date=None, end_date=None, page_size=100, max_p
             if previous:
                 return {"endpoint": endpoint, "status": "skipped",
                         "reason": "این بازه قبلاً کامل دریافت شده است."}
-        fund_ids = {row[0] for row in db.execute("SELECT id FROM funds").fetchall()}
+        fund_ids = [row[0] for row in db.execute(
+            "SELECT investats_id FROM funds ORDER BY investats_id"
+        ).fetchall()]
         sync_id = db.execute(
             "INSERT INTO api_sync_log (endpoint, status) VALUES (?, 'running')",
             (endpoint,),
         ).lastrowid
     received = saved = unmatched = pages = 0
-    has_more = False
     latest_dates = {}
     try:
-        offset = 0
-        while True:
-            params = {"limit": page_size, "offset": offset, "sort": "-date"}
-            if start_date:
-                params.update({"start_date": start_date, "end_date": end_date})
+        batches = [fund_ids[i:i + 50] for i in range(0, len(fund_ids), 50)]
+        for batch in batches:
+            offset = 0
+            batch_latest = set()
+            while True:
+                params = {"limit": page_size, "offset": offset, "sort": "-date",
+                          "investats_id": batch}
+                if start_date:
+                    params.update({"start_date": start_date, "end_date": end_date})
             payload = get_json(endpoint, params=params)
             if pause_seconds > 0:
                 time.sleep(pause_seconds)
@@ -256,6 +261,7 @@ def sync_fund_history(kind, start_date=None, end_date=None, page_size=100, max_p
                         unmatched += 1
                         continue
                     latest_dates[fund[0]] = max(day, latest_dates.get(fund[0], day))
+                    batch_latest.add(row.get("investats_id"))
                     values = [fund[0], day] + [row.get(x.strip()) for x in fields.split(",")]
                     marks = ", ".join("?" for _ in values)
                     updates = ", ".join(f"{x.strip()}=excluded.{x.strip()}" for x in fields.split(","))
@@ -267,13 +273,13 @@ def sync_fund_history(kind, start_date=None, end_date=None, page_size=100, max_p
             received += len(rows)
             pages += 1
             meta = payload.get("meta") or {}
-            has_more = bool(meta.get("has_more"))
-            if not has_more or (snapshot_mode and len(latest_dates) >= len(fund_ids)):
-                break
-            next_offset = meta.get("next_offset")
-            if not isinstance(next_offset, int) or next_offset <= offset:
-                raise ValueError("مقدار next_offset در پاسخ معتبر نیست.")
-            offset = next_offset
+                has_more = bool(meta.get("has_more"))
+                if not has_more or (snapshot_mode and set(batch).issubset(batch_latest)):
+                    break
+                next_offset = meta.get("next_offset")
+                if not isinstance(next_offset, int) or next_offset <= offset:
+                    raise ValueError("مقدار next_offset در پاسخ معتبر نیست.")
+                offset = next_offset
         status = "success"
         with connect() as db:
             if status == "success":
@@ -567,10 +573,10 @@ def sync_fund_metrics(kind, start_date=None, end_date=None, page_size=100, max_p
 
     # مسیر ترکیب دارایی‌ها باید فقط برای شناسه‌های صندوق‌های خودمان درخواست شود.
     # این فیلتر مانع دریافت رکوردهای سایر دارایی‌ها و صندوق‌های خارج از فهرست می‌شود.
-    batches = (
-        [list(fund_map.keys())[i:i + 50] for i in range(0, len(fund_map), 50)]
-        if kind == "asset_allocation" else [None]
-    )
+    batches = [
+        list(fund_map.keys())[i:i + 50]
+        for i in range(0, len(fund_map), 50)
+    ]
 
     received = saved = ignored = pages = 0
     incomplete = False
@@ -657,8 +663,7 @@ def sync_fund_metrics(kind, start_date=None, end_date=None, page_size=100, max_p
                 batch_pages += 1
                 meta = payload.get("meta") or {}
                 has_more = bool(meta.get("has_more"))
-                expected_ids = set(batch) if batch is not None else set(fund_map.keys())
-                if not has_more or (snapshot_mode and expected_ids.issubset(batch_latest)):
+                if not has_more or (snapshot_mode and set(batch).issubset(batch_latest)):
                     break
                 next_offset = meta.get("next_offset")
                 if not isinstance(next_offset, int) or next_offset <= offset:
