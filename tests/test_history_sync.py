@@ -46,6 +46,8 @@ def test_aum_completed_range_is_not_requested_twice(tmp_path, monkeypatch):
     import iranfunds.database as database
     monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
     database.initialize()
+    with database.connect() as db:
+        db.execute("INSERT INTO funds (investats_id, name) VALUES ('fund:1', 'صندوق')")
     calls = []
 
     def fake_get_json(endpoint, params=None):
@@ -66,6 +68,8 @@ def test_aum_range_follows_all_pages_and_marks_complete(tmp_path, monkeypatch):
     import iranfunds.database as database
     monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
     database.initialize()
+    with database.connect() as db:
+        db.execute("INSERT INTO funds (investats_id, name) VALUES ('fund:1', 'صندوق')")
     calls = []
 
     def fake_get_json(endpoint, params=None):
