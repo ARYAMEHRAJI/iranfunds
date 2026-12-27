@@ -1,5 +1,6 @@
 """دریافت و ذخیره آخرین داده‌های موردنیاز صندوق‌ها از Investats."""
 import time
+import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from .api import get_json
@@ -913,7 +914,17 @@ def sync_fund_portfolio_data(kind, start_date=None, end_date=None, page_size=100
                 )
             return {"endpoint": endpoint, "status": "failed", "error": error}
 
+        pace_lock = threading.Lock()
+        next_request_at = [0.0]
+
         def fetch_latest(fund_key):
+            # نرخ درخواست را زیر سقف اعلام‌شده API نگه می‌داریم.
+            with pace_lock:
+                now = time.monotonic()
+                wait = max(0.0, next_request_at[0] - now)
+                if wait:
+                    time.sleep(wait)
+                next_request_at[0] = max(now, next_request_at[0]) + 0.12
             params = {"investats_id": fund_key, "limit": 1, "offset": 0, "sort": "-date"}
             return fund_key, get_json(endpoint, params=params)
 
