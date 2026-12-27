@@ -78,6 +78,24 @@ jobs:
           if counts["fund_categories"] < 10 or counts["funds"] < 300 or counts["assets"] < 300:
               raise SystemExit("اطلاعات پایه کافی نیست. دیتابیس منتشر نمی‌شود.")
 
+          # فقط snapshotهای آخرین داده مجازند. تاریخچه NAV و پاسخ خام API نباید باقی مانده باشد.
+          empty_tables = (
+              "fund_nav", "fund_website_profiles", "asset_returns",
+              "trading_days", "asset_cash_flows", "fund_portfolio",
+              "api_raw_data",
+          )
+          leftovers = {
+              table: db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+              for table in empty_tables
+          }
+          if any(leftovers.values()):
+              raise SystemExit(f"داده تاریخی یا خام غیرمجاز در دیتابیس باقی مانده است: {leftovers}")
+
+          if path.stat().st_size >= 90 * 1024 * 1024:
+              raise SystemExit(
+                  f"حجم دیتابیس هنوز برای GitHub زیاد است: {path.stat().st_size / (1024 * 1024):.1f} MB"
+              )
+
           # خطای یک endpoint مانع انتشار داده‌های سالم سایر بخش‌ها نمی‌شود.
           # وضعیت هر endpoint در گزارش همگام‌سازی باقی می‌ماند.
           failed = db.execute(
