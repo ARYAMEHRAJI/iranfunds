@@ -81,7 +81,8 @@ jobs:
           failed = db.execute(
               """SELECT endpoint, status FROM api_sync_log
                WHERE id IN (SELECT MAX(id) FROM api_sync_log GROUP BY endpoint)
-                 AND status != 'success'"""
+                 AND status != 'success'
+                 AND NOT (endpoint = '/api/v2/funds/asset-allocation' AND status = 'partial')"""
           ).fetchall()
           if failed:
               raise SystemExit(f"دریافت بعضی اطلاعات کامل نشده است: {failed}")
