@@ -4,7 +4,6 @@ import argparse
 import sqlite3
 import subprocess
 import sys
-from datetime import date, timedelta
 from pathlib import Path
 
 
@@ -123,15 +122,6 @@ def main():
             "--pause-seconds", str(args.pause_seconds),
         ], f"دریافت آخرین حباب {kind}", failures)
 
-    # ارزش معاملات فقط برای یک ماه اخیر دریافت می‌شود.
-    today = date.today()
-    month_ago = today - timedelta(days=30)
-    run([
-        sys.executable, "scripts/sync_market_data.py",
-        "--kind", "ohlcv", "--start-date", month_ago.isoformat(),
-        "--end-date", today.isoformat(), "--page-size", "5000",
-        "--pause-seconds", str(args.pause_seconds),
-    ], "دریافت ارزش معاملات یک ماه اخیر (در صورت دسترسی API)", failures)
 
     compact_database()
 
