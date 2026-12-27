@@ -40,8 +40,10 @@ def _fetch_latest_fund_rows(endpoint, fund_ids):
         if not rows:
             return None
         row = rows[0]
-        if row.get("investats_id") != fund_id:
-            raise ValueError("شناسه صندوق در پاسخ با شناسه درخواستی یکسان نیست.")
+        if str(row.get("investats_id")) != str(fund_id):
+            raise ValueError(
+                f"شناسه پاسخ ({row.get('investats_id')!r}) با شناسه درخواستی ({fund_id!r}) یکسان نیست."
+            )
         if not row.get("date"):
             raise ValueError("تاریخ آخرین رکورد در پاسخ وجود ندارد.")
         return row
