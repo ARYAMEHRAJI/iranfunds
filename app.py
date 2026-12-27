@@ -42,7 +42,7 @@ def load_funds():
            f.manager, f.latest_aum,
            meta.initiation_date, meta.custodian, meta.guarantor, meta.auditor, meta.fund_type_id,
            live.updated_at AS live_updated_at,
-           COALESCE(live.return_1d * 100, hist.return_1d) AS return_1d,
+           live.return_1d * 100 AS return_1d,
            live.return_week AS return_week,
            live.return_month AS return_month,
            live.return_quarter AS return_quarter,
@@ -827,7 +827,7 @@ elif menu == "مقایسه صندوق‌ها":
             )
 
         with tab_flows:
-            st.subheader("اندازه و جریان نقدینگی")
+            st.subheader("اندازه صندوق و گردش پرتفوی")
             size = data[["symbol", "reported_aum"]].dropna().copy()
             st.plotly_chart(px.bar(size, x="symbol", y="reported_aum", title="ارزش دارایی صندوق‌ها"), use_container_width=True)
 
@@ -840,18 +840,6 @@ elif menu == "مقایسه صندوق‌ها":
             st.plotly_chart(
                 px.bar(turnover, x="symbol", y="درصد", color="معیار", barmode="group",
                        title="گردش پرتفوی"),
-                use_container_width=True,
-            )
-
-            assets = data[["symbol", "latest_aum", "reported_aum"]].melt(
-                id_vars="symbol", var_name="معیار", value_name="ارزش"
-            )
-            assets["معیار"] = assets["معیار"].map({
-                "latest_aum": "آخرین ارزش دارایی", "reported_aum": "ارزش دارایی گزارش‌شده"
-            })
-            st.plotly_chart(
-                px.bar(assets, x="symbol", y="ارزش", color="معیار", barmode="group",
-                       title="مقایسه ارزش دارایی صندوق‌ها"),
                 use_container_width=True,
             )
 
