@@ -299,24 +299,6 @@ CREATE TABLE IF NOT EXISTS asset_returns_live (
 );
 
 
--- ارزش معاملات و کندل روزانه صندوق‌ها
-CREATE TABLE IF NOT EXISTS asset_ohlcv (
-    asset_id TEXT NOT NULL REFERENCES assets(investats_id) ON DELETE CASCADE,
-    candle_date TEXT NOT NULL,
-    interval TEXT NOT NULL DEFAULT '1d',
-    open REAL,
-    high REAL,
-    low REAL,
-    close REAL,
-    final_price REAL,
-    change_price REAL,
-    volume REAL,
-    volume_value REAL,
-    transaction_count INTEGER,
-    updated_at TEXT,
-    PRIMARY KEY(asset_id, candle_date, interval)
-);
-
 -- آخرین تصویر جریان نقدینگی حقیقی هر صندوق
 CREATE TABLE IF NOT EXISTS asset_cash_flows_live (
     asset_id TEXT PRIMARY KEY REFERENCES assets(investats_id) ON DELETE CASCADE,
