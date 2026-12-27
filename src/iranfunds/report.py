@@ -9,7 +9,7 @@ TABLES = [
     "fund_asset_allocations", "fund_portfolio", "fund_portfolio_turnover",
     "asset_cash_flows", "fund_price_bubbles", "fund_metal_bubbles",
     "trading_days", "api_raw_data", "api_sync_log", "api_sync_coverage",
-    "asset_returns", "asset_returns_live", "asset_ohlcv",
+    "asset_returns", "asset_returns_live",
     "asset_cash_flows_live",
 ]
 
@@ -178,7 +178,6 @@ DATA_COVERAGE = {
     "حباب صندوق‌ها، طلا و نقره": ["fund_price_bubbles", "fund_metal_bubbles"],
     "گردش پرتفوی": ["fund_portfolio_turnover"],
     "جریان نقدینگی تاریخی و زنده": ["asset_cash_flows", "asset_cash_flows_live"],
-    "ارزش معاملات": ["asset_ohlcv"],
 }
 
 
