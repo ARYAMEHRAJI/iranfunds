@@ -1,7 +1,7 @@
 from iranfunds import sync
 
 
-def test_reference_sync_saves_rows_and_raw_payload(tmp_path, monkeypatch):
+def test_reference_sync_saves_rows_without_raw_payload(tmp_path, monkeypatch):
     import iranfunds.database as database
 
     monkeypatch.setattr(database, "DB_PATH", tmp_path / "test.db")
@@ -49,7 +49,7 @@ def test_reference_sync_saves_rows_and_raw_payload(tmp_path, monkeypatch):
         assert db.execute("SELECT COUNT(*) FROM fund_categories").fetchone()[0] == 1
         assert db.execute("SELECT COUNT(*) FROM funds").fetchone()[0] == 1
         assert db.execute("SELECT COUNT(*) FROM assets").fetchone()[0] == 1
-        assert db.execute("SELECT COUNT(*) FROM api_raw_data").fetchone()[0] == 3
+        assert db.execute("SELECT COUNT(*) FROM api_raw_data").fetchone()[0] == 0
         assert db.execute("SELECT COUNT(*) FROM api_sync_log WHERE status='success'").fetchone()[0] == 3
 
 
@@ -139,7 +139,7 @@ def test_reference_sync_keeps_first_name_for_duplicate_category_id(tmp_path, mon
     with database.connect() as db:
         assert db.execute("SELECT category_id, name FROM fund_categories").fetchone() == (5, "طلا")
         assert db.execute("SELECT COUNT(*) FROM fund_category_names").fetchone()[0] == 2
-        assert db.execute("SELECT COUNT(*) FROM api_raw_data").fetchone()[0] == 3
+        assert db.execute("SELECT COUNT(*) FROM api_raw_data").fetchone()[0] == 0
 
 
 def test_fund_history_uses_start_and_end_date_filters(tmp_path, monkeypatch):
@@ -154,6 +154,8 @@ def test_fund_history_uses_start_and_end_date_filters(tmp_path, monkeypatch):
         return {"data": [], "meta": {"has_more": False}}
 
     monkeypatch.setattr(sync, "get_json", fake_get_json)
+    with database.connect() as db:
+        db.execute("INSERT INTO funds (investats_id, name) VALUES ('fund:100', 'صندوق')")
     result = sync.sync_fund_history(
         "aum", "2026-12-01", "2026-12-15", page_size=10, max_pages=1
     )
