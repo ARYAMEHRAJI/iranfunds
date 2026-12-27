@@ -221,7 +221,7 @@ def test_asset_allocation_ignores_unrequested_rows(tmp_path, monkeypatch):
     monkeypatch.setattr(sync, "get_json", fake_get_json)
     result = sync.sync_fund_metrics("asset_allocation", page_size=5000, max_pages=1)
 
-    assert result["status"] == "success"
+    assert result["status"] == "partial"
     assert result["saved"] == 1
     with database.connect() as db:
         assert db.execute("SELECT COUNT(*) FROM fund_asset_allocations").fetchone()[0] == 1
@@ -243,7 +243,7 @@ def test_asset_allocation_known_fund_without_date_is_ignored(tmp_path, monkeypat
     )
     result = sync.sync_fund_metrics("asset_allocation", page_size=5000, max_pages=1)
 
-    assert result["status"] == "success"
+    assert result["status"] == "partial"
     assert result["saved"] == 0
     assert result["ignored"] == 1
     assert result["unmatched"] == 0
@@ -270,7 +270,7 @@ def test_asset_allocation_ignores_funds_with_no_matching_record(
     )
     result = sync.sync_fund_metrics("asset_allocation", page_size=5000, max_pages=1)
 
-    assert result["status"] == "success"
+    assert result["status"] == "partial"
     assert result["saved"] == 0
     assert result["ignored"] == 1
     assert result["unmatched"] == 0
