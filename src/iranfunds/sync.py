@@ -221,6 +221,15 @@ def sync_fund_history(kind, start_date=None, end_date=None, page_size=100, max_p
     initialize()
     snapshot_mode = not start_date
     with connect() as db:
+        if not snapshot_mode:
+            previous = db.execute(
+                """SELECT 1 FROM api_sync_coverage
+                   WHERE endpoint=? AND start_date=? AND end_date=?""",
+                (endpoint, start_date, end_date),
+            ).fetchone()
+            if previous:
+                return {"endpoint": endpoint, "status": "skipped",
+                        "reason": "این بازه قبلاً کامل دریافت شده است."}
         fund_ids = [row[0] for row in db.execute(
             "SELECT investats_id FROM funds ORDER BY investats_id"
         ).fetchall()]
@@ -306,8 +315,7 @@ def sync_fund_history(kind, start_date=None, end_date=None, page_size=100, max_p
                 offset = next_offset
 
         with connect() as db:
-            if snapshot_mode:
-                for fund_id, latest_day in latest_dates.items():
+            for fund_id, latest_day in latest_dates.items():
                     db.execute(
                         "DELETE FROM fund_aum WHERE fund_id=? AND report_date < ?",
                         (fund_id, latest_day),
@@ -317,6 +325,12 @@ def sync_fund_history(kind, start_date=None, end_date=None, page_size=100, max_p
                    status='success', rows_received=? WHERE id=?""",
                 (received, sync_id),
             )
+            if not snapshot_mode:
+                db.execute(
+                    """INSERT OR IGNORE INTO api_sync_coverage
+                       (endpoint, start_date, end_date) VALUES (?, ?, ?)""",
+                    (endpoint, start_date, end_date),
+                )
         return {
             "endpoint": endpoint, "status": "success", "rows": received,
             "saved": saved, "unmatched": unmatched, "pages": pages,
