@@ -1,4 +1,4 @@
-"""دریافت محدود تاریخچه AUM یا بازدهی صندوق‌ها."""
+"""دریافت آخرین snapshot از AUM صندوق‌ها."""
 import argparse
 import json
 import sys
@@ -9,17 +9,15 @@ from iranfunds.sync import sync_fund_history
 
 
 def main():
-    parser = argparse.ArgumentParser(description="همگام‌سازی تاریخچه صندوق‌ها")
+    parser = argparse.ArgumentParser(description="دریافت آخرین snapshot صندوق‌ها")
     parser.add_argument("--kind", choices=["aum"], required=True)
-    parser.add_argument("--start-date", help="در صورت نیاز به تاریخچه وارد شود")
-    parser.add_argument("--end-date", help="در صورت نیاز به تاریخچه وارد شود")
     parser.add_argument("--page-size", type=int, default=100)
     parser.add_argument("--max-pages", type=int, default=1)
     parser.add_argument("--pause-seconds", type=float, default=0)
     args = parser.parse_args()
     result = sync_fund_history(
-        args.kind, args.start_date, args.end_date,
-        args.page_size, args.max_pages, args.pause_seconds,
+        args.kind, page_size=args.page_size,
+        max_pages=args.max_pages, pause_seconds=args.pause_seconds,
     )
     print(json.dumps(result, ensure_ascii=False, indent=2))
     if result["status"] in ("failed", "partial"):
