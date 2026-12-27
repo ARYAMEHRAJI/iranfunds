@@ -176,3 +176,88 @@ def test_official_sector_category_overrides_commodity_words_in_fund_name():
     assert fund_strategy(item) == "بخشی"
     assert classify_fund(item) == "بخشی"
     assert fund_peer_group(item) == "سهامی بخشی نفت و گاز"
+
+def test_all_risk_levels_obey_category_and_strategy_restrictions():
+    rows = []
+    kinds = [
+        ("درآمد ثابت", "درآمد ثابت", "درآمد ثابت"),
+        ("طلا", "طلا", "طلا"),
+        ("نقره", "نقره", "نقره"),
+        ("سهامی", "سهامی متنوع", "سهامی"),
+        ("مختلط", "مختلط", "مختلط"),
+        ("بخشی", "بخشی", "بخشی"),
+        ("شاخصی", "شاخصی", "شاخصی"),
+        ("سهامی اهرمی", "اهرمـی", "سهامی اهرمی"),
+    ]
+    for i, (kind, style, category) in enumerate(kinds, 1):
+        rows.append({
+            "id": i, "symbol": f"F{i}", "name": f"صندوق {i}",
+            "category_name": category, "نوع دارایی": kind, "سبک صندوق": style,
+            "امتیاز": 95 - i, "پوشش داده ٪": 90,
+            "stock_pct": 70, "bond_pct": 20, "deposit_pct": 5,
+        })
+    blocked = [
+        "خصوصی", "پروژه‌ای", "بازارگردانی", "املاک و مستغلات",
+        "جسورانه", "صندوق در صندوق", "تضمین اصل سرمایه", "سایر کالایی",
+        "بازنشستگی",
+    ]
+    for i, style in enumerate(blocked, 20):
+        rows.append({
+            "id": i, "symbol": f"X{i}", "name": f"صندوق ممنوع {i}",
+            "category_name": style, "نوع دارایی": style, "سبک صندوق": style,
+            "امتیاز": 100, "پوشش داده ٪": 100,
+            "stock_pct": 90, "bond_pct": 5, "deposit_pct": 5,
+        })
+
+    data = pd.DataFrame(rows)
+    targets = {
+        "محافظه‌کار": {"درآمد ثابت": 35, "طلا": 40, "سهامی": 15, "مختلط": 5, "شاخصی": 5},
+        "متوسط": {"درآمد ثابت": 25, "طلا": 35, "سهامی": 25, "مختلط": 5, "بخشی": 5, "شاخصی": 5},
+        "رشدگرا": {"درآمد ثابت": 15, "طلا": 35, "نقره": 3, "سهامی": 30, "مختلط": 5, "بخشی": 6, "شاخصی": 6},
+        "ریسک‌پذیر": {"درآمد ثابت": 10, "طلا": 30, "نقره": 5, "سهامی": 25, "بخشی": 10, "شاخصی": 10, "سهامی اهرمی": 10},
+    }
+
+    for risk, weights in targets.items():
+        result, _ = make_portfolio(
+            data, weights, risk_level=risk, experienced=True,
+            horizon="بیش از ۳ سال",
+            exclude_sector=(risk == "محافظه‌کار"),
+            conservative=(risk == "محافظه‌کار"),
+        )
+        assert round(result["سهم پیشنهادی ٪"].sum(), 6) == 100
+        assert result["سهم پیشنهادی ٪"].max() <= 40
+        assert not result["سبک صندوق"].isin(blocked).any()
+        assert ("نقره" in result["نوع دارایی"].values) == (risk in ["رشدگرا", "ریسک‌پذیر"])
+        assert ("مختلط" in result["نوع دارایی"].values) == (risk != "ریسک‌پذیر")
+        assert result.loc[result["سبک صندوق"] == "بخشی", "سهم پیشنهادی ٪"].sum() <= 15
+        if risk == "محافظه‌کار":
+            assert "بخشی" not in result["سبک صندوق"].values
+        if risk != "ریسک‌پذیر":
+            assert "اهرمـی" not in result["سبک صندوق"].values
+        else:
+            assert result.loc[result["سبک صندوق"] == "اهرمـی", "سهم پیشنهادی ٪"].sum() <= 10
+
+
+def test_leverage_is_removed_when_user_is_not_experienced_or_horizon_is_short():
+    data = pd.DataFrame([
+        {"id": 1, "symbol": "LEV", "name": "اهرم", "category_name": "سهامی اهرمی",
+         "نوع دارایی": "سهامی اهرمی", "سبک صندوق": "اهرمـی", "امتیاز": 99,
+         "پوشش داده ٪": 100},
+        {"id": 2, "symbol": "FIX", "name": "درآمد ثابت", "category_name": "درآمد ثابت",
+         "نوع دارایی": "درآمد ثابت", "سبک صندوق": "درآمد ثابت", "امتیاز": 90,
+         "پوشش داده ٪": 100},
+        {"id": 3, "symbol": "GOLD", "name": "طلا", "category_name": "طلا",
+         "نوع دارایی": "طلا", "سبک صندوق": "طلا", "امتیاز": 90,
+         "پوشش داده ٪": 100},
+        {"id": 4, "symbol": "EQ", "name": "سهامی", "category_name": "سهامی",
+         "نوع دارایی": "سهامی", "سبک صندوق": "سهامی متنوع", "امتیاز": 90,
+         "پوشش داده ٪": 100},
+    ])
+    targets = {"درآمد ثابت": 10, "طلا": 30, "سهامی": 50, "سهامی اهرمی": 10}
+    for experienced, horizon in [(False, "بیش از ۳ سال"), (True, "کمتر از یک سال")]:
+        result, _ = make_portfolio(
+            data, targets, risk_level="ریسک‌پذیر",
+            experienced=experienced, horizon=horizon,
+        )
+        assert "LEV" not in result["symbol"].tolist()
+        assert round(result["سهم پیشنهادی ٪"].sum(), 6) == 100
