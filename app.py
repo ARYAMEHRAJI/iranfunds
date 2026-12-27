@@ -101,40 +101,16 @@ def load_funds():
         return pd.read_sql_query(query, db)
 
 
-@st.cache_data
-def load_history():
-    if not DB_PATH.exists():
-        return pd.DataFrame()
-    with sqlite3.connect(f"file:{DB_PATH.resolve()}?mode=ro", uri=True) as db:
-        return pd.read_sql_query(
-            "SELECT asset_id, return_date, close, return_1d FROM asset_returns ORDER BY asset_id, return_date",
-            db,
-        )
-
-
 def fund_class(row):
     return classify_fund(row)
 
 
-def risk_metrics(funds, history):
-    result = {}
-    for _, row in funds.iterrows():
-        part = history[history["asset_id"] == row["investats_id"]]
-        daily = pd.to_numeric(part["return_1d"], errors="coerce").dropna()
-        prices = pd.to_numeric(part["close"], errors="coerce").dropna()
-        vol = daily.std() if len(daily) >= 60 else np.nan
-        dd = ((prices / prices.cummax() - 1).min() * 100) if len(prices) >= 60 else np.nan
-        result[row["id"]] = {"نوسان تاریخی": vol, "بیشترین افت ٪": dd}
-    return pd.DataFrame.from_dict(result, orient="index")
-
-
 @st.cache_data
-def score_funds(funds, history, risk_level):
+def score_funds(funds, risk_level):
     data = funds.copy().set_index("id")
     data["نوع دارایی"] = [fund_class(row) for _, row in data.iterrows()]
     data["سبک صندوق"] = [fund_strategy(row) for _, row in data.iterrows()]
     data["گروه همتا"] = [fund_peer_group(row) for _, row in data.iterrows()]
-    data = data.join(risk_metrics(funds, history))
     total = pd.Series(0.0, index=data.index)
     weight_sum = pd.Series(0.0, index=data.index)
 
@@ -162,8 +138,6 @@ def score_funds(funds, history, risk_level):
     add_score(returns / return_weights.replace(0, np.nan),
               25 * return_weights, "امتیاز بازدهی")
 
-    add_score(data["نوسان تاریخی"], 15, "امتیاز نوسان", False)
-    add_score(data["بیشترین افت ٪"], 10, "امتیاز افت")
     add_score(data["alpha_pct"], 10, "امتیاز آلفا")
 
     beta_targets = {"محافظه‌کار": .5, "متوسط": .8, "رشدگرا": 1.0, "ریسک‌پذیر": 1.2}
@@ -196,7 +170,8 @@ def score_funds(funds, history, risk_level):
     add_score(data["top5_pct"], 5, "امتیاز تنوع", False)
 
     data["امتیاز"] = total / weight_sum.replace(0, np.nan)
-    data["پوشش داده ٪"] = weight_sum
+    data["مجموع وزن مؤثر"] = weight_sum
+    data["پوشش داده ٪"] = weight_sum / 75 * 100
     return data.reset_index()
 
 
@@ -442,7 +417,6 @@ if funds.empty:
     st.error("دیتابیس صندوق‌ها پیدا نشد یا اطلاعاتی در آن وجود ندارد.")
     st.stop()
 
-history = load_history()
 menu = st.radio("بخش موردنظر", [
     "معرفی سبد سرمایه‌گذاری", "مقایسه صندوق‌ها", "مشاهده تک‌صندوق"
 ], horizontal=True, label_visibility="collapsed", key="main_menu")
@@ -530,7 +504,7 @@ if menu == "معرفی سبد سرمایه‌گذاری":
             risk_level, inflation_hedge, q1, experienced,
             priority=q2, behavior=q3, max_loss=q7, experience=q6
         )
-        scored = score_funds(funds, history, risk_level)
+        scored = score_funds(funds, risk_level)
         portfolio, missing = make_portfolio(
             scored, targets, exclude_sector=(risk_level == "محافظه‌کار"),
             conservative=(risk_level == "محافظه‌کار"), risk_level=risk_level,
@@ -846,19 +820,6 @@ elif menu == "مقایسه صندوق‌ها":
                        title="مقایسه شاخص‌های ریسک و عملکرد"),
                 use_container_width=True,
             )
-            scored_all = score_funds(funds, history, "متوسط")
-            hist_metrics = data[["symbol"]].copy().merge(
-                scored_all[["symbol", "نوسان تاریخی", "بیشترین افت ٪"]],
-                on="symbol", how="left"
-            )
-            hist_long = hist_metrics.melt(
-                id_vars="symbol", var_name="معیار", value_name="درصد"
-            )
-            st.plotly_chart(
-                px.bar(hist_long, x="symbol", y="درصد", color="معیار", barmode="group",
-                       title="نوسان و بیشترین افت تاریخی"),
-                use_container_width=True,
-            )
 
         with tab_allocation:
             st.subheader("ترکیب دارایی صندوق‌ها")
@@ -955,7 +916,7 @@ elif menu == "مقایسه صندوق‌ها":
             if apply_risk:
                 st.session_state["compare_risk_selected"] = compare_risk_input
             compare_risk = st.session_state.get("compare_risk_selected", "متوسط")
-            scored = score_funds(funds, history, compare_risk)
+            scored = score_funds(funds, compare_risk)
             scores = data[["id", "symbol"]].merge(
                 scored[["id", "امتیاز", "پوشش داده ٪"]], on="id"
             ).sort_values("امتیاز", ascending=False)
@@ -1071,7 +1032,7 @@ else:
         )
         st.metric("بتا", f"{row['beta']:.2f}" if pd.notna(row["beta"]) else "ناموجود")
 
-    single_score = score_funds(funds, history, profile)
+    single_score = score_funds(funds, profile)
     score_row = single_score[single_score["id"] == fund_id].iloc[0]
     score_text = (
         f"{score_row['امتیاز']:.1f} از ۱۰۰"
@@ -1095,18 +1056,6 @@ else:
             ]
         })
         show_bar(returns.dropna(), "دوره", "بازدهی ٪", "بازدهی صندوق")
-        price_history = history[history["asset_id"] == row["investats_id"]].copy()
-        if not price_history.empty:
-            price_history["close"] = pd.to_numeric(price_history["close"], errors="coerce")
-            price_history = price_history.dropna(subset=["close"])
-            if not price_history.empty:
-                st.plotly_chart(
-                    px.line(price_history, x="return_date", y="close",
-                            title="روند قیمت ثبت‌شده صندوق"),
-                    use_container_width=True
-                )
-        else:
-            st.info("تاریخچه قیمت برای این صندوق در دیتابیس موجود نیست.")
 
     with tab_allocation:
         st.subheader("ترکیب دارایی صندوق")
