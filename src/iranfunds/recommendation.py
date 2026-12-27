@@ -146,7 +146,7 @@ def _allocate_with_cap(weights, total_weight, cap):
     return result
 
 
-def make_portfolio(scored, targets, min_coverage=35, min_score=50, max_funds=5, min_weight=0.01,
+def make_portfolio(scored, targets, min_coverage=35, min_score=50, min_weight=0.01,
                    exclude_sector=False, conservative=False, redistribute_missing=True,
                    risk_level="متوسط", experienced=False, horizon=None):
     """سبد را با تفکیک کلاس دارایی و استراتژی صندوق می‌سازد."""
@@ -221,12 +221,8 @@ def make_portfolio(scored, targets, min_coverage=35, min_score=50, max_funds=5, 
             group["_ظرفیت تجمعی"] = group["_سقف"].cumsum()
             group = group[group["_ظرفیت تجمعی"].shift(fill_value=0) < weight]
             chosen[kind] = group
-        if sum(len(group) for group in chosen.values()) <= max_funds:
-            active = allocations.to_dict()
-            break
-        removed = min(active, key=active.get)
-        active.pop(removed)
-        missing.append(removed)
+        active = allocations.to_dict()
+        break
     if not active:
         return pd.DataFrame(), list(dict.fromkeys(missing))
 
@@ -293,7 +289,7 @@ def score_breakdown(scored, fund_id):
     return pd.DataFrame(rows)
 
 
-def exclusion_report(scored, portfolio, targets, min_coverage=35, min_score=50, max_funds=5, min_weight=0.01, exclude_sector=False, conservative=False, redistribute_missing=False, risk_level="متوسط", experienced=False, horizon=None):
+def exclusion_report(scored, portfolio, targets, min_coverage=35, min_score=50, min_weight=0.01, exclude_sector=False, conservative=False, redistribute_missing=False, risk_level="متوسط", experienced=False, horizon=None):
     """دلیل ورود یا کنارماندن گروه‌ها و صندوق‌ها را با قواعد ساخت سبد هماهنگ می‌کند."""
     data = scored.copy()
     coverage = pd.to_numeric(data["پوشش داده ٪"], errors="coerce")
@@ -327,12 +323,10 @@ def exclusion_report(scored, portfolio, targets, min_coverage=35, min_score=50, 
     for kind, target in targets.items():
         if float(target) < min_weight or kind in selected_groups or eligible_counts.get(kind, 0) == 0:
             continue
-        if len(portfolio) >= max_funds:
-            group_reasons[kind] = "ظرفیت پنج صندوق تکمیل شده و این گروه نسبت به گروه‌های منتخب وزن هدف کمتری داشته است."
-        elif eligible_counts[kind] * 40 < float(target):
+        if eligible_counts[kind] * 40 < float(target):
             group_reasons[kind] = "ظرفیت این گروه کافی نبود و وزن آن میان گروه‌های واجد شرایط بازتوزیع شد."
         else:
-            group_reasons[kind] = "این گروه به‌دلیل محدودیت تعداد صندوق‌ها و اولویت وزن هدف انتخاب نشد."
+            group_reasons[kind] = "وزن هدف این گروه با توجه به ظرفیت صندوق‌های واجد شرایط میان گروه‌های مناسب بازتوزیع شد."
 
     category_rows = []
     for kind, target in targets.items():
