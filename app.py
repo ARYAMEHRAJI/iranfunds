@@ -570,6 +570,98 @@ hr {margin:1.4rem 0 !important; border-color:#e3eaf1 !important;}
   [data-testid="stTabs"] button[role="tab"] {white-space:nowrap !important;}
 }
 
+
+/* لایه دوم بازطراحی: کارت صندوق، نتایج، مقایسه و تحلیل تک‌صندوق */
+[data-testid="stMainBlockContainer"] {max-width:1480px !important;}
+[data-testid="stVerticalBlockBorderWrapper"] {
+  border:1px solid #dfe8f0 !important;
+  border-radius:22px !important;
+  background:linear-gradient(155deg,#ffffff 0%,#fbfdff 100%) !important;
+  box-shadow:0 10px 28px rgba(16,45,72,.055) !important;
+}
+[data-testid="stVerticalBlockBorderWrapper"]:hover {
+  border-color:#cbdde8 !important;
+  box-shadow:0 15px 34px rgba(16,62,82,.09) !important;
+}
+[data-testid="stMetric"] {
+  min-height:108px; display:flex; flex-direction:column; justify-content:center;
+  border:1px solid #e1eaf1 !important; border-radius:17px !important;
+  background:linear-gradient(145deg,#fff,#f3f8fb) !important;
+  padding:15px 17px !important;
+}
+[data-testid="stMetricLabel"] p {font-size:12px !important;color:#718397 !important;font-weight:700 !important;}
+[data-testid="stMetricValue"] {font-size:clamp(20px,2vw,29px) !important;color:#123e5b !important;font-weight:800 !important;}
+[data-testid="stMetricDelta"] {font-size:12px !important;}
+[data-testid="stTabs"] {margin:16px 0 12px !important;}
+[data-testid="stTabs"] [role="tablist"] {
+  display:flex !important; flex-wrap:wrap !important; gap:7px !important;
+  padding:8px !important; border:1px solid #e1eaf1 !important;
+  border-radius:17px !important; background:#fff !important;
+}
+[data-testid="stTabs"] button[role="tab"] {
+  border-radius:12px !important; padding:10px 17px !important;
+  font-weight:700 !important; transition:all .18s ease !important;
+}
+[data-testid="stTabs"] button[role="tab"][aria-selected="true"] {
+  background:linear-gradient(110deg,#123d5b,#16808a) !important;
+  color:#fff !important; box-shadow:0 6px 15px rgba(18,92,111,.18) !important;
+}
+[data-testid="stExpander"] {
+  border:1px solid #e0e9f0 !important; border-radius:17px !important;
+  background:#fff !important; overflow:hidden !important;
+  margin:8px 0 !important;
+}
+[data-testid="stExpander"] summary {
+  padding:13px 16px !important; font-weight:700 !important;
+  color:#1b4964 !important; background:linear-gradient(90deg,#f6fafc,#fff) !important;
+}
+[data-testid="stDataFrame"], [data-testid="stTable"] {
+  border:1px solid #e0e9f0 !important; border-radius:15px !important;
+  overflow:hidden !important; background:#fff !important;
+}
+[data-testid="stPlotlyChart"] {
+  border:1px solid #e1eaf1 !important; border-radius:20px !important;
+  background:linear-gradient(150deg,#fff,#fbfdff) !important;
+  padding:8px !important; box-shadow:0 8px 22px rgba(18,50,78,.045) !important;
+  margin:10px 0 18px !important;
+}
+[data-testid="stSelectbox"] [data-baseweb="select"] > div,
+[data-testid="stNumberInput"] input, [data-testid="stTextInput"] input {
+  border-radius:13px !important; border:1px solid #d6e2eb !important;
+  background:#fbfdff !important; min-height:47px !important;
+}
+[data-testid="stRadio"] [role="radiogroup"] label {
+  border-radius:14px !important; border:1px solid #e0e9f0 !important;
+  background:#f8fbfd !important; padding:12px 15px !important;
+  transition:all .15s ease !important;
+}
+[data-testid="stRadio"] [role="radiogroup"] label:has(input:checked) {
+  border:1.5px solid #26818b !important; background:#eaf6f5 !important;
+  box-shadow:0 4px 12px rgba(38,129,139,.08) !important;
+}
+.stButton > button, [data-testid="stFormSubmitButton"] button {
+  border-radius:14px !important; min-height:47px !important;
+  font-weight:750 !important; transition:transform .16s ease,box-shadow .16s ease !important;
+}
+.stButton > button[kind="primary"], [data-testid="stFormSubmitButton"] button[kind="primary"] {
+  background:linear-gradient(110deg,#123e5d,#16838b) !important;
+  border:0 !important; box-shadow:0 7px 18px rgba(20,105,119,.18) !important;
+}
+.stButton > button[kind="primary"]:hover,
+[data-testid="stFormSubmitButton"] button[kind="primary"]:hover {
+  transform:translateY(-2px) !important; box-shadow:0 11px 23px rgba(20,105,119,.24) !important;
+}
+[data-testid="stAlert"] {border-radius:16px !important;border-width:1px !important;}
+[data-testid="stMarkdownContainer"] h2 {margin-top:1.35rem !important;padding-bottom:7px !important;}
+[data-testid="stMarkdownContainer"] h3 {margin-top:.7rem !important;}
+@media(max-width:760px) {
+  [data-testid="stMetric"] {min-height:88px;padding:12px !important;}
+  [data-testid="stTabs"] [role="tablist"] {flex-wrap:nowrap !important;overflow-x:auto !important;}
+  [data-testid="stTabs"] button[role="tab"] {white-space:nowrap !important;padding:9px 13px !important;}
+  [data-testid="stPlotlyChart"] {padding:2px !important;border-radius:14px !important;}
+  [data-testid="stVerticalBlockBorderWrapper"] {border-radius:16px !important;}
+}
+
 </style>
 <div class="hero"><small>پلتفرم هوشمند تحلیل و انتخاب صندوق</small>
 <h1>ایران‌فاندز</h1>
