@@ -7,8 +7,6 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import altair as alt
-import plotly.express as px
-import plotly.io as pio
 import streamlit as st
 
 # معرفی مسیر پوشه src پیش از وارد کردن ماژول‌های پروژه
@@ -19,13 +17,6 @@ from iranfunds.database import initialize as initialize_database
 
 # ساخت جدول‌ها و نماهای SQL در صورت نبودن آن‌ها، بدون حذف داده‌های قبلی
 initialize_database()
-
-pio.templates["iranfunds"] = pio.templates["plotly_white"]
-pio.templates["iranfunds"].layout.font = dict(family="Vazirmatn", size=13, color="#26384d")
-pio.templates["iranfunds"].layout.title = dict(x=1, xanchor="right")
-pio.templates["iranfunds"].layout.paper_bgcolor = "rgba(0,0,0,0)"
-pio.templates["iranfunds"].layout.plot_bgcolor = "rgba(0,0,0,0)"
-px.defaults.template = "iranfunds"
 
 DB_PATH = Path("data/iranfunds.db")
 RISK_NAMES = ["محافظه‌کار", "متوسط", "رشدگرا", "ریسک‌پذیر"]
@@ -792,12 +783,8 @@ if menu == "خانه":
     leaders = leaders.dropna(subset=["return_year"]).sort_values("return_year", ascending=False).head(8)
     if not leaders.empty:
         leaders["صندوق"] = leaders.apply(lambda r: (str(r["symbol"]).strip() if pd.notna(r["symbol"]) and str(r["symbol"]).strip() else "بدون نماد") + " · " + str(r["name"]), axis=1)
-        fig = px.bar(leaders.sort_values("return_year"), x="return_year", y="صندوق", orientation="h",
-                     text_auto=".1f", title="بالاترین بازدهی یک‌ساله در داده‌های موجود")
-        fig.update_layout(template="iranfunds", height=410, showlegend=False,
-                          margin=dict(l=12,r=22,t=55,b=20), yaxis_title="", xaxis_title="بازدهی یک‌ساله")
-        fig.update_traces(hovertemplate="%{y}<br>بازدهی: %{x:.2f}<extra></extra>")
-        show_altair_bar(best_returns, "صندوق", "return_year", "بالاترین بازدهی یک‌ساله", horizontal=True)
+        show_altair_bar(leaders, "صندوق", "return_year",
+                        "بالاترین بازدهی یک‌ساله در داده‌های موجود", horizontal=True)
     else:
         st.info("داده بازدهی یک‌ساله برای نمایش این بخش موجود نیست.")
     st.caption("رتبه‌بندی بازدهی صرفاً نمایش داده تاریخی موجود است و به‌تنهایی توصیه خرید یا تضمین بازده آینده نیست.")
