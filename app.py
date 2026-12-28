@@ -298,10 +298,14 @@ def show_altair_donut(data, category, value, title):
         tooltip=[alt.Tooltip(category, title="بخش"),
                  alt.Tooltip(value, title="مقدار", format=",.1f")],
     )
-    labels = pie.transform_calculate(
-        percent=f"datum['{value}'] / {data[value].sum()} * 100"
-    ).mark_text(radius=155, fontSize=12, fontWeight="bold", color="#26364a").encode(
-        text=alt.Text("percent:Q", format=".1f", title="درصد"),
+    label_data = data.copy()
+    total = pd.to_numeric(label_data[value], errors="coerce").sum()
+    label_data["درصد سهم"] = pd.to_numeric(label_data[value], errors="coerce") / total * 100
+    labels = alt.Chart(label_data).mark_text(fontSize=12, fontWeight="bold",
+                                              color="#26364a").encode(
+        theta=alt.Theta(value, stack=True),
+        radius=alt.value(155),
+        text=alt.Text("درصد سهم:Q", format=".1f"),
     )
     fig = alt.layer(arcs, labels).properties(height=350, title=title)
     st.altair_chart(
