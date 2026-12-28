@@ -219,7 +219,7 @@ def show_copyable_table(data, **kwargs):
 def format_aum_billion(value):
     """ارزش دارایی به میلیارد تومان با یک رقم اعشار."""
     number = pd.to_numeric(value, errors="coerce")
-    return f"{number / 1_000_000_000:,.1f}" if pd.notna(number) else "ناموجود"
+    return f"{number / 10_000_000_000:,.1f}" if pd.notna(number) else "ناموجود"
 
 
 def show_altair_bar(data, x, y, title, color=None, horizontal=False):
@@ -244,27 +244,34 @@ def show_altair_bar(data, x, y, title, color=None, horizontal=False):
     color_encoding = alt.Color(color, title="گروه") if color else alt.value("#159b88")
 
     if horizontal:
-        fig = base.mark_bar(cornerRadiusEnd=7, size=18).encode(
-            x=alt.X(f"{y}:Q", title=value_title, axis=alt.Axis(labelFontSize=11)),
-            y=alt.Y(
-                f"{x}:N",
-                title=None,
-                sort=alt.SortField(field=y, order="descending"),
-                scale=alt.Scale(paddingInner=0.32, paddingOuter=0.18),
-                axis=alt.Axis(
-                    labelLimit=220, labelPadding=12, labelFontSize=12,
-                    labelAlign="right", labelOverlap=False,
-                ),
-            ),
-            color=color_encoding,
+        x_axis = alt.X(f"{y}:Q", title=value_title, axis=alt.Axis(labelFontSize=11))
+        y_axis = alt.Y(
+            f"{x}:N", title=None,
+            sort=alt.SortField(field=y, order="descending"),
+            scale=alt.Scale(paddingInner=0.32, paddingOuter=0.18),
+            axis=alt.Axis(labelLimit=220, labelPadding=12, labelFontSize=12,
+                          labelAlign="right", labelOverlap=False),
         )
+        bars = base.mark_bar(cornerRadiusEnd=7, size=18).encode(
+            x=x_axis, y=y_axis, color=color_encoding,
+        )
+        labels = base.mark_text(align="left", baseline="middle", dx=6,
+                                fontSize=11, color="#26364a").encode(
+            x=x_axis, y=y_axis, text=alt.Text(f"{y}:Q", format=",.1f"),
+        )
+        fig = alt.layer(bars, labels)
         chart_height = max(300, min(760, 44 * len(data)))
     else:
-        fig = base.mark_bar(cornerRadiusTopLeft=6, cornerRadiusTopRight=6).encode(
-            x=alt.X(f"{x}:N", title=None, axis=alt.Axis(labelLimit=180, labelAngle=0)),
-            y=alt.Y(f"{y}:Q", title=value_title),
-            color=color_encoding,
+        x_axis = alt.X(f"{x}:N", title=None, axis=alt.Axis(labelLimit=180, labelAngle=0))
+        y_axis = alt.Y(f"{y}:Q", title=value_title)
+        bars = base.mark_bar(cornerRadiusTopLeft=6, cornerRadiusTopRight=6).encode(
+            x=x_axis, y=y_axis, color=color_encoding,
         )
+        labels = base.mark_text(dy=-8, baseline="bottom", fontSize=10,
+                                color="#26364a").encode(
+            x=x_axis, y=y_axis, text=alt.Text(f"{y}:Q", format=",.1f"),
+        )
+        fig = alt.layer(bars, labels)
         chart_height = max(280, min(500, 42 * len(data)))
 
     st.altair_chart(
@@ -285,12 +292,18 @@ def show_altair_donut(data, category, value, title):
     if data.empty:
         st.info("برای این نمودار داده کافی وجود ندارد.")
         return
-    fig = alt.Chart(data).mark_arc(innerRadius=72, outerRadius=132).encode(
-        theta=alt.Theta(value, stack=True),
+    pie = alt.Chart(data).encode(theta=alt.Theta(value, stack=True))
+    arcs = pie.mark_arc(innerRadius=72, outerRadius=132).encode(
         color=alt.Color(category, title=""),
         tooltip=[alt.Tooltip(category, title="بخش"),
-                 alt.Tooltip(value, title="سهم", format=",.1f")],
-    ).properties(height=320, title=title)
+                 alt.Tooltip(value, title="مقدار", format=",.1f")],
+    )
+    labels = pie.transform_calculate(
+        percent=f"datum['{value}'] / {data[value].sum()} * 100"
+    ).mark_text(radius=155, fontSize=12, fontWeight="bold", color="#26364a").encode(
+        text=alt.Text("percent:Q", format=".1f", title="درصد"),
+    )
+    fig = alt.layer(arcs, labels).properties(height=350, title=title)
     st.altair_chart(
         fig.configure_view(strokeOpacity=0)
         .configure_title(font="Vazirmatn", anchor="end", color="#17263a")
@@ -1357,7 +1370,7 @@ elif menu == "مقایسه صندوق‌ها":
             size = data[["symbol", "reported_aum", "latest_aum"]].copy()
             size["reported_aum"] = pd.to_numeric(size["reported_aum"], errors="coerce").fillna(size["latest_aum"])
             size = size.dropna(subset=["reported_aum"])
-            size["ارزش دارایی (میلیارد تومان)"] = size["reported_aum"] / 1_000_000_000
+            size["ارزش دارایی (میلیارد تومان)"] = size["reported_aum"] / 10_000_000_000
             show_altair_bar(size, "symbol", "ارزش دارایی (میلیارد تومان)", "ارزش دارایی صندوق‌ها", horizontal=True)
 
             turnover = data[["symbol", "turnover_pct", "gross_turnover_pct"]].melt(
@@ -1427,7 +1440,7 @@ elif menu == "مقایسه صندوق‌ها":
                 if column == "reported_aum":
                     chart_data[column] = chart_data[column].fillna(chart_data["latest_aum"])
                 if column == "reported_aum":
-                    chart_data[column] = chart_data[column] / 1_000_000_000
+                    chart_data[column] = chart_data[column] / 10_000_000_000
                 chart_data = chart_data.dropna(subset=[column])
                 if chart_data.empty:
                     st.info("برای این معیار، داده‌ای از صندوق‌های انتخاب‌شده موجود نیست.")
