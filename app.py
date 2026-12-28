@@ -112,6 +112,14 @@ def fund_class(row):
 @st.cache_data
 def score_funds(funds, risk_level):
     data = funds.copy().set_index("id")
+    # ترکیب دارایی قدیمی‌تر از ۹۰ روز برای امتیازدهی و تشخیص کلاس معتبر نیست.
+    if "allocation_date" in data:
+        allocation_date = pd.to_datetime(data["allocation_date"], errors="coerce")
+        cutoff = pd.Timestamp.now(tz="UTC").tz_localize(None).normalize() - pd.Timedelta(days=90)
+        stale = allocation_date.isna() | (allocation_date < cutoff)
+        for column in ["stock_pct", "bond_pct", "deposit_pct", "top5_pct"]:
+            if column in data:
+                data.loc[stale, column] = np.nan
     data["نوع دارایی"] = [fund_class(row) for _, row in data.iterrows()]
     data["سبک صندوق"] = [fund_strategy(row) for _, row in data.iterrows()]
     data["گروه همتا"] = [fund_peer_group(row) for _, row in data.iterrows()]
@@ -151,15 +159,6 @@ def score_funds(funds, risk_level):
     aum = pd.to_numeric(data["reported_aum"], errors="coerce").fillna(data["latest_aum"])
     aum_score = aum.clip(lower=0).apply(lambda x: np.log1p(x) if pd.notna(x) else np.nan)
     add_score(aum_score, 10, "امتیاز اندازه دارایی")
-
-    # ترکیب دارایی قدیمی‌تر از ۹۰ روز برای امتیازدهی معتبر تلقی نمی‌شود.
-    if "allocation_date" in data:
-        allocation_date = pd.to_datetime(data["allocation_date"], errors="coerce")
-        cutoff = pd.Timestamp.now(tz="UTC").tz_localize(None).normalize() - pd.Timedelta(days=90)
-        stale = allocation_date.isna() | (allocation_date < cutoff)
-        for column in ["stock_pct", "bond_pct", "deposit_pct", "top5_pct"]:
-            if column in data:
-                data.loc[stale, column] = np.nan
 
     stock = pd.to_numeric(data["stock_pct"], errors="coerce")
     bond = pd.to_numeric(data["bond_pct"], errors="coerce")
