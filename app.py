@@ -356,6 +356,13 @@ hr{border-color:#e4e4dc!important}
 [data-testid="stRadio"] [role="radiogroup"] label{min-height:64px!important;display:flex!important;align-items:center!important;padding:13px 15px!important;background:#f8f9f4!important;border:1px solid #e6e8df!important;border-radius:13px!important;transition:.15s ease!important}
 [data-testid="stRadio"] [role="radiogroup"] label:hover{border-color:#9bbf48!important;background:#f3f8e9!important}
 [data-testid="stRadio"] [role="radiogroup"] label:has(input:checked){background:#edf6df!important;border:1.5px solid #8eaf3e!important;box-shadow:inset 0 0 0 1px #8eaf3e!important}
+.picker-label{font-size:11px;font-weight:900;color:#737b70;margin:4px 0 8px}
+.single-fund-hero{position:relative;overflow:hidden;background:linear-gradient(115deg,#202622,#344334);border-radius:22px;padding:24px 27px;color:#fff;margin:12px 0 16px}
+.single-fund-hero:after{content:"";position:absolute;width:190px;height:190px;border:1px solid #66715e;border-radius:50%;left:30px;top:-105px;box-shadow:0 0 0 24px #ffffff08,0 0 0 48px #ffffff06}
+.single-fund-kicker{font-size:10px;letter-spacing:1px;color:#c8f169;font-weight:900}
+.single-fund-symbol{font-size:32px;font-weight:900;margin:8px 0 2px}
+.single-fund-name{font-size:13px;color:#d4dbd1}
+.single-fund-tag{display:inline-block;margin-top:12px;padding:5px 10px;border-radius:8px;background:#ffffff16;color:#e8f2e2;font-size:10px}
 .profile-result{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap;background:#202622;border-radius:20px;padding:22px 24px;color:white;margin:10px 0 17px}
 .profile-eyebrow{font-size:10px;letter-spacing:1px;color:#c8f169;font-weight:900}
 .profile-title{font-size:26px;font-weight:900;margin:5px 0}
@@ -871,12 +878,16 @@ elif menu == "مقایسه صندوق‌ها":
                    for _, r in group.iterrows()}
         labels = list(options)
         selected = []
+        pick_cols = st.columns(2)
         for number in range(1, 5):
             available = ["— انتخاب صندوق —"] + [name for name in labels if name not in selected]
-            choice = st.selectbox(
-                f"انتخاب صندوق {number}", available,
-                key=f"fund_choice_{number}_{category}"
-            )
+            with pick_cols[(number - 1) % 2]:
+                st.markdown(f'<div class="picker-label">صندوق شماره {number}</div>', unsafe_allow_html=True)
+                choice = st.selectbox(
+                    f"انتخاب صندوق {number}", available,
+                    key=f"fund_choice_{number}_{category}",
+                    label_visibility="collapsed"
+                )
             if choice != "— انتخاب صندوق —":
                 selected.append(choice)
         apply_compare = st.form_submit_button("اعمال انتخاب‌ها و مقایسه", type="primary", use_container_width=True)
@@ -1073,22 +1084,21 @@ else:
     fund_id = st.session_state.get("single_fund_id", next(iter(options.values())))
     profile = st.session_state.get("single_fund_risk", "متوسط")
     row = funds[funds["id"] == fund_id].iloc[0]
-    st.subheader(str(row["symbol"]).strip() if pd.notna(row["symbol"]) and str(row["symbol"]).strip() else "نماد ثبت نشده")
-    st.caption(str(row["name"]))
+    symbol_label = str(row["symbol"]).strip() if pd.notna(row["symbol"]) and str(row["symbol"]).strip() else "نماد ثبت نشده"
+    st.markdown(f"""
+    <div class="single-fund-hero">
+      <div class="single-fund-kicker">FUND PROFILE / تحلیل اختصاصی صندوق</div>
+      <div class="single-fund-symbol">{symbol_label}</div>
+      <div class="single-fund-name">{row["name"]}</div>
+      <div class="single-fund-tag">{row["category_name"]}</div>
+    </div>
+    """, unsafe_allow_html=True)
 
-    cols = st.columns(2)
-    with cols[0]:
-        st.metric("دسته‌بندی", str(row["category_name"]))
-        st.metric(
-            "ارزش دارایی",
-            f"{row['reported_aum']:,.0f}" if pd.notna(row["reported_aum"]) else "ناموجود"
-        )
-    with cols[1]:
-        st.metric(
-            "بازدهی یک‌ساله",
-            f"{row['return_year']:.2f}٪" if pd.notna(row["return_year"]) else "ناموجود"
-        )
-        st.metric("بتا", f"{row['beta']:.2f}" if pd.notna(row["beta"]) else "ناموجود")
+    cols = st.columns(4)
+    cols[0].metric("ارزش دارایی", f"{row['reported_aum']:,.0f}" if pd.notna(row["reported_aum"]) else "ناموجود")
+    cols[1].metric("بازدهی یک‌ساله", f"{row['return_year']:.2f}٪" if pd.notna(row["return_year"]) else "ناموجود")
+    cols[2].metric("بتا", f"{row['beta']:.2f}" if pd.notna(row["beta"]) else "ناموجود")
+    cols[3].metric("دسته‌بندی", str(row["category_name"]))
 
     single_score = score_funds(funds, profile)
     score_row = single_score[single_score["id"] == fund_id].iloc[0]
