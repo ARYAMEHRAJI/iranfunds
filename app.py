@@ -94,7 +94,7 @@ def load_funds():
 
 @st.cache_data(ttl=60)
 def load_data_updated_at():
-    """زمان آخرین همگام‌سازی موفق با منبع داده را می‌خواند."""
+    """زمان آخرین همگام‌سازی ثبت‌شده با منبع داده را می‌خواند."""
     if not DB_PATH.exists():
         return None
     with sqlite3.connect(f"file:{DB_PATH.resolve()}?mode=ro", uri=True) as db:
@@ -423,7 +423,7 @@ menu = st.radio("بخش موردنظر", [
 updated_at = load_data_updated_at()
 if updated_at:
     updated_label = pd.to_datetime(updated_at, utc=True).tz_convert("Asia/Tehran").strftime("%Y/%m/%d - %H:%M")
-    st.caption(f"📊 {len(funds):,} صندوق در پایگاه داده  |  🕒 آخرین همگام‌سازی موفق داده‌ها: {updated_label} (به وقت تهران)")
+    st.caption(f"📊 {len(funds):,} صندوق در پایگاه داده  |  🕒 آخرین همگام‌سازی ثبت‌شده داده‌ها: {updated_label} (به وقت تهران)")
 else:
     st.caption(f"📊 {len(funds):,} صندوق در پایگاه داده  |  زمان آخرین به‌روزرسانی در دسترس نیست")
 
