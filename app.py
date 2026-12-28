@@ -288,21 +288,6 @@ def portfolio_score_panel(portfolio, scored):
     if details.empty:
         st.warning("برای این صندوق داده کافی جهت نمایش جزئیات امتیاز وجود ندارد.")
         return
-    fig = px.bar(
-        details, x="امتیاز معیار از ۱۰۰", y="معیار",
-        orientation="h", text_auto=".1f",
-        custom_data=["وزن معیار ٪", "سهم در امتیاز نهایی"],
-        title="امتیاز هر معیار در مقیاس صفر تا صد",
-    )
-    fig.update_traces(
-        hovertemplate="<b>%{y}</b><br>امتیاز: %{x:.1f}<br>وزن معیار: %{customdata[0]}٪"
-        "<br>سهم در امتیاز نهایی: %{customdata[1]:.2f}<extra></extra>"
-    )
-    fig.update_layout(
-        template="plotly_white", height=390, xaxis_range=[0, 100],
-        yaxis={"categoryorder": "total ascending"},
-        margin=dict(l=20, r=20, t=55, b=25),
-    )
     st.altair_chart(
         alt.Chart(details).mark_bar(cornerRadiusEnd=7, size=22).encode(
             x=alt.X("امتیاز معیار از ۱۰۰:Q", scale=alt.Scale(domain=[0, 100]), title="امتیاز از ۱۰۰"),
@@ -1543,20 +1528,6 @@ else:
         if detail_df.empty:
             st.info("برای این صندوق، داده کافی برای نمایش امتیاز معیارها وجود ندارد.")
         else:
-            detail_fig = px.bar(
-                detail_df, x="امتیاز معیار از ۱۰۰", y="معیار",
-                orientation="h", text_auto=".1f",
-                custom_data=["وزن معیار ٪", "سهم در امتیاز نهایی"],
-                title="امتیاز هر معیار در مقیاس صفر تا صد",
-            )
-            detail_fig.update_traces(
-                hovertemplate="<b>%{y}</b><br>امتیاز: %{x:.1f}<br>وزن معیار: %{customdata[0]}٪"
-                "<br>سهم در امتیاز نهایی: %{customdata[1]:.2f}<extra></extra>"
-            )
-            detail_fig.update_layout(
-                template="iranfunds", height=390, xaxis_range=[0, 100],
-                yaxis={"categoryorder": "total ascending"},
-            )
             st.altair_chart(
                 alt.Chart(detail_df).mark_bar(cornerRadiusEnd=7, size=22).encode(
                     x=alt.X("امتیاز معیار از ۱۰۰:Q", scale=alt.Scale(domain=[0, 100]), title="امتیاز از ۱۰۰"),
