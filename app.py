@@ -1331,7 +1331,9 @@ elif menu == "مقایسه صندوق‌ها":
 
         with tab_flows:
             st.subheader("اندازه صندوق و گردش پرتفوی")
-            size = data[["symbol", "reported_aum"]].dropna().copy()
+            size = data[["symbol", "reported_aum", "latest_aum"]].copy()
+            size["reported_aum"] = pd.to_numeric(size["reported_aum"], errors="coerce").fillna(size["latest_aum"])
+            size = size.dropna(subset=["reported_aum"])
             size["ارزش دارایی (میلیارد تومان)"] = size["reported_aum"] / 1_000_000_000
             show_altair_bar(size, "symbol", "ارزش دارایی (میلیارد تومان)", "ارزش دارایی صندوق‌ها", horizontal=True)
 
@@ -1397,8 +1399,10 @@ elif menu == "مقایسه صندوق‌ها":
                 if chosen_metric not in available_metrics:
                     chosen_metric = next(iter(available_metrics))
                 column = available_metrics[chosen_metric]
-                chart_data = data[["symbol", column]].copy()
+                chart_data = data[["symbol", column] + (["latest_aum"] if column == "reported_aum" else [])].copy()
                 chart_data[column] = pd.to_numeric(chart_data[column], errors="coerce")
+                if column == "reported_aum":
+                    chart_data[column] = chart_data[column].fillna(chart_data["latest_aum"])
                 if column == "reported_aum":
                     chart_data[column] = chart_data[column] / 1_000_000_000
                 chart_data = chart_data.dropna(subset=[column])
@@ -1470,7 +1474,7 @@ else:
     """, unsafe_allow_html=True)
 
     cols = st.columns(4)
-    cols[0].metric("ارزش دارایی (میلیارد تومان)", format_aum_billion(row["reported_aum"]))
+    cols[0].metric("ارزش دارایی (میلیارد تومان)", format_aum_billion(row["reported_aum"] if pd.notna(row["reported_aum"]) else row["latest_aum"]))
     cols[1].metric("بازدهی یک‌ساله", f"{row['return_year']:.2f}٪" if pd.notna(row["return_year"]) else "ناموجود")
     cols[2].metric("بتا", f"{row['beta']:.2f}" if pd.notna(row["beta"]) else "ناموجود")
     cols[3].metric("دسته‌بندی", str(row["category_name"]))
