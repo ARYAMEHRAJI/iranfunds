@@ -219,6 +219,11 @@ def sort_chart(data, category, value):
     return data.sort_values(category)
 
 
+def show_copyable_table(data, **kwargs):
+    """نمایش جدول فقط‌خواندنی با امکان انتخاب و کپی سلول‌ها."""
+    st.data_editor(data, disabled=True, **kwargs)
+
+
 def show_bar(data, x, y, title, color=None, horizontal=False):
     if data.empty or y not in data.columns:
         st.info("برای این نمودار داده کافی وجود ندارد.")
@@ -266,7 +271,7 @@ def portfolio_score_panel(portfolio, scored):
         margin=dict(l=20, r=20, t=55, b=25),
     )
     st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False, "responsive": True})
-    st.dataframe(
+    show_copyable_table(
         details[["معیار", "امتیاز معیار از ۱۰۰", "وزن پایه ٪", "وزن مؤثر خام ٪",
                   "وزن معیار ٪", "سهم در امتیاز نهایی"]]
         .rename(columns={
@@ -643,7 +648,7 @@ if menu == "معرفی سبد سرمایه‌گذاری":
             alloc_chart.update_traces(textposition="inside", textinfo="percent+label")
             st.plotly_chart(alloc_chart, use_container_width=True)
             with st.expander("جزئیات وزن هدف و وزن نهایی هر گروه"):
-                st.dataframe(pd.DataFrame(allocation_rows).round(2), hide_index=True, use_container_width=True)
+                show_copyable_table(pd.DataFrame(allocation_rows).round(2), hide_index=True, use_container_width=True)
             if "ذخیره شد" in result["save_message"]:
                 st.success(result["save_message"])
             else:
@@ -695,7 +700,7 @@ if menu == "معرفی سبد سرمایه‌گذاری":
                             "امتیاز منتخب مبنا": "امتیاز ضعیف‌ترین منتخب",
                             "اختلاف با منتخب": "اختلاف امتیاز",
                         })
-                        st.dataframe(shown.round(2), hide_index=True, use_container_width=True)
+                        show_copyable_table(shown.round(2), hide_index=True, use_container_width=True)
 
             st.subheader("تحلیل هم‌پوشانی پرتفوی صندوق‌ها")
             holding_data = load_portfolio_holdings(
@@ -714,7 +719,7 @@ if menu == "معرفی سبد سرمایه‌گذاری":
             )
             if has_holdings:
                 st.markdown("**تازگی و پوشش گزارش پرتفوی**")
-                st.dataframe(
+                show_copyable_table(
                     holding_coverage[[
                         "نماد صندوق", "تاریخ گزارش", "تعداد دارایی",
                         "مجموع وزن گزارش‌شده ٪", "وزن در سبد ٪"
@@ -737,7 +742,7 @@ if menu == "معرفی سبد سرمایه‌گذاری":
                     )
             if has_holdings and not overlap_pairs.empty:
                 st.markdown("**دارایی‌های مشترک بین دو صندوق**")
-                st.dataframe(
+                show_copyable_table(
                     overlap_pairs.round({"وزن مشترک در دو پرتفوی ٪": 2}),
                     hide_index=True, use_container_width=True
                 )
@@ -745,7 +750,7 @@ if menu == "معرفی سبد سرمایه‌گذاری":
                 st.info("داده پرتفوی موجود است، اما برای محاسبه هم‌پوشانی باید حداقل دو صندوق دارایی قابل‌شناسایی داشته باشند.")
             if has_holdings and not shared_exposures.empty:
                 st.markdown("**بزرگ‌ترین مواجهه‌های مشترک در کل سبد**")
-                st.dataframe(
+                show_copyable_table(
                     shared_exposures.head(15).round(2),
                     hide_index=True, use_container_width=True
                 )
@@ -786,7 +791,7 @@ if menu == "معرفی سبد سرمایه‌گذاری":
                                   margin=dict(l=20, r=20, t=55, b=100))
                 fig.update_xaxes(tickangle=-25)
                 st.plotly_chart(fig, use_container_width=True)
-                st.dataframe(
+                show_copyable_table(
                     comparison[["صندوق", "نام کامل صندوق", "معیار", "امتیاز معیار از ۱۰۰",
                                    "وزن پایه ٪", "وزن مؤثر خام ٪", "وزن معیار ٪",
                                    "امتیاز وزنی خام", "سهم در امتیاز نهایی"]].rename(columns={
@@ -823,10 +828,10 @@ if menu == "معرفی سبد سرمایه‌گذاری":
             )
             st.subheader("چرا بعضی گروه‌های دارایی وارد سبد نشدند؟")
             st.caption("علت هر گروه بر اساس وزن هدف، تعداد صندوق‌های موجود، پوشش داده، امتیاز معتبر و محدودیت‌های واقعی ساخت سبد محاسبه شده است.")
-            st.dataframe(category_report, hide_index=True, use_container_width=True)
+            show_copyable_table(category_report, hide_index=True, use_container_width=True)
             with st.expander(f"مشاهده دلیل انتخاب‌نشدن صندوق‌ها ({len(fund_report)} صندوق)"):
                 if not fund_report.empty:
-                    st.dataframe(fund_report, hide_index=True, use_container_width=True)
+                    show_copyable_table(fund_report, hide_index=True, use_container_width=True)
                 else:
                     st.success("تمام صندوق‌های بررسی‌شده در سبد انتخاب شده‌اند.")
             st.caption(
@@ -852,7 +857,7 @@ if menu == "معرفی سبد سرمایه‌گذاری":
                 if fund_details.empty:
                     st.info("برای این صندوق جزئیات معیارهای معتبر در دسترس نیست.")
                 else:
-                    st.dataframe(
+                    show_copyable_table(
                         fund_details[["معیار", "امتیاز معیار از ۱۰۰", "وزن پایه ٪",
                                       "وزن مؤثر خام ٪", "وزن معیار ٪", "سهم در امتیاز نهایی"]]
                         .rename(columns={
