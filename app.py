@@ -586,6 +586,50 @@ hr{border-color:#e3eaf1!important}
 .single-profile-shell .single-fund-tag{display:inline-block;background:#ffffff16;border:1px solid #ffffff20;color:#a8dfd3;border-radius:20px;padding:5px 12px;font-size:9px}
 .single-profile-monogram{width:80px;height:80px;border:1px solid #ffffff55;border-radius:24px;display:grid;place-items:center;font-size:48px;color:#84ddca;font-weight:950;transform:rotate(7deg)}
 @media(max-width:750px){.workspace-heading{padding:25px 20px;min-height:0}.workspace-art,.comparison-art,.fund-art{display:none}.workspace-heading h1{font-size:27px!important}.single-profile-shell{padding:18px}.single-profile-monogram{width:58px;height:58px;font-size:34px}.single-profile-shell .single-fund-symbol{font-size:27px}}
+
+/* اصلاح قطعی کنتراست منوی کناری */
+[data-testid="stSidebar"],
+[data-testid="stSidebar"] > div,
+[data-testid="stSidebar"] section,
+[data-testid="stSidebar"] [data-testid="stSidebarContent"],
+[data-testid="stSidebar"] [data-testid="stVerticalBlock"],
+[data-testid="stSidebar"] [data-testid="stElementContainer"]{
+ background-color:#101d32!important;
+ color:#f4f7fb!important;
+}
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"],
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] *,
+[data-testid="stSidebar"] p,
+[data-testid="stSidebar"] span,
+[data-testid="stSidebar"] label{
+ color:#f4f7fb!important;
+}
+[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"]{
+ background:transparent!important;
+}
+[data-testid="stSidebar"] [data-testid="stRadio"] [role="radio"],
+[data-testid="stSidebar"] [data-testid="stRadio"] label,
+[data-testid="stSidebar"] [role="radio"] label{
+ background:#1a2c43!important;
+ color:#e4edf6!important;
+ border:1px solid #ffffff18!important;
+ border-radius:12px!important;
+}
+[data-testid="stSidebar"] [data-testid="stRadio"] [role="radio"] *,
+[data-testid="stSidebar"] [data-testid="stRadio"] label *{
+ color:inherit!important;
+}
+[data-testid="stSidebar"] [data-testid="stRadio"] [role="radio"][aria-checked="true"],
+[data-testid="stSidebar"] [data-testid="stRadio"] label:has(input:checked){
+ background:#159b83!important;
+ border-color:#159b83!important;
+ color:#ffffff!important;
+}
+[data-testid="stSidebar"] [data-testid="stRadio"] [role="radio"][aria-checked="true"] *,
+[data-testid="stSidebar"] [data-testid="stRadio"] label:has(input:checked) *{
+ color:#ffffff!important;
+}
+
 </style>
 <div class="app-topbar">
   <div class="app-brand"><span class="app-brand-icon">ف</span><span>ایران‌فاندز</span><span class="app-brand-en">INVESTMENT INTELLIGENCE</span></div>
