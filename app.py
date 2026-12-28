@@ -630,6 +630,43 @@ hr{border-color:#e3eaf1!important}
  color:#ffffff!important;
 }
 
+
+/* جلوگیری از شکستن حروف و کلمات منوی کناری */
+[data-testid="stSidebar"]{
+ min-width:290px!important;
+ width:290px!important;
+}
+[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"]{
+ width:100%!important;
+}
+[data-testid="stSidebar"] [data-testid="stRadio"] [role="radio"],
+[data-testid="stSidebar"] [data-testid="stRadio"] label{
+ box-sizing:border-box!important;
+ width:100%!important;
+ min-width:0!important;
+ min-height:48px!important;
+ height:auto!important;
+ display:flex!important;
+ align-items:center!important;
+ justify-content:flex-start!important;
+ padding:12px 14px!important;
+ white-space:normal!important;
+ word-break:keep-all!important;
+ overflow-wrap:normal!important;
+ line-height:1.9!important;
+ text-align:right!important;
+}
+[data-testid="stSidebar"] [data-testid="stRadio"] [role="radio"] *,
+[data-testid="stSidebar"] [data-testid="stRadio"] label *{
+ white-space:normal!important;
+ word-break:keep-all!important;
+ overflow-wrap:normal!important;
+ line-height:1.9!important;
+}
+@media(max-width:850px){
+ [data-testid="stSidebar"]{min-width:290px!important;width:290px!important}
+}
+
 </style>
 <div class="app-topbar">
   <div class="app-brand"><span class="app-brand-icon">ف</span><span>ایران‌فاندز</span><span class="app-brand-en">INVESTMENT INTELLIGENCE</span></div>
