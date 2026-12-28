@@ -462,18 +462,34 @@ p{line-height:2!important}
 }
 [data-testid="stMetricLabel"] p{font-size:10px!important;color:#7d8da0!important;font-weight:800!important}
 [data-testid="stMetricValue"]{font-size:clamp(19px,2vw,27px)!important;color:var(--navy)!important;font-weight:900!important}
-[data-testid="stTabs"]{margin:18px 0!important}
+[data-testid="stTabs"]{margin:20px 0 24px!important}
 [data-testid="stTabs"] [role="tablist"]{
- display:flex!important;gap:5px!important;padding:6px!important;background:#e8eef4!important;
- border-radius:13px!important;flex-wrap:wrap!important
+ display:flex!important;gap:9px!important;padding:9px!important;
+ background:linear-gradient(120deg,#ffffff,#f7fafc)!important;
+ border:1px solid #e1e9f0!important;border-radius:17px!important;
+ box-shadow:0 7px 22px #172b460c!important;flex-wrap:wrap!important;
 }
 [data-testid="stTabs"] button[role="tab"]{
- border:0!important;border-radius:9px!important;background:transparent!important;color:#718096!important;
- font-weight:800!important;padding:10px 14px!important
+ flex:1 1 auto!important;min-height:48px!important;
+ border:1px solid transparent!important;border-radius:12px!important;
+ background:#f3f6f9!important;color:#687b90!important;
+ font-family:"Vazirmatn",sans-serif!important;font-size:13px!important;
+ font-weight:850!important;padding:11px 17px!important;
+ transition:all .18s ease!important;
+}
+[data-testid="stTabs"] button[role="tab"]:hover{
+ background:#e9f5f2!important;color:#087d69!important;border-color:#ccebe2!important;
 }
 [data-testid="stTabs"] button[role="tab"][aria-selected="true"]{
- background:#fff!important;color:var(--navy)!important;box-shadow:0 2px 8px #172b4614!important
+ background:linear-gradient(120deg,#10243b,#176b68)!important;
+ color:#fff!important;border-color:#176b68!important;
+ box-shadow:0 6px 15px #12675b30!important;
 }
+[data-testid="stTabs"] button[role="tab"][aria-selected="true"] p{
+ color:#fff!important;font-weight:900!important;
+}
+[data-testid="stTabs"] [data-baseweb="tab-highlight"]{display:none!important}
+[data-testid="stTabs"] [data-baseweb="tab-border"]{display:none!important}
 [data-testid="stSelectbox"] [data-baseweb="select"]>div,[data-testid="stTextInput"] input,
 [data-testid="stNumberInput"] input,[data-testid="stTextArea"] textarea{
  min-height:46px!important;border:1px solid #dce5ed!important;border-radius:11px!important;background:#fff!important
@@ -1532,7 +1548,7 @@ else:
     st.caption("امتیاز این صندوق نسبت به صندوق‌های هم‌گروه محاسبه شده است، نه نسبت به همه گروه‌های دارایی.")
 
     tab_returns, tab_allocation, tab_risk, tab_details = st.tabs([
-        "بازدهی و قیمت", "ترکیب دارایی", "ریسک و امتیاز", "پرتفوی و مشخصات"
+        "📈 بازدهی و قیمت", "🧩 ترکیب دارایی", "⚖️ ریسک و امتیاز", "📂 پرتفوی و مشخصات"
     ])
 
     with tab_returns:
