@@ -686,7 +686,7 @@ if menu == "معرفی سبد سرمایه‌گذاری":
                     "این گزینه‌ها به‌صورت خودکار وارد سبد نمی‌شوند."
                 )
                 for kind, choices in alternatives.groupby("نوع دارایی", sort=False):
-                    with st.expander(f"گزینه‌های جایگزین گروه {kind}"):
+                    with st.expander(f"گزینه‌های جایگزین گروه {kind}", expanded=True):
                         shown = choices[[
                             "رتبه جایگزین", "symbol", "name", "سبک صندوق", "امتیاز",
                             "پوشش داده ٪", "امتیاز منتخب مبنا", "اختلاف با منتخب"
@@ -710,14 +710,24 @@ if menu == "معرفی سبد سرمایه‌گذاری":
                 "این تحلیل از آخرین پرتفوی ذخیره‌شده هر صندوق استفاده می‌کند. "
                 "تاریخ گزارش صندوق‌ها ممکن است متفاوت باشد و نتایج، برآوردی از هم‌پوشانی دارایی‌های قابل‌شناسایی است."
             )
-            st.markdown("**تازگی و پوشش گزارش پرتفوی**")
-            st.dataframe(
-                holding_coverage[[
-                    "نماد صندوق", "تاریخ گزارش", "تعداد دارایی",
-                    "مجموع وزن گزارش‌شده ٪", "وزن در سبد ٪"
-                ]].round(2),
-                hide_index=True, use_container_width=True
+            has_holdings = (
+                not holding_coverage.empty
+                and pd.to_numeric(holding_coverage["تعداد دارایی"], errors="coerce").fillna(0).sum() > 0
             )
+            if has_holdings:
+                st.markdown("**تازگی و پوشش گزارش پرتفوی**")
+                st.dataframe(
+                    holding_coverage[[
+                        "نماد صندوق", "تاریخ گزارش", "تعداد دارایی",
+                        "مجموع وزن گزارش‌شده ٪", "وزن در سبد ٪"
+                    ]].round(2),
+                    hide_index=True, use_container_width=True
+                )
+            else:
+                st.warning(
+                    "برای صندوق‌های این سبد، داده پرتفوی قابل‌شناسایی در پایگاه داده محلی موجود نیست. "
+                    "این بخش بدون دریافت اطلاعات جدید از Investats قابل محاسبه نیست."
+                )
             report_dates = pd.to_datetime(holding_coverage["تاریخ گزارش"], errors="coerce")
             if report_dates.notna().any():
                 oldest_report = report_dates.min()
@@ -727,15 +737,15 @@ if menu == "معرفی سبد سرمایه‌گذاری":
                         f"قدیمی‌ترین گزارش پرتفوی منتخب {report_age} روز قبل ثبت شده است. "
                         "نتایج هم‌پوشانی را با احتیاط تفسیر کن."
                     )
-            if not overlap_pairs.empty:
+            if has_holdings and not overlap_pairs.empty:
                 st.markdown("**دارایی‌های مشترک بین دو صندوق**")
                 st.dataframe(
                     overlap_pairs.round({"وزن مشترک در دو پرتفوی ٪": 2}),
                     hide_index=True, use_container_width=True
                 )
-            else:
-                st.info("برای محاسبه هم‌پوشانی، داده قابل‌شناسایی از حداقل دو صندوق لازم است.")
-            if not shared_exposures.empty:
+            elif has_holdings:
+                st.info("داده پرتفوی موجود است، اما برای محاسبه هم‌پوشانی باید حداقل دو صندوق دارایی قابل‌شناسایی داشته باشند.")
+            if has_holdings and not shared_exposures.empty:
                 st.markdown("**بزرگ‌ترین مواجهه‌های مشترک در کل سبد**")
                 st.dataframe(
                     shared_exposures.head(15).round(2),
@@ -745,7 +755,7 @@ if menu == "معرفی سبد سرمایه‌گذاری":
                     "سهم از کل سبد با ضرب وزن هر دارایی در هر صندوق در وزن همان صندوق در سبد محاسبه شده است. "
                     "این عدد جمع مواجهه واقعی از طریق صندوق‌های منتخب را نشان می‌دهد."
                 )
-            else:
+            elif has_holdings:
                 st.info("اطلاعات کافی برای محاسبه مواجهه دارایی‌های پایه در دسترس نیست.")
 
             allocated = float(portfolio["سهم پیشنهادی ٪"].sum())
@@ -838,7 +848,8 @@ if menu == "معرفی سبد سرمایه‌گذاری":
         st.caption("در این بخش می‌توانی ببینی امتیاز نهایی هر صندوق دقیقاً از کدام معیارها ساخته شده، هر معیار چه امتیازی گرفته و چه وزنی در محاسبه داشته است.")
         for _, item in portfolio.iterrows():
             fund_label = str(item.get("symbol") or "").strip() or str(item["name"])
-            with st.expander(f'{fund_label} — امتیاز نهایی {display_score:.1f} از ۱۰۰'):
+            fund_score = final_fund_score(scored, int(item["id"]))
+            with st.expander(f'{fund_label} — امتیاز نهایی {fund_score:.1f} از ۱۰۰'):
                 fund_details = score_breakdown(scored, int(item["id"]))
                 if fund_details.empty:
                     st.info("برای این صندوق جزئیات معیارهای معتبر در دسترس نیست.")
