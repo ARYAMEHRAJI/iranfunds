@@ -554,6 +554,11 @@ hr{border-color:#e3eaf1!important}
 .comparison-art b{position:absolute;left:4px;top:7px;color:#fff;font-size:20px;font-weight:950}
 .fund-art-circle{width:98px;height:98px;border-radius:30px;border:1px solid #83e3d1;background:linear-gradient(145deg,#ffffff16,#ffffff04);display:grid;place-items:center;color:#8ce4d1;font-size:55px;font-weight:950;transform:rotate(-8deg)}
 .fund-art span{position:absolute;left:0;bottom:2px;color:#b1d6cf;font-size:8px;letter-spacing:2px;line-height:1.5}
+
+.allocation-summary{padding:18px;border:1px solid #e2ecef;background:#fff;border-radius:15px;margin-bottom:10px}
+.allocation-summary span,.allocation-summary small{display:block;font-size:10px;color:#8492a1}
+.allocation-summary strong{display:block;font-size:30px;color:#14263c;font-weight:950;margin:5px 0}
+.fund-card-kicker{font-size:8px;color:#14a087;font-weight:900;letter-spacing:1.1px}
 .step-shell{padding:18px 22px;border:1px solid #e1eaf0;border-radius:17px;background:#fff;margin:12px 0 18px;box-shadow:0 8px 25px #102d4207}
 .step-topline,.step-foot{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#75869a}
 .step-topline b{color:#119b83;font-size:12px}
@@ -896,15 +901,25 @@ elif menu == "معرفی سبد سرمایه‌گذاری":
                 actual_weight = float(actual_groups.get(kind, 0))
                 if float(target_weight) > 0 or actual_weight > 0:
                     allocation_rows.append({"گروه دارایی": kind, "وزن ثابت هدف ٪": float(target_weight), "وزن نهایی ٪": actual_weight})
-            st.markdown("**ترکیب دارایی سبد پیشنهادی**")
-            alloc_chart = px.pie(
-                pd.DataFrame(allocation_rows).loc[lambda df: df["وزن نهایی ٪"] > 0],
-                names="گروه دارایی", values="وزن نهایی ٪", hole=0.68,
-                title="سهم هر گروه از کل سبد"
-            )
-            alloc_chart.update_layout(template="iranfunds", height=390, legend_title_text="")
-            alloc_chart.update_traces(textposition="inside", textinfo="percent+label")
-            st.plotly_chart(alloc_chart, use_container_width=True)
+            alloc_col, summary_col = st.columns([1.55, 1])
+            with alloc_col:
+                st.markdown("**ترکیب گروه‌های دارایی**")
+                alloc_chart = px.pie(
+                    pd.DataFrame(allocation_rows).loc[lambda df: df["وزن نهایی ٪"] > 0],
+                    names="گروه دارایی", values="وزن نهایی ٪", hole=0.68,
+                    title="سهم هر گروه از کل سبد"
+                )
+                alloc_chart.update_layout(template="iranfunds", height=390, legend_title_text="",
+                                          margin=dict(l=8, r=8, t=48, b=8),
+                                          legend=dict(orientation="h", y=-0.08))
+                alloc_chart.update_traces(textposition="inside", textinfo="percent+label")
+                st.plotly_chart(alloc_chart, use_container_width=True,
+                                config={"displayModeBar": False, "responsive": True})
+            with summary_col:
+                st.markdown('<div class="allocation-summary"><span>تعداد صندوق‌های منتخب</span><strong>' + str(len(portfolio)) + '</strong><small>صندوق در سبد پیشنهادی</small></div>', unsafe_allow_html=True)
+                st.markdown('<div class="allocation-summary"><span>مجموع سرمایه تخصیص‌یافته</span><strong>۱۰۰٪</strong><small>تمام سرمایه بین گزینه‌های واجد شرایط توزیع شده</small></div>', unsafe_allow_html=True)
+                if result["amount"]:
+                    st.markdown('<div class="allocation-summary"><span>سرمایه اولیه</span><strong style="font-size:21px">' + f'{result["amount"]:,.0f}' + '</strong><small>تومان</small></div>', unsafe_allow_html=True)
             with st.expander("جزئیات وزن هدف و وزن نهایی هر گروه"):
                 show_copyable_table(pd.DataFrame(allocation_rows).round(2), hide_index=True, use_container_width=True)
             if "ذخیره شد" in result["save_message"]:
@@ -917,10 +932,11 @@ elif menu == "معرفی سبد سرمایه‌گذاری":
                 with st.container(border=True):
                     cols = st.columns([3, 1, 1])
                     symbol = str(item.get("symbol") or "").strip()
+                    cols[0].markdown('<div class="fund-card-kicker">SELECTED FUND · ' + str(item["نوع دارایی"]) + '</div>', unsafe_allow_html=True)
                     cols[0].markdown("### " + (symbol if symbol else "نماد ثبت نشده"))
                     cols[0].caption(str(item["name"]))
-                    cols[1].metric("امتیاز نسبی صندوق", f'{display_score:.1f} از ۱۰۰')
-                    cols[2].metric("وزن در سبد", f'{item["سهم پیشنهادی ٪"]:.1f}٪')
+                    cols[1].metric("امتیاز نسبی", f'{display_score:.1f}')
+                    cols[2].metric("وزن سبد", f'{item["سهم پیشنهادی ٪"]:.1f}٪')
                     st.caption(f'دسته‌بندی ثبت‌شده در Investats: {item["category_name"] or "نامشخص"}')
                     st.caption(f'گروه دارایی: {item["نوع دارایی"]} | سبک صندوق: {item.get("سبک صندوق", "نامشخص")} | پوشش داده: {item["پوشش داده ٪"]:.0f}٪')
                     if item.get("سبک صندوق") == "اهرمـی":
