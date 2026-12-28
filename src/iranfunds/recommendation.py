@@ -460,6 +460,15 @@ def score_breakdown(scored, fund_id):
     return pd.DataFrame(rows)
 
 
+def final_fund_score(scored, fund_id):
+    """امتیاز نهایی را از همان اجزایی می‌سازد که در جدول جزئیات نمایش داده می‌شوند."""
+    details = score_breakdown(scored, fund_id)
+    if not details.empty:
+        return float(details["سهم در امتیاز نهایی"].sum())
+    row = scored.loc[scored["id"] == fund_id, "امتیاز"]
+    return float(row.iloc[0]) if not row.empty and pd.notna(row.iloc[0]) else float("nan")
+
+
 def exclusion_report(scored, portfolio, targets, min_coverage=35, min_score=50, min_weight=0.01, exclude_sector=False, conservative=False, redistribute_missing=False, risk_level="متوسط", experienced=False, horizon=None):
     """دلیل ورود یا کنارماندن گروه‌ها و صندوق‌ها را با قواعد ساخت سبد هماهنگ می‌کند."""
     data = scored.copy()
