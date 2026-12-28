@@ -635,7 +635,7 @@ if menu == "معرفی سبد سرمایه‌گذاری":
                     allocation_rows.append({"گروه دارایی": kind, "وزن ثابت هدف ٪": float(target_weight), "وزن نهایی ٪": actual_weight})
             st.markdown("**ترکیب دارایی سبد پیشنهادی**")
             alloc_chart = px.pie(
-                pd.DataFrame(allocation_rows).query("`وزن نهایی ٪` > 0"),
+                pd.DataFrame(allocation_rows).loc[lambda df: df["وزن نهایی ٪"] > 0],
                 names="گروه دارایی", values="وزن نهایی ٪", hole=0.68,
                 title="سهم هر گروه از کل سبد"
             )
