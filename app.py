@@ -672,6 +672,82 @@ if menu == "معرفی سبد سرمایه‌گذاری":
                     if result["amount"]:
                         st.caption(f'مبلغ پیشنهادی تقریبی: {item["سهم پیشنهادی ٪"] * result["amount"] / 100:,.0f} تومان')
 
+            st.subheader("صندوق‌های جایگزین هر گروه")
+            alternatives = fund_alternatives(
+                scored, portfolio, targets, risk_level=risk_level,
+                experienced=experienced, horizon=q1, top_n=3
+            )
+            if alternatives.empty:
+                st.info("صندوق جایگزین واجد شرایطی با حداقل پوشش و امتیاز فعلی پیدا نشد.")
+            else:
+                st.caption(
+                    "سه گزینه بعدی هر گروه بر اساس امتیاز و پوشش داده نمایش داده می‌شوند. "
+                    "اختلاف امتیاز با ضعیف‌ترین صندوق منتخب همان گروه سنجیده شده است؛ "
+                    "این گزینه‌ها به‌صورت خودکار وارد سبد نمی‌شوند."
+                )
+                for kind, choices in alternatives.groupby("نوع دارایی", sort=False):
+                    with st.expander(f"گزینه‌های جایگزین گروه {kind}"):
+                        shown = choices[[
+                            "رتبه جایگزین", "symbol", "name", "سبک صندوق", "امتیاز",
+                            "پوشش داده ٪", "امتیاز منتخب مبنا", "اختلاف با منتخب"
+                        ]].rename(columns={
+                            "رتبه جایگزین": "رتبه", "symbol": "نماد",
+                            "name": "نام صندوق", "سبک صندوق": "سبک",
+                            "امتیاز": "امتیاز نسبی", "پوشش داده ٪": "پوشش داده ٪",
+                            "امتیاز منتخب مبنا": "امتیاز ضعیف‌ترین منتخب",
+                            "اختلاف با منتخب": "اختلاف امتیاز",
+                        })
+                        st.dataframe(shown.round(2), hide_index=True, use_container_width=True)
+
+            st.subheader("تحلیل هم‌پوشانی پرتفوی صندوق‌ها")
+            holding_data = load_portfolio_holdings(
+                tuple(portfolio["id"].astype(int).tolist())
+            )
+            overlap_pairs, shared_exposures, holding_coverage = portfolio_overlap(
+                holding_data, portfolio
+            )
+            st.caption(
+                "این تحلیل از آخرین پرتفوی ذخیره‌شده هر صندوق استفاده می‌کند. "
+                "تاریخ گزارش صندوق‌ها ممکن است متفاوت باشد و نتایج، برآوردی از هم‌پوشانی دارایی‌های قابل‌شناسایی است."
+            )
+            st.markdown("**تازگی و پوشش گزارش پرتفوی**")
+            st.dataframe(
+                holding_coverage[[
+                    "نماد صندوق", "تاریخ گزارش", "تعداد دارایی",
+                    "مجموع وزن گزارش‌شده ٪", "وزن در سبد ٪"
+                ]].round(2),
+                hide_index=True, use_container_width=True
+            )
+            report_dates = pd.to_datetime(holding_coverage["تاریخ گزارش"], errors="coerce")
+            if report_dates.notna().any():
+                oldest_report = report_dates.min()
+                report_age = (pd.Timestamp.now().normalize() - oldest_report.normalize()).days
+                if report_age > 90:
+                    st.warning(
+                        f"قدیمی‌ترین گزارش پرتفوی منتخب {report_age} روز قبل ثبت شده است. "
+                        "نتایج هم‌پوشانی را با احتیاط تفسیر کن."
+                    )
+            if not overlap_pairs.empty:
+                st.markdown("**دارایی‌های مشترک بین دو صندوق**")
+                st.dataframe(
+                    overlap_pairs.round({"وزن مشترک در دو پرتفوی ٪": 2}),
+                    hide_index=True, use_container_width=True
+                )
+            else:
+                st.info("برای محاسبه هم‌پوشانی، داده قابل‌شناسایی از حداقل دو صندوق لازم است.")
+            if not shared_exposures.empty:
+                st.markdown("**بزرگ‌ترین مواجهه‌های مشترک در کل سبد**")
+                st.dataframe(
+                    shared_exposures.head(15).round(2),
+                    hide_index=True, use_container_width=True
+                )
+                st.caption(
+                    "سهم از کل سبد با ضرب وزن هر دارایی در هر صندوق در وزن همان صندوق در سبد محاسبه شده است. "
+                    "این عدد جمع مواجهه واقعی از طریق صندوق‌های منتخب را نشان می‌دهد."
+                )
+            else:
+                st.info("اطلاعات کافی برای محاسبه مواجهه دارایی‌های پایه در دسترس نیست.")
+
             allocated = float(portfolio["سهم پیشنهادی ٪"].sum())
             st.subheader("توزیع سبد پیشنهادی")
             st.caption("وزن گروه‌های دارایی بر اساس الگوی ثابت سطح ریسک تعیین می‌شود. پاسخ‌های پرسشنامه برای تشخیص سطح ریسک و محدودیت انتخاب صندوق‌ها استفاده می‌شوند، نه تغییر درصدهای پایه. اگر گروهی صندوق واجد شرایط نداشته باشد، وزن آن با رعایت ظرفیت و محدودیت‌های سبد میان گروه‌های واجد شرایط بازتوزیع می‌شود.")
