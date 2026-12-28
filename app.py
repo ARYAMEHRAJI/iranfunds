@@ -429,10 +429,151 @@ hr { border-color:#dfe7ef !important; }
     .hero h1 { font-size:25px; }
     [data-testid="stVerticalBlockBorderWrapper"] { padding:11px 12px !important; }
 }
+
+/* بازطراحی بصری نسخه حرفه‌ای */
+:root {
+  --ink:#10263f; --muted:#64758a; --line:#e4ebf2;
+  --brand:#126b78; --brand2:#1a8b8b; --paper:#f5f8fc;
+}
+html, body, [data-testid="stAppViewContainer"] {
+  background:
+    radial-gradient(ellipse at 92% 0%, rgba(32,139,145,.10), transparent 28%),
+    radial-gradient(ellipse at 4% 18%, rgba(39,94,153,.08), transparent 25%),
+    #f5f8fc !important;
+}
+[data-testid="stMainBlockContainer"] {
+  max-width:1440px !important; padding:1.5rem clamp(1rem,3vw,3rem) 4rem !important;
+}
+[data-testid="stToolbar"], #MainMenu, footer {visibility:hidden !important;}
+.hero {
+  min-height:190px; padding:36px 42px !important; margin:4px 0 22px !important;
+  border:1px solid rgba(255,255,255,.13);
+  border-radius:28px !important;
+  background:
+    radial-gradient(circle at 12% 110%,rgba(73,205,190,.23),transparent 30%),
+    linear-gradient(118deg,#0b2038 0%,#123c59 48%,#126b78 100%) !important;
+  box-shadow:0 22px 50px rgba(13,44,69,.17) !important;
+}
+.hero:before {
+  content:""; position:absolute; inset:0; opacity:.12; pointer-events:none;
+  background-image:linear-gradient(rgba(255,255,255,.18) 1px,transparent 1px),
+                   linear-gradient(90deg,rgba(255,255,255,.18) 1px,transparent 1px);
+  background-size:34px 34px;
+  mask-image:linear-gradient(90deg,black,transparent 75%);
+}
+.hero:after {
+  width:280px !important; height:280px !important; left:-70px !important; top:-145px !important;
+  border-color:rgba(255,255,255,.18) !important;
+}
+.hero h1 {font-size:clamp(32px,4vw,46px) !important; letter-spacing:-1.3px !important; margin:12px 0 8px !important;}
+.hero p {font-size:15px !important; max-width:620px; line-height:2 !important;}
+.hero small {
+  display:inline-flex; padding:6px 12px; border-radius:30px;
+  border:1px solid rgba(255,255,255,.2); background:rgba(255,255,255,.09);
+  letter-spacing:0 !important;
+}
+.st-key-main_menu {
+  padding:9px !important; border-radius:18px !important;
+  background:rgba(255,255,255,.88) !important; backdrop-filter:blur(14px);
+  border:1px solid #e1eaf1 !important; box-shadow:0 10px 28px rgba(19,48,75,.07) !important;
+}
+.st-key-main_menu [role="radiogroup"] {gap:8px !important;}
+.st-key-main_menu [role="radio"] {
+  flex:1; justify-content:center; border-radius:13px !important;
+  min-height:48px !important; background:transparent !important;
+  color:#52677b !important; transition:all .2s ease;
+}
+.st-key-main_menu [role="radio"][aria-checked="true"] {
+  background:linear-gradient(115deg,#123b59,#147783) !important;
+  color:#fff !important; box-shadow:0 7px 17px rgba(18,92,111,.22) !important;
+}
+h1,h2,h3 {letter-spacing:-.35px !important;}
+h1 {font-size:clamp(25px,3vw,34px) !important; margin-top:1.15rem !important;}
+h2 {font-size:23px !important;}
+h3 {font-size:18px !important;}
+[data-testid="stCaptionContainer"] p {font-size:12.5px !important; color:#718197 !important;}
+[data-testid="stVerticalBlockBorderWrapper"] {
+  background:rgba(255,255,255,.96) !important; border:1px solid #e2eaf1 !important;
+  border-radius:20px !important; padding:18px 20px !important;
+  box-shadow:0 8px 26px rgba(19,48,75,.045) !important;
+  transition:transform .18s ease, box-shadow .18s ease;
+}
+[data-testid="stVerticalBlockBorderWrapper"]:hover {
+  box-shadow:0 12px 30px rgba(19,48,75,.075) !important;
+}
+[data-testid="stMetric"] {
+  border:1px solid #e2eaf1 !important; border-radius:18px !important;
+  padding:18px !important; background:linear-gradient(145deg,#fff,#f8fbfd) !important;
+  box-shadow:0 7px 20px rgba(19,48,75,.045) !important;
+}
+[data-testid="stMetricLabel"] {color:#687c90 !important;font-weight:600 !important;}
+[data-testid="stMetricValue"] {color:#123c59 !important;font-weight:800 !important;}
+[data-testid="stTabs"] [role="tablist"] {
+  padding:7px !important; gap:6px !important; border:1px solid #e3ebf2 !important;
+  border-radius:15px !important; background:#fff !important;
+}
+[data-testid="stTabs"] button[role="tab"] {
+  border-radius:10px !important; border:0 !important; min-height:42px;
+  background:transparent !important; color:#61758a !important;
+}
+[data-testid="stTabs"] button[role="tab"][aria-selected="true"] {
+  background:#123f5c !important; color:#fff !important;
+  box-shadow:0 4px 12px rgba(18,63,92,.16);
+}
+[data-testid="stTextInput"] input, [data-testid="stNumberInput"] input,
+[data-testid="stDateInput"] input, [data-testid="stSelectbox"] [data-baseweb="select"] > div,
+[data-testid="stTextArea"] textarea {
+  border-radius:12px !important; border-color:#d6e1ea !important;
+  background:#fbfdff !important; min-height:46px;
+}
+[data-testid="stRadio"] div[role="radiogroup"] label {
+  border-radius:13px !important; border-color:#e0e8ef !important;
+  background:#f8fafc !important; padding:11px 14px !important;
+}
+[data-testid="stRadio"] div[role="radiogroup"] label:has(input:checked) {
+  background:#e9f5f5 !important; border:1.5px solid #25818a !important;
+  box-shadow:0 3px 10px rgba(37,129,138,.08);
+}
+.stButton > button, [data-testid="stFormSubmitButton"] button {
+  min-height:47px !important; border-radius:13px !important;
+  font-size:14px !important; transition:all .18s ease !important;
+}
+.stButton > button[kind="primary"], [data-testid="stFormSubmitButton"] button[kind="primary"] {
+  background:linear-gradient(110deg,#123e5d,#16818a) !important;
+  box-shadow:0 7px 17px rgba(20,105,119,.19) !important;
+}
+.stButton > button[kind="primary"]:hover,
+[data-testid="stFormSubmitButton"] button[kind="primary"]:hover {
+  transform:translateY(-1px); box-shadow:0 10px 22px rgba(20,105,119,.25) !important;
+}
+[data-testid="stExpander"] {
+  border:1px solid #e2eaf1 !important; border-radius:15px !important;
+  background:#fff !important; overflow:hidden;
+}
+[data-testid="stDataFrame"], [data-testid="stTable"] {
+  border:1px solid #e1e9f0 !important; border-radius:14px !important; overflow:hidden;
+}
+[data-testid="stPlotlyChart"] {
+  border-radius:18px !important; border:1px solid #e4ebf2 !important;
+  background:#fff !important; box-shadow:0 6px 20px rgba(19,48,75,.035);
+}
+[data-testid="stAlert"] {border-radius:15px !important; padding:14px 17px !important;}
+hr {margin:1.4rem 0 !important; border-color:#e3eaf1 !important;}
+@media (max-width:760px) {
+  [data-testid="stMainBlockContainer"] {padding:.8rem .7rem 2rem !important;}
+  .hero {padding:25px 22px !important; min-height:160px !important; border-radius:21px !important;}
+  .hero h1 {font-size:31px !important;}
+  .st-key-main_menu [role="radiogroup"] {flex-direction:column !important;}
+  .st-key-main_menu [role="radio"] {width:100% !important;}
+  [data-testid="stVerticalBlockBorderWrapper"] {padding:13px !important;}
+  [data-testid="stTabs"] [role="tablist"] {overflow-x:auto !important; flex-wrap:nowrap !important;}
+  [data-testid="stTabs"] button[role="tab"] {white-space:nowrap !important;}
+}
+
 </style>
-<div class="hero"><small>سامانه تحلیل صندوق‌های سرمایه‌گذاری</small>
+<div class="hero"><small>پلتفرم هوشمند تحلیل و انتخاب صندوق</small>
 <h1>ایران‌فاندز</h1>
-<p>مقایسه دقیق، ارزیابی ریسک و ساخت سبد متناسب با نیاز سرمایه‌گذار</p></div>
+<p>داده‌های بازار را به تصمیم‌های روشن‌تر تبدیل کن؛ صندوق‌ها را مقایسه کن، ریسک را بسنج و سبدی متناسب با افق سرمایه‌گذاری‌ات بساز.</p></div>
 """, unsafe_allow_html=True)
 
 funds = load_funds()
