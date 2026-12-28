@@ -1,6 +1,6 @@
 import pandas as pd
 
-from iranfunds.recommendation import classify_fund, fund_strategy, fund_peer_group, exclusion_report, make_portfolio, score_breakdown, portfolio_targets
+from iranfunds.recommendation import classify_fund, fund_strategy, fund_peer_group, exclusion_report, make_portfolio, score_breakdown, portfolio_targets, peer_percentile
 
 
 def sample_funds():
@@ -37,10 +37,11 @@ def test_missing_asset_group_is_redistributed_without_cash():
     assert result["سهم پیشنهادی ٪"].max() <= 40
 
 
-def test_mixed_funds_are_not_selected_without_asset_decomposition():
+def test_mixed_funds_can_be_selected_without_asset_decomposition():
     data = sample_funds()
-    result, _ = make_portfolio(data, {"درآمد ثابت": 35, "طلا": 40, "سهامی": 15, "نقره": 6, "سایر کالایی": 4})
-    assert "مختلط" not in result["نوع دارایی"].tolist()
+    targets = {"درآمد ثابت": 30, "طلا": 30, "سهامی": 15, "مختلط": 5, "نقره": 20}
+    result, _ = make_portfolio(data, targets)
+    assert "مختلط" in result["نوع دارایی"].tolist()
 
 
 def test_portfolio_has_no_fixed_fund_count_limit():
@@ -75,15 +76,19 @@ def test_fund_classification_handles_gold_and_leverage():
     assert classify_fund({"name": "پروژه برق خورشیدی", "category_name": "صندوق پروژه"}) == "پروژه‌ای"
 
 
-def test_mixed_funds_are_excluded_until_their_assets_are_decomposed():
+def test_mixed_funds_without_asset_data_are_eligible_and_reported():
     data = pd.DataFrame([
         {"id": 1, "symbol": "FIX1", "name": "درآمد ثابت یک", "category_name": "درآمد ثابت", "نوع دارایی": "درآمد ثابت", "امتیاز": 90, "پوشش داده ٪": 80},
         {"id": 2, "symbol": "FIX2", "name": "درآمد ثابت دو", "category_name": "درآمد ثابت", "نوع دارایی": "درآمد ثابت", "امتیاز": 85, "پوشش داده ٪": 80},
         {"id": 3, "symbol": "FIX3", "name": "درآمد ثابت سه", "category_name": "درآمد ثابت", "نوع دارایی": "درآمد ثابت", "امتیاز": 80, "پوشش داده ٪": 80},
-        {"id": 4, "symbol": "MIX", "name": "مختلط", "category_name": "مختلط", "نوع دارایی": "مختلط", "امتیاز": 99, "پوشش داده ٪": 80, "stock_pct": 20},
+        {"id": 4, "symbol": "MIX", "name": "مختلط", "category_name": "مختلط", "نوع دارایی": "مختلط", "امتیاز": 99, "پوشش داده ٪": 80},
     ])
-    result, _ = make_portfolio(data, {"درآمد ثابت": 35, "طلا": 40, "سهامی": 15, "نقره": 6, "سایر کالایی": 4})
-    assert "مختلط" not in result["نوع دارایی"].tolist()
+    targets = {"درآمد ثابت": 90, "مختلط": 10}
+    result, _ = make_portfolio(data, targets)
+    assert "مختلط" in result["نوع دارایی"].tolist()
+    categories, _ = exclusion_report(data, result, targets)
+    mixed = categories[categories["گروه دارایی"] == "مختلط"].iloc[0]
+    assert mixed["واجد شرایط"] == 1
 
 def test_exclusion_report_explains_unallocated_group_capacity():
     data = sample_funds()
@@ -261,3 +266,13 @@ def test_leverage_is_removed_when_user_is_not_experienced_or_horizon_is_short():
         )
         assert "LEV" not in result["symbol"].tolist()
         assert round(result["سهم پیشنهادی ٪"].sum(), 6) == 100
+
+
+def test_single_fund_peer_group_gets_neutral_not_perfect_percentile():
+    result = peer_percentile(pd.Series([12.0]), pd.Series(["سهامی بخشی سایر"]))
+    assert result.iloc[0] == 50
+
+
+def test_multiple_peer_funds_keep_relative_percentile_ranking():
+    result = peer_percentile(pd.Series([10.0, 20.0]), pd.Series(["سهامی", "سهامی"]))
+    assert result.tolist() == [50.0, 100.0]
