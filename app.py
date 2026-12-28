@@ -223,29 +223,59 @@ def format_aum_billion(value):
 
 
 def show_altair_bar(data, x, y, title, color=None, horizontal=False):
+    """نمودار میله‌ای با فضای کافی برای برچسب‌ها و عنوان‌های فارسی."""
     if data.empty or x not in data.columns or y not in data.columns:
         st.info("برای این نمودار داده کافی وجود ندارد.")
         return
-    base = alt.Chart(data).encode(
-        tooltip=[alt.Tooltip(x, title=x), alt.Tooltip(y, title=y, format=",.2f")]
-    )
+
+    axis_titles = {
+        "return_year": "بازدهی یک‌ساله (٪)", "بازدهی": "بازدهی (٪)",
+        "مقدار": "مقدار", "درصد": "درصد (٪)", "امتیاز": "امتیاز از ۱۰۰",
+        "امتیاز معیار از ۱۰۰": "امتیاز از ۱۰۰",
+        "ارزش دارایی (میلیارد تومان)": "ارزش دارایی (میلیارد تومان)",
+        "وزن در پرتفوی (٪)": "وزن در پرتفوی (٪)",
+    }
+    value_title = axis_titles.get(y, y)
+    tooltip = [
+        alt.Tooltip(x, title=x),
+        alt.Tooltip(y, title=value_title, format=",.2f"),
+    ]
+    base = alt.Chart(data).encode(tooltip=tooltip)
+    color_encoding = alt.Color(color, title="گروه") if color else alt.value("#159b88")
+
     if horizontal:
-        fig = base.mark_bar(cornerRadiusEnd=7, size=22).encode(
-            x=alt.X(y, title=y),
-            y=alt.Y(x, title=None, sort="-x", axis=alt.Axis(labelLimit=260)),
-            color=alt.Color(color, title="") if color else alt.value("#159b88"),
+        fig = base.mark_bar(cornerRadiusEnd=7, size=24).encode(
+            x=alt.X(f"{y}:Q", title=value_title, axis=alt.Axis(labelFontSize=11)),
+            y=alt.Y(
+                f"{x}:N",
+                title=None,
+                sort=alt.SortField(field=y, order="descending"),
+                axis=alt.Axis(
+                    labelLimit=600, labelPadding=14, labelFontSize=12,
+                    labelAlign="right", labelOverlap=False,
+                ),
+            ),
+            color=color_encoding,
         )
+        chart_height = max(260, min(650, 38 * len(data)))
     else:
         fig = base.mark_bar(cornerRadiusTopLeft=6, cornerRadiusTopRight=6).encode(
-            x=alt.X(x, title=None), y=alt.Y(y, title=y),
-            color=alt.Color(color, title="") if color else alt.value("#159b88"),
+            x=alt.X(f"{x}:N", title=None, axis=alt.Axis(labelLimit=180, labelAngle=0)),
+            y=alt.Y(f"{y}:Q", title=value_title),
+            color=color_encoding,
         )
+        chart_height = max(280, min(500, 42 * len(data)))
+
     st.altair_chart(
-        fig.properties(height=max(240, min(430, 42 * len(data))), title=title)
+        fig.properties(height=chart_height, title=title, padding={"left": 18, "right": 18})
         .configure_view(strokeOpacity=0)
-        .configure_axis(labelFont="Vazirmatn", titleFont="Vazirmatn",
-                        gridColor="#e9eef4", labelColor="#52647a")
-        .configure_title(font="Vazirmatn", anchor="end", color="#17263a"),
+        .configure_axis(
+            labelFont="Vazirmatn", titleFont="Vazirmatn",
+            gridColor="#e9eef4", labelColor="#52647a",
+            titleColor="#52647a", titleFontSize=12,
+        )
+        .configure_title(font="Vazirmatn", anchor="end", color="#17263a")
+        .configure_legend(labelFont="Vazirmatn", titleFont="Vazirmatn"),
         use_container_width=True,
     )
 
@@ -288,20 +318,8 @@ def portfolio_score_panel(portfolio, scored):
     if details.empty:
         st.warning("برای این صندوق داده کافی جهت نمایش جزئیات امتیاز وجود ندارد.")
         return
-    st.altair_chart(
-        alt.Chart(details).mark_bar(cornerRadiusEnd=7, size=22).encode(
-            x=alt.X("امتیاز معیار از ۱۰۰:Q", scale=alt.Scale(domain=[0, 100]), title="امتیاز از ۱۰۰"),
-            y=alt.Y("معیار:N", sort="-x", title=None),
-            color=alt.value("#159b88"),
-            tooltip=["معیار", alt.Tooltip("امتیاز معیار از ۱۰۰:Q", format=".1f"),
-                     alt.Tooltip("وزن معیار ٪:Q", format=".1f"),
-                     alt.Tooltip("سهم در امتیاز نهایی:Q", format=".2f")],
-        ).properties(height=320, title="امتیاز معیارهای صندوق")
-        .configure_view(strokeOpacity=0)
-        .configure_axis(labelFont="Vazirmatn", titleFont="Vazirmatn")
-        .configure_title(font="Vazirmatn", anchor="end"),
-        use_container_width=True,
-    )
+    show_altair_bar(details, "معیار", "امتیاز معیار از ۱۰۰",
+                    "امتیاز معیارهای صندوق", horizontal=True)
     show_copyable_table(
         details[["معیار", "امتیاز معیار از ۱۰۰", "وزن پایه ٪", "وزن مؤثر خام ٪",
                   "وزن معیار ٪", "سهم در امتیاز نهایی"]]
@@ -342,6 +360,9 @@ html,body,[data-testid="stAppViewContainer"],[data-testid="stMain"]{
 [data-testid="stSidebar"] [role="radio"][aria-checked="true"]{background:#1caa91!important;border-color:#1caa91!important;color:#fff!important;box-shadow:0 8px 20px #0003!important}
 [data-testid="stSidebar"] [role="radio"] div{direction:rtl!important}
 [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p{text-align:right!important}
+[data-testid="stVegaLiteChart"]{direction:ltr!important;overflow:visible!important}
+[data-testid="stVegaLiteChart"] svg{direction:ltr!important;overflow:visible!important}
+[data-testid="stVegaLiteChart"] text{unicode-bidi:plaintext}
 [data-testid="stHeader"]{background:transparent!important}
 [data-testid="stToolbar"],#MainMenu,footer{visibility:hidden!important}
 [data-testid="stMarkdownContainer"],[data-testid="stWidgetLabel"],[data-testid="stCaptionContainer"],label,p,h1,h2,h3{
@@ -1532,18 +1553,8 @@ else:
         if detail_df.empty:
             st.info("برای این صندوق، داده کافی برای نمایش امتیاز معیارها وجود ندارد.")
         else:
-            st.altair_chart(
-                alt.Chart(detail_df).mark_bar(cornerRadiusEnd=7, size=22).encode(
-                    x=alt.X("امتیاز معیار از ۱۰۰:Q", scale=alt.Scale(domain=[0, 100]), title="امتیاز از ۱۰۰"),
-                    y=alt.Y("معیار:N", sort="-x", title=None),
-                    color=alt.value("#159b88"),
-                    tooltip=["معیار", alt.Tooltip("امتیاز معیار از ۱۰۰:Q", format=".1f")],
-                ).properties(height=320, title="امتیاز معیارهای صندوق")
-                .configure_view(strokeOpacity=0)
-                .configure_axis(labelFont="Vazirmatn", titleFont="Vazirmatn")
-                .configure_title(font="Vazirmatn", anchor="end"),
-                use_container_width=True,
-            )
+            show_altair_bar(detail_df, "معیار", "امتیاز معیار از ۱۰۰",
+                            "امتیاز معیارهای صندوق", horizontal=True)
             st.caption(
                 "وزن پایه، وزن مؤثر خام و وزن نهایی پس از نرمال‌سازی جداگانه نمایش داده شده‌اند. جمع وزن نهایی معیارها ۱۰۰٪ است."
             )
