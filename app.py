@@ -287,178 +287,68 @@ st.set_page_config(page_title="ایران‌فاندز", page_icon="📊", layou
 st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&display=swap');
-:root {
-  --navy:#101f35; --navy2:#173550; --teal:#087f83; --mint:#dff5ef;
-  --ink:#172b43; --muted:#718096; --line:#e4eaf0; --surface:#fff;
-  --canvas:#f3f6f8; --gold:#d8a84e;
-}
-html,body,[data-testid="stAppViewContainer"],[data-testid="stMain"] {
-  font-family:"Vazirmatn",sans-serif!important;
-  background:var(--canvas)!important; color:var(--ink)!important;
-}
-[data-testid="stMainBlockContainer"] {
-  max-width:1420px!important; padding:24px clamp(14px,3vw,42px) 64px!important;
-  direction:rtl!important;
-}
-[data-testid="stSidebar"] {display:none!important}
-[data-testid="stHeader"] {background:transparent!important}
-[data-testid="stToolbar"],#MainMenu,footer {visibility:hidden!important}
-[data-testid="stMarkdownContainer"],[data-testid="stWidgetLabel"],
-[data-testid="stCaptionContainer"],label,p,h1,h2,h3 {
-  font-family:"Vazirmatn",sans-serif!important; direction:rtl!important;
-  text-align:right!important;
-}
-h1 {color:var(--navy)!important;font-size:clamp(25px,3vw,34px)!important;font-weight:900!important;letter-spacing:-.7px!important;margin:22px 0 8px!important}
-h2 {color:var(--navy2)!important;font-size:23px!important;font-weight:800!important;margin:24px 0 12px!important}
-h3 {color:#24445d!important;font-size:17px!important;font-weight:800!important}
-p {line-height:1.95!important}
-[data-testid="stCaptionContainer"] p {color:var(--muted)!important;font-size:12px!important;line-height:1.9!important}
-.hero {
-  position:relative; isolation:isolate; overflow:hidden;
-  min-height:220px; padding:34px 42px!important; margin:0 0 22px!important;
-  border-radius:28px!important; color:#fff!important;
-  background:linear-gradient(115deg,#0d1d32 0%,#143a55 55%,#087d7e 100%)!important;
-  box-shadow:0 24px 55px rgba(13,39,58,.17)!important;
-}
-.hero:before {
-  content:""; position:absolute; z-index:-1; inset:0; opacity:.22;
-  background:radial-gradient(circle at 15% 120%,#70e1c4 0,transparent 28%),
-             radial-gradient(circle at 85% -20%,#b4d9e7 0,transparent 25%);
-}
-.hero:after {
-  content:""; position:absolute; z-index:-1; width:330px;height:330px;
-  left:-95px;top:-185px;border-radius:50%;
-  border:1px solid rgba(255,255,255,.2);
-  box-shadow:0 0 0 28px rgba(255,255,255,.035),0 0 0 58px rgba(255,255,255,.025),0 0 0 92px rgba(255,255,255,.018);
-}
-.hero small {
-  display:inline-flex;align-items:center;padding:7px 13px;border-radius:30px;
-  color:#d5f5ec!important;background:rgba(255,255,255,.09);
-  border:1px solid rgba(255,255,255,.16);font-size:12px;font-weight:700;
-}
-.hero h1 {color:#fff!important;font-size:clamp(34px,4vw,48px)!important;font-weight:900!important;margin:14px 0 8px!important;letter-spacing:-1.3px!important}
-.hero p {color:#d8e8ed!important;font-size:14px!important;max-width:760px;line-height:2!important;margin:0!important}
-.st-key-main_menu {
-  padding:9px!important;margin:0 0 14px!important;border-radius:18px!important;
-  background:#fff!important;border:1px solid var(--line)!important;
-  box-shadow:0 8px 26px rgba(20,43,65,.055)!important;
-}
-.st-key-main_menu [role="radiogroup"] {
-  display:flex!important;flex-wrap:wrap!important;gap:8px!important;
-  direction:rtl!important;justify-content:space-between!important;
-}
-.st-key-main_menu [role="radio"] {
-  flex:1 1 180px!important;justify-content:center!important;
-  min-height:49px!important;padding:10px 15px!important;
-  border:1px solid transparent!important;border-radius:12px!important;
-  background:#f4f7f8!important;color:#52677b!important;
-  font-weight:800!important;transition:all .18s ease!important;
-}
-.st-key-main_menu [role="radio"][aria-checked="true"] {
-  background:linear-gradient(110deg,#102c45,#087f83)!important;
-  color:#fff!important;box-shadow:0 7px 17px rgba(8,127,131,.2)!important;
-}
-[data-testid="stVerticalBlockBorderWrapper"] {
-  border:1px solid #e3eaf0!important;border-radius:20px!important;
-  background:#fff!important;padding:18px 20px!important;
-  box-shadow:0 7px 22px rgba(17,42,65,.045)!important;
-  transition:border-color .18s ease,box-shadow .18s ease!important;
-}
-[data-testid="stVerticalBlockBorderWrapper"]:hover {
-  border-color:#cbdde1!important;box-shadow:0 12px 28px rgba(17,42,65,.07)!important;
-}
-[data-testid="stMetric"] {
-  min-height:104px;display:flex;flex-direction:column;justify-content:center;
-  padding:16px 18px!important;border:1px solid #e3ebef!important;
-  border-radius:17px!important;background:linear-gradient(145deg,#fff,#f6faf9)!important;
-  box-shadow:0 5px 17px rgba(17,42,65,.04)!important;direction:rtl!important;
-}
-[data-testid="stMetricLabel"] p {font-size:12px!important;color:#718096!important;font-weight:700!important}
-[data-testid="stMetricValue"] {font-size:clamp(20px,2vw,29px)!important;color:#12344b!important;font-weight:900!important}
-[data-testid="stMetricDelta"] {font-size:11px!important}
-[data-testid="stTabs"] {margin:16px 0!important}
-[data-testid="stTabs"] [role="tablist"] {
-  display:flex!important;flex-wrap:wrap!important;gap:7px!important;
-  padding:8px!important;border:1px solid var(--line)!important;
-  border-radius:16px!important;background:#fff!important;
-}
-[data-testid="stTabs"] button[role="tab"] {
-  min-height:42px!important;padding:9px 16px!important;border:0!important;
-  border-radius:11px!important;background:#f5f8f9!important;
-  color:#607488!important;font-weight:800!important;white-space:nowrap!important;
-}
-[data-testid="stTabs"] button[role="tab"][aria-selected="true"] {
-  background:linear-gradient(110deg,#12344e,#087f83)!important;color:#fff!important;
-  box-shadow:0 5px 13px rgba(8,127,131,.17)!important;
-}
-[data-testid="stSelectbox"] [data-baseweb="select"]>div,
-[data-testid="stTextInput"] input,[data-testid="stNumberInput"] input,
-[data-testid="stTextArea"] textarea {
-  min-height:46px!important;border:1px solid #dce5eb!important;
-  border-radius:12px!important;background:#fbfdfd!important;
-}
-[data-baseweb="popover"],[role="listbox"],[role="option"] {direction:rtl!important;text-align:right!important}
-[data-testid="stRadio"] [role="radiogroup"] {direction:rtl!important;gap:8px!important}
-[data-testid="stRadio"] [role="radiogroup"] label {
-  border:1px solid #e2eaf0!important;border-radius:13px!important;
-  padding:10px 13px!important;background:#f8fafb!important;
-  transition:all .15s ease!important;
-}
-[data-testid="stRadio"] [role="radiogroup"] label:has(input:checked) {
-  border:1.5px solid #16858a!important;background:#eaf7f4!important;
-  box-shadow:0 4px 12px rgba(22,133,138,.08)!important;
-}
-.stButton>button,[data-testid="stFormSubmitButton"] button {
-  min-height:47px!important;padding:8px 18px!important;border-radius:13px!important;
-  font-family:"Vazirmatn",sans-serif!important;font-weight:800!important;
-  transition:transform .16s ease,box-shadow .16s ease!important;
-}
-.stButton>button[kind="primary"],[data-testid="stFormSubmitButton"] button[kind="primary"] {
-  color:#fff!important;border:0!important;
-  background:linear-gradient(110deg,#123650,#087f83)!important;
-  box-shadow:0 7px 18px rgba(8,127,131,.2)!important;
-}
-.stButton>button[kind="primary"]:hover,[data-testid="stFormSubmitButton"] button[kind="primary"]:hover {
-  transform:translateY(-2px)!important;box-shadow:0 11px 23px rgba(8,127,131,.26)!important;
-}
-[data-testid="stExpander"] {
-  border:1px solid #e2eaf0!important;border-radius:16px!important;
-  background:#fff!important;overflow:hidden!important;margin:8px 0!important;
-}
-[data-testid="stExpander"] summary {
-  padding:13px 16px!important;background:#f7fafb!important;
-  color:#24475c!important;font-weight:800!important;
-}
-[data-testid="stDataFrame"],[data-testid="stTable"] {
-  border:1px solid #e2eaf0!important;border-radius:15px!important;
-  overflow:hidden!important;background:#fff!important;
-}
-[data-testid="stPlotlyChart"] {
-  border:1px solid #e3ebef!important;border-radius:19px!important;
-  background:#fff!important;padding:8px!important;
-  box-shadow:0 6px 20px rgba(17,42,65,.04)!important;margin:10px 0 17px!important;
-}
-[data-testid="stPlotlyChart"],.js-plotly-plot,.plot-container {direction:ltr!important}
-[data-testid="stAlert"] {border-radius:15px!important;padding:13px 16px!important;direction:rtl!important}
-hr {margin:22px 0!important;border-color:#e4ebef!important}
-@media(max-width:760px) {
-  [data-testid="stMainBlockContainer"] {padding:12px 10px 35px!important}
-  .hero {min-height:180px;padding:24px 20px!important;border-radius:21px!important}
-  .hero h1 {font-size:34px!important}
-  .st-key-main_menu [role="radiogroup"] {flex-direction:column!important}
-  .st-key-main_menu [role="radio"] {width:100%!important;flex:1 1 auto!important}
-  [data-testid="stHorizontalBlock"] {flex-wrap:wrap!important;gap:10px!important}
-  [data-testid="stHorizontalBlock"]>div {min-width:100%!important;flex:1 1 100%!important}
-  [data-testid="stVerticalBlockBorderWrapper"] {padding:13px!important;border-radius:16px!important}
-  [data-testid="stMetric"] {min-height:85px;padding:12px!important}
-  [data-testid="stTabs"] [role="tablist"] {flex-wrap:nowrap!important;overflow-x:auto!important}
-  [data-testid="stTabs"] button[role="tab"] {white-space:nowrap!important}
-  [data-testid="stPlotlyChart"] {padding:2px!important;border-radius:14px!important}
-}
+:root{--ink:#17191b;--muted:#777d7e;--paper:#f4f3ee;--white:#fff;--line:#e4e3dc;--lime:#c8f169;--dark:#171b1b;--soft:#ecefe5}
+html,body,[data-testid="stAppViewContainer"],[data-testid="stMain"]{font-family:"Vazirmatn",sans-serif!important;background:var(--paper)!important;color:var(--ink)!important}
+[data-testid="stMainBlockContainer"]{max-width:1460px!important;padding:18px clamp(13px,3vw,48px) 70px!important;direction:rtl!important}
+[data-testid="stSidebar"]{display:none!important}[data-testid="stHeader"]{background:transparent!important}
+[data-testid="stToolbar"],#MainMenu,footer{visibility:hidden!important}
+[data-testid="stMarkdownContainer"],[data-testid="stWidgetLabel"],[data-testid="stCaptionContainer"],label,p,h1,h2,h3{font-family:"Vazirmatn",sans-serif!important;direction:rtl!important;text-align:right!important}
+h1{font-size:clamp(27px,3vw,39px)!important;font-weight:900!important;color:var(--ink)!important;letter-spacing:-1px!important}
+h2{font-size:24px!important;font-weight:900!important;color:var(--ink)!important;margin:30px 0 14px!important}
+h3{font-size:17px!important;font-weight:850!important;color:var(--ink)!important}
+p{line-height:2!important}
+[data-testid="stCaptionContainer"] p{color:var(--muted)!important;font-size:12px!important}
+.brandbar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 2px 18px;border-bottom:1px solid #dcdcd3;margin-bottom:20px}
+.brandmark{display:flex;align-items:center;gap:11px;font-size:19px;font-weight:900;letter-spacing:-.5px}
+.brandicon{width:37px;height:37px;border-radius:12px;background:var(--lime);display:grid;place-items:center;color:#172019;font-size:21px;font-weight:900}
+.brandmeta{font-size:11px;color:#777d78;font-weight:700}
+.hero-new{position:relative;overflow:hidden;background:var(--dark);color:white;border-radius:27px;padding:34px 38px 31px;margin:0 0 18px;min-height:205px}
+.hero-new:after{content:"";position:absolute;width:370px;height:370px;border:1px solid #444d43;border-radius:50%;left:-90px;top:-235px;box-shadow:0 0 0 35px #252c25,0 0 0 70px #202720,0 0 0 105px #1d241e}
+.hero-kicker{display:inline-flex;align-items:center;gap:8px;color:var(--lime);font-size:11px;font-weight:800;letter-spacing:.3px}
+.hero-kicker:before{content:"";width:7px;height:7px;background:var(--lime);border-radius:50%}
+.hero-new h1{color:#fff!important;font-size:clamp(34px,5vw,58px)!important;line-height:1.2!important;margin:13px 0 8px!important;font-weight:900!important;letter-spacing:-1.8px!important}
+.hero-new p{color:#b9c1b8!important;font-size:13px!important;max-width:640px;margin:0!important}
+.hero-side{position:absolute;left:40px;bottom:32px;color:#c8f169;font-size:11px;font-weight:800;letter-spacing:1px}
+.st-key-main_menu{background:#fff!important;border:1px solid #e6e5de!important;border-radius:17px!important;padding:8px!important;margin:0 0 16px!important;box-shadow:0 8px 26px #1b21100b!important}
+.st-key-main_menu [role="radiogroup"]{display:flex!important;gap:7px!important;direction:rtl!important}
+.st-key-main_menu [role="radio"]{flex:1 1 0!important;justify-content:center!important;min-height:48px!important;border-radius:11px!important;background:transparent!important;border:0!important;color:#666d68!important;font-weight:800!important}
+.st-key-main_menu [role="radio"][aria-checked="true"]{background:var(--dark)!important;color:var(--lime)!important;box-shadow:0 5px 12px #1115!important}
+.statstrip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 26px}
+.statbox{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 17px}
+.statbox span{display:block;color:#828780;font-size:10px;font-weight:700;margin-bottom:5px}
+.statbox strong{display:block;font-size:20px;color:#202522;font-weight:900}
+.statbox em{font-style:normal;color:#899087;font-size:10px}
+.page-intro{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;padding:6px 2px 17px;margin:0 0 18px;border-bottom:1px solid #deded5}
+.page-intro .eyebrow{font-size:10px;color:#81877d;font-weight:900;letter-spacing:.8px}
+.page-intro h2{font-size:27px!important;margin:5px 0 3px!important;letter-spacing:-.7px}
+.page-intro p{margin:0;color:#7a8079;font-size:12px}
+.page-index{background:var(--lime);color:#1b211b;border-radius:12px;padding:11px 15px;font-weight:900;font-size:12px;white-space:nowrap}
+[data-testid="stVerticalBlockBorderWrapper"]{border:1px solid #e5e4dc!important;border-radius:19px!important;background:#fff!important;padding:17px 19px!important;box-shadow:0 5px 20px #20251a08!important}
+[data-testid="stMetric"]{background:#fff!important;border:1px solid #e7e7df!important;border-radius:15px!important;padding:14px 16px!important;min-height:94px}
+[data-testid="stMetricLabel"] p{font-size:11px!important;color:#81877e!important;font-weight:700!important}
+[data-testid="stMetricValue"]{font-size:clamp(19px,2vw,27px)!important;color:#202521!important;font-weight:900!important}
+[data-testid="stTabs"]{margin:17px 0!important}
+[data-testid="stTabs"] [role="tablist"]{display:flex!important;gap:6px!important;padding:7px!important;background:#e9e9e1!important;border-radius:14px!important;flex-wrap:wrap!important}
+[data-testid="stTabs"] button[role="tab"]{border:0!important;border-radius:10px!important;background:transparent!important;color:#70766f!important;font-weight:800!important;padding:10px 15px!important}
+[data-testid="stTabs"] button[role="tab"][aria-selected="true"]{background:#fff!important;color:#202521!important;box-shadow:0 2px 8px #1111!important}
+[data-testid="stSelectbox"] [data-baseweb="select"]>div,[data-testid="stTextInput"] input,[data-testid="stNumberInput"] input,[data-testid="stTextArea"] textarea{min-height:46px!important;border:1px solid #dedfd6!important;border-radius:11px!important;background:#fff!important}
+[data-baseweb="popover"],[role="listbox"],[role="option"]{direction:rtl!important;text-align:right!important}
+[data-testid="stRadio"] [role="radiogroup"]{direction:rtl!important;gap:7px!important}
+[data-testid="stRadio"] [role="radiogroup"] label{border:1px solid #e5e5dd!important;border-radius:11px!important;padding:9px 12px!important;background:#fafaf7!important}
+[data-testid="stRadio"] [role="radiogroup"] label:has(input:checked){border-color:#9bbf48!important;background:#f3f9e8!important}
+.stButton>button,[data-testid="stFormSubmitButton"] button{min-height:47px!important;border-radius:11px!important;font-family:"Vazirmatn",sans-serif!important;font-weight:850!important}
+.stButton>button[kind="primary"],[data-testid="stFormSubmitButton"] button[kind="primary"]{background:#202622!important;color:var(--lime)!important;border:0!important;box-shadow:0 5px 13px #151b171c!important}
+[data-testid="stExpander"]{border:1px solid #e5e5dd!important;border-radius:14px!important;background:#fff!important;overflow:hidden!important;margin:8px 0!important}
+[data-testid="stExpander"] summary{padding:13px 15px!important;background:#fafaf7!important;font-weight:800!important}
+[data-testid="stDataFrame"],[data-testid="stTable"]{border:1px solid #e5e5dd!important;border-radius:13px!important;overflow:hidden!important}
+[data-testid="stPlotlyChart"]{border:1px solid #e6e5dd!important;border-radius:17px!important;background:#fff!important;padding:8px!important;margin:9px 0 16px!important}
+[data-testid="stPlotlyChart"],.js-plotly-plot,.plot-container{direction:ltr!important}
+[data-testid="stAlert"]{border-radius:13px!important;direction:rtl!important}
+hr{border-color:#e4e4dc!important}
+@media(max-width:760px){[data-testid="stMainBlockContainer"]{padding:10px 10px 35px!important}.hero-new{padding:25px 20px!important;min-height:180px;border-radius:20px}.hero-new h1{font-size:38px!important}.hero-side{display:none}.brandmeta{display:none}.statstrip{grid-template-columns:1fr 1fr}.statbox:last-child{grid-column:span 2}.st-key-main_menu [role="radiogroup"]{flex-direction:column!important}.st-key-main_menu [role="radio"]{width:100%!important}.page-intro{align-items:flex-start}.page-intro h2{font-size:22px!important}[data-testid="stHorizontalBlock"]{flex-wrap:wrap!important;gap:9px!important}[data-testid="stHorizontalBlock"]>div{min-width:100%!important;flex:1 1 100%!important}[data-testid="stTabs"] [role="tablist"]{flex-wrap:nowrap!important;overflow-x:auto!important}[data-testid="stTabs"] button[role="tab"]{white-space:nowrap!important}}
 </style>
-<div class="hero"><small>پلتفرم هوشمند تحلیل و انتخاب صندوق</small>
-<h1>ایران‌فاندز</h1>
-<p>داده‌های بازار را به تصمیم‌های روشن‌تر تبدیل کن؛ صندوق‌ها را مقایسه کن، ریسک را بسنج و سبدی متناسب با افق سرمایه‌گذاری‌ات بساز.</p></div>
+<div class="brandbar"><div class="brandmark"><span class="brandicon">ف</span><span>ایران‌فاندز</span></div><div class="brandmeta">INVESTMENT INTELLIGENCE PLATFORM</div></div>
+<div class="hero-new"><div class="hero-kicker">تصمیم‌گیری هوشمند با داده‌های بازار</div><h1>سرمایه‌گذاری،<br>شفاف‌تر از همیشه.</h1><p>صندوق‌ها را کشف و مقایسه کن، عملکرد و ریسک را بسنج و بر پایه داده‌های واقعی، سبد متناسب با خودت بساز.</p><div class="hero-side">DATA · ANALYSIS · INSIGHT</div></div>
 """, unsafe_allow_html=True)
 
 funds = load_funds()
@@ -472,13 +362,18 @@ menu = st.radio("بخش موردنظر", [
 updated_at = load_data_updated_at()
 if updated_at:
     updated_label = pd.to_datetime(updated_at, utc=True).tz_convert("Asia/Tehran").strftime("%Y/%m/%d - %H:%M")
-    st.caption(f"📊 {len(funds):,} صندوق در پایگاه داده  |  🕒 آخرین همگام‌سازی ثبت‌شده داده‌ها: {updated_label} (به وقت تهران)")
 else:
-    st.caption(f"📊 {len(funds):,} صندوق در پایگاه داده  |  زمان آخرین به‌روزرسانی در دسترس نیست")
+    updated_label = "ثبت نشده"
+st.markdown(f"""
+<div class="statstrip">
+<div class="statbox"><span>صندوق‌های فعال در پایگاه داده</span><strong>{len(funds):,}</strong><em>پوشش صندوق‌های قابل بررسی</em></div>
+<div class="statbox"><span>آخرین همگام‌سازی داده‌ها</span><strong style="font-size:15px">{updated_label}</strong><em>به وقت تهران</em></div>
+<div class="statbox"><span>موتور تحلیل</span><strong>Investats v2</strong><em>تحلیل بر پایه داده ذخیره‌شده</em></div>
+</div>
+""", unsafe_allow_html=True)
 
 if menu == "معرفی سبد سرمایه‌گذاری":
-    st.title("ساخت سبد پیشنهادی")
-    st.write("شش سؤال درباره افق زمانی، ظرفیت تحمل زیان، رفتار در افت بازار و ترجیح حفظ قدرت خرید.")
+    st.markdown('<div class="page-intro"><div><div class="eyebrow">01 / PORTFOLIO BUILDER</div><h2>سبد مخصوص خودت را بساز</h2><p>با پاسخ به چند پرسش کوتاه، ترکیب پیشنهادی متناسب با سطح ریسک خودت را ببین.</p></div><div class="page-index">ساخت سبد ←</div></div>', unsafe_allow_html=True)
 
     with st.form("portfolio_form"):
         left_col, right_col = st.columns(2, gap="large")
@@ -897,7 +792,7 @@ if menu == "معرفی سبد سرمایه‌گذاری":
 
 
 elif menu == "مقایسه صندوق‌ها":
-    st.title("مقایسه جامع صندوق‌ها")
+    st.markdown('<div class="page-intro"><div><div class="eyebrow">02 / FUND COMPARISON</div><h2>صندوق‌ها را کنار هم بسنج</h2><p>تا چهار صندوق را از نظر بازدهی، ریسک، ترکیب دارایی و امتیاز مقایسه کن.</p></div><div class="page-index">مقایسه ←</div></div>', unsafe_allow_html=True)
     categories = sorted(funds["category_name"].dropna().unique().tolist())
     with st.form("compare_selection_form"):
         category = st.selectbox("۱. ابتدا دسته‌بندی صندوق را انتخاب کن", categories, key="compare_category")
@@ -1077,7 +972,7 @@ elif menu == "مقایسه صندوق‌ها":
         st.info("دسته‌بندی و صندوق‌ها را انتخاب کن و دکمه «اعمال انتخاب‌ها» را بزن.")
 
 else:
-    st.title("تحلیل یک صندوق")
+    st.markdown('<div class="page-intro"><div><div class="eyebrow">03 / DEEP DIVE</div><h2>زیر ذره‌بین یک صندوق</h2><p>عملکرد، ریسک، دارایی‌ها و پرتفوی صندوق منتخب را دقیق‌تر بررسی کن.</p></div><div class="page-index">تحلیل صندوق ←</div></div>', unsafe_allow_html=True)
     options = {
         f"{r['symbol'] or 'بدون نماد'} - {r['name']}": int(r["id"])
         for _, r in funds.iterrows()
