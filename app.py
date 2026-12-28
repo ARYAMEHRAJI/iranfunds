@@ -244,20 +244,21 @@ def show_altair_bar(data, x, y, title, color=None, horizontal=False):
     color_encoding = alt.Color(color, title="گروه") if color else alt.value("#159b88")
 
     if horizontal:
-        fig = base.mark_bar(cornerRadiusEnd=7, size=24).encode(
+        fig = base.mark_bar(cornerRadiusEnd=7, size=18).encode(
             x=alt.X(f"{y}:Q", title=value_title, axis=alt.Axis(labelFontSize=11)),
             y=alt.Y(
                 f"{x}:N",
                 title=None,
                 sort=alt.SortField(field=y, order="descending"),
+                scale=alt.Scale(paddingInner=0.32, paddingOuter=0.18),
                 axis=alt.Axis(
-                    labelLimit=600, labelPadding=14, labelFontSize=12,
+                    labelLimit=220, labelPadding=12, labelFontSize=12,
                     labelAlign="right", labelOverlap=False,
                 ),
             ),
             color=color_encoding,
         )
-        chart_height = max(260, min(650, 38 * len(data)))
+        chart_height = max(300, min(760, 44 * len(data)))
     else:
         fig = base.mark_bar(cornerRadiusTopLeft=6, cornerRadiusTopRight=6).encode(
             x=alt.X(f"{x}:N", title=None, axis=alt.Axis(labelLimit=180, labelAngle=0)),
@@ -788,8 +789,9 @@ if menu == "خانه":
     leaders["return_year"] = pd.to_numeric(leaders["return_year"], errors="coerce")
     leaders = leaders.dropna(subset=["return_year"]).sort_values("return_year", ascending=False).head(8)
     if not leaders.empty:
-        leaders["صندوق"] = leaders.apply(lambda r: (str(r["symbol"]).strip() if pd.notna(r["symbol"]) and str(r["symbol"]).strip() else "بدون نماد") + " · " + str(r["name"]), axis=1)
-        show_altair_bar(leaders, "صندوق", "return_year",
+        leaders["نماد"] = leaders["symbol"].fillna("").astype(str).str.strip()
+        leaders["نماد"] = leaders["نماد"].replace("", "بدون نماد")
+        show_altair_bar(leaders, "نماد", "return_year",
                         "بالاترین بازدهی یک‌ساله در داده‌های موجود", horizontal=True)
     else:
         st.info("داده بازدهی یک‌ساله برای نمایش این بخش موجود نیست.")
