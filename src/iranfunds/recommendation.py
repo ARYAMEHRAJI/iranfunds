@@ -15,6 +15,15 @@ def portfolio_targets(risk_level, inflation_hedge=None, horizon=None, experience
 import pandas as pd
 
 
+def peer_percentile(values, groups, higher=True):
+    """رتبه نسبی را در گروه همتا می‌سازد؛ گروه تک‌عضوی امتیاز خنثی می‌گیرد."""
+    values = pd.to_numeric(values, errors="coerce")
+    grouped = values.groupby(groups)
+    ranked = grouped.rank(pct=True) if higher else grouped.rank(ascending=False, pct=True)
+    counts = grouped.transform("count")
+    return ranked.where(counts > 1, 0.5) * 100
+
+
 CRITERIA = [
     ("بازدهی چنددوره‌ای", "امتیاز بازدهی", 25),
     ("آلفا", "امتیاز آلفا", 10),
@@ -162,12 +171,6 @@ def make_portfolio(scored, targets, min_coverage=35, min_score=50, min_weight=0.
     blocked_styles = ["خصوصی", "پروژه‌ای", "بازارگردانی", "املاک و مستغلات", "جسورانه", "صندوق در صندوق", "تضمین اصل سرمایه", "سایر کالایی", "بازنشستگی"]
     eligible = eligible[~eligible["سبک صندوق"].isin(blocked_styles)].copy()
     eligible = eligible[~eligible["نوع دارایی"].isin(excluded)].copy()
-    mixed = eligible["نوع دارایی"].eq("مختلط")
-    stock_data = pd.to_numeric(eligible["stock_pct"], errors="coerce") if "stock_pct" in eligible else pd.Series(index=eligible.index, dtype=float)
-    bond_data = pd.to_numeric(eligible["bond_pct"], errors="coerce") if "bond_pct" in eligible else pd.Series(index=eligible.index, dtype=float)
-    deposit_data = pd.to_numeric(eligible["deposit_pct"], errors="coerce") if "deposit_pct" in eligible else pd.Series(index=eligible.index, dtype=float)
-    mixed_data = stock_data.notna() & (bond_data.notna() | deposit_data.notna())
-    eligible = eligible[~mixed | mixed_data].copy()
     if exclude_sector or conservative:
         eligible = eligible[eligible["سبک صندوق"] != "بخشی"].copy()
     leverage_ok = (risk_level == "ریسک‌پذیر" and experienced
@@ -298,12 +301,6 @@ def exclusion_report(scored, portfolio, targets, min_coverage=35, min_score=50, 
     if "سبک صندوق" not in eligible:
         eligible["سبک صندوق"] = eligible.apply(fund_strategy, axis=1)
     eligible = eligible[~eligible["نوع دارایی"].isin(["نامشخص", "خصوصی", "پروژه‌ای", "بازارگردانی", "املاک و مستغلات", "جسورانه", "صندوق در صندوق", "تضمین اصل سرمایه", "سایر کالایی", "بازنشستگی"])].copy()
-    mixed = eligible["نوع دارایی"].eq("مختلط")
-    stock_data = pd.to_numeric(eligible["stock_pct"], errors="coerce") if "stock_pct" in eligible else pd.Series(index=eligible.index, dtype=float)
-    bond_data = pd.to_numeric(eligible["bond_pct"], errors="coerce") if "bond_pct" in eligible else pd.Series(index=eligible.index, dtype=float)
-    deposit_data = pd.to_numeric(eligible["deposit_pct"], errors="coerce") if "deposit_pct" in eligible else pd.Series(index=eligible.index, dtype=float)
-    mixed_data = stock_data.notna() & (bond_data.notna() | deposit_data.notna())
-    eligible = eligible[~mixed | mixed_data].copy()
     eligible = eligible[~eligible["سبک صندوق"].isin(["خصوصی", "پروژه‌ای", "بازارگردانی", "املاک و مستغلات", "جسورانه", "صندوق در صندوق", "تضمین اصل سرمایه", "سایر کالایی", "بازنشستگی"])].copy()
     if exclude_sector or conservative:
         eligible = eligible[eligible["سبک صندوق"] != "بخشی"].copy()
@@ -368,8 +365,6 @@ def exclusion_report(scored, portfolio, targets, min_coverage=35, min_score=50, 
         strategy = row.get("سبک صندوق", fund_strategy(row))
         if strategy in ["خصوصی", "پروژه‌ای", "بازارگردانی", "املاک و مستغلات", "جسورانه", "صندوق در صندوق", "تضمین اصل سرمایه"]:
             reason = "این نوع صندوق در چارچوب فعلی سبد سرمایه‌گذاری قابل اتکا و هم‌جنس با وزن‌های پایه نیست."
-        elif strategy == "مختلط":
-            reason = "ترکیب واقعی دارایی صندوق برای تفکیک سهم سهام و درآمد ثابت هنوز به‌طور کامل تحلیل نشده است."
         elif strategy == "بخشی" and (exclude_sector or conservative):
             reason = "صندوق بخشی به‌دلیل تمرکز صنعتی برای سطح ریسک محافظه‌کار وارد سبد نمی‌شود."
         elif strategy == "اهرمـی" and not (risk_level == "ریسک‌پذیر" and experienced and horizon in ["۱ تا ۳ سال", "بیش از ۳ سال"]):
@@ -380,8 +375,6 @@ def exclusion_report(scored, portfolio, targets, min_coverage=35, min_score=50, 
             reason = "امتیاز چندمعیاره به دلیل نبود داده معتبر کافی محاسبه نشده است."
         elif val < min_score:
             reason = f"امتیاز {val:.1f} کمتر از حداقل کیفیت {min_score} است و وارد سبد نمی‌شود."
-        elif conservative and kind == "مختلط" and (pd.isna(stock_pct) or stock_pct > 25):
-            reason = "ترکیب دارایی صندوق مختلط نامشخص است یا سهم سهام آن بیش از ۲۵٪ است."
         elif target < min_weight:
             reason = "وزن هدف این گروه برای این شخصیت سرمایه‌گذاری ناچیز است."
         elif kind in group_reasons:
@@ -389,7 +382,7 @@ def exclusion_report(scored, portfolio, targets, min_coverage=35, min_score=50, 
         elif kind in selected_groups:
             reason = "صندوق‌های منتخب همین گروه امتیاز یا پوشش داده بالاتری داشته‌اند و ظرفیت سبد محدود است."
         else:
-            reason = "این گروه در ترکیب هدف یا ظرفیت پنج‌صندوقی سبد قرار نگرفت."
+            reason = "این گروه در ترکیب هدف یا ظرفیت نهایی سبد قرار نگرفت."
         excluded_rows.append({
             "نماد": row.get("symbol"), "نام صندوق": row.get("name"), "گروه تحلیلی": kind,
             "سبک صندوق": strategy,
