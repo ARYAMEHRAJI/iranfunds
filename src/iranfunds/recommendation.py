@@ -21,7 +21,7 @@ def peer_percentile(values, groups, higher=True):
     grouped = values.groupby(groups)
     ranked = grouped.rank(pct=True) if higher else grouped.rank(ascending=False, pct=True)
     counts = grouped.transform("count")
-    return ranked.where(counts > 1, 0.5) * 100
+    return ranked.where(counts > 1, 0.5).where(values.notna()) * 100
 
 
 CRITERIA = [
@@ -361,7 +361,6 @@ def exclusion_report(scored, portfolio, targets, min_coverage=35, min_score=50, 
         kind = row["نوع دارایی"]
         cov, val = pd.to_numeric(row.get("پوشش داده ٪"), errors="coerce"), pd.to_numeric(row.get("امتیاز"), errors="coerce")
         target = float(targets.get(kind, 0))
-        stock_pct = pd.to_numeric(row.get("stock_pct"), errors="coerce")
         strategy = row.get("سبک صندوق", fund_strategy(row))
         if strategy in ["خصوصی", "پروژه‌ای", "بازارگردانی", "املاک و مستغلات", "جسورانه", "صندوق در صندوق", "تضمین اصل سرمایه"]:
             reason = "این نوع صندوق در چارچوب فعلی سبد سرمایه‌گذاری قابل اتکا و هم‌جنس با وزن‌های پایه نیست."
