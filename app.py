@@ -276,7 +276,7 @@ def portfolio_score_panel(portfolio, scored):
         }).round(2),
         hide_index=True, use_container_width=True,
     )
-    final_score = scored.loc[scored["id"] == chosen, "امتیاز"].iloc[0]
+    final_score = final_fund_score(scored, int(chosen))
     st.caption(
         f"امتیاز نهایی این صندوق {final_score:.1f} از ۱۰۰ است. "
         "وزن معیارهای فاقد داده حذف و وزن معیارهای موجود متناسب‌سازی شده است."
@@ -538,6 +538,10 @@ if menu == "معرفی سبد سرمایه‌گذاری":
             conservative=(risk_level == "محافظه‌کار"), risk_level=risk_level,
             experienced=experienced, horizon=q1
         )
+        if not portfolio.empty:
+            portfolio["امتیاز"] = portfolio["id"].apply(
+                lambda fund_id: final_fund_score(scored, int(fund_id))
+            )
 
         # پاسخ‌های حساس فقط هشدار سازگاری ایجاد می‌کنند و نباید ساخت سبد را متوقف کنند.
         compatibility_message = None
@@ -566,7 +570,7 @@ if menu == "معرفی سبد سرمایه‌گذاری":
                         db.execute("""INSERT INTO recommendation_items
                             (recommendation_id, fund_id, rank, score, allocation_pct, reason)
                             VALUES (?, ?, ?, ?, ?, ?)""",
-                            (rec_id, int(item["id"]), rank, float(item["امتیاز"]),
+                            (rec_id, int(item["id"]), rank, final_fund_score(scored, int(item["id"])),
                              float(item["سهم پیشنهادی ٪"]), "رتبه‌بندی چندمعیاره با کنترل پوشش داده"))
                 save_message = "پیشنهاد این مرحله در تاریخچه ذخیره شد."
             except Exception as error:
@@ -648,12 +652,13 @@ if menu == "معرفی سبد سرمایه‌گذاری":
                 st.warning(result["save_message"])
 
             for _, item in portfolio.iterrows():
+                display_score = final_fund_score(scored, int(item["id"]))
                 with st.container(border=True):
                     cols = st.columns([3, 1, 1])
                     symbol = str(item.get("symbol") or "").strip()
                     cols[0].markdown("### " + (symbol if symbol else "نماد ثبت نشده"))
                     cols[0].caption(str(item["name"]))
-                    cols[1].metric("امتیاز نسبی صندوق", f'{item["امتیاز"]:.1f} از ۱۰۰')
+                    cols[1].metric("امتیاز نسبی صندوق", f'{display_score:.1f} از ۱۰۰')
                     cols[2].metric("وزن در سبد", f'{item["سهم پیشنهادی ٪"]:.1f}٪')
                     st.caption(f'دسته‌بندی ثبت‌شده در Investats: {item["category_name"] or "نامشخص"}')
                     st.caption(f'گروه دارایی: {item["نوع دارایی"]} | سبک صندوق: {item.get("سبک صندوق", "نامشخص")} | پوشش داده: {item["پوشش داده ٪"]:.0f}٪')
@@ -705,7 +710,7 @@ if menu == "معرفی سبد سرمایه‌گذاری":
                 }).round(2),
                     hide_index=True, use_container_width=True
                 )
-                st.caption("امتیاز هر معیار به‌صورت نسبی در گروه همتای همان صندوق و با توجه به سبک و صنعت محاسبه شده است. به‌دلیل تفاوت گروه‌ها، مقایسه مستقیم امتیاز نهایی صندوق‌های طلا و سهامی به معنی مقایسه هم‌جنس نیست.")
+                st.caption("امتیاز هر معیار به‌صورت نسبی در گروه همتای همان صندوق و با توجه به سبک و صنعت محاسبه شده است. امتیاز نهایی، معیار تناسب بتا با سطح ریسک انتخاب‌شده را نیز در بر می‌گیرد؛ بنابراین ممکن است یک صندوق در دو سطح ریسک امتیاز متفاوتی داشته باشد، اما در تمام بخش‌های یک نتیجه باید دقیقاً یکسان نمایش داده شود.")
                 with st.expander("راهنمای معیارها، وزن‌ها و روش امتیازدهی"):
                     st.markdown("""
                     **مقیاس همه معیارها از صفر تا ۱۰۰ است.** امتیازها در مقایسه با صندوق‌های هم‌سبک محاسبه می‌شوند، نه همه صندوق‌ها.
@@ -757,7 +762,7 @@ if menu == "معرفی سبد سرمایه‌گذاری":
         st.caption("در این بخش می‌توانی ببینی امتیاز نهایی هر صندوق دقیقاً از کدام معیارها ساخته شده، هر معیار چه امتیازی گرفته و چه وزنی در محاسبه داشته است.")
         for _, item in portfolio.iterrows():
             fund_label = str(item.get("symbol") or "").strip() or str(item["name"])
-            with st.expander(f'{fund_label} — امتیاز نهایی {item["امتیاز"]:.1f} از ۱۰۰'):
+            with st.expander(f'{fund_label} — امتیاز نهایی {display_score:.1f} از ۱۰۰'):
                 fund_details = score_breakdown(scored, int(item["id"]))
                 if fund_details.empty:
                     st.info("برای این صندوق جزئیات معیارهای معتبر در دسترس نیست.")
