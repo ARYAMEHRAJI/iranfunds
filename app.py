@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import altair as alt
 import plotly.express as px
 import plotly.io as pio
 import streamlit as st
@@ -224,19 +225,60 @@ def show_copyable_table(data, **kwargs):
     st.data_editor(data, disabled=True, **kwargs)
 
 
-def show_bar(data, x, y, title, color=None, horizontal=False):
-    if data.empty or y not in data.columns:
+def format_aum_billion(value):
+    """ارزش دارایی به میلیارد تومان با یک رقم اعشار."""
+    number = pd.to_numeric(value, errors="coerce")
+    return f"{number / 1_000_000_000:,.1f}" if pd.notna(number) else "ناموجود"
+
+
+def show_altair_bar(data, x, y, title, color=None, horizontal=False):
+    if data.empty or x not in data.columns or y not in data.columns:
         st.info("برای این نمودار داده کافی وجود ندارد.")
         return
-    fig = px.bar(data, x=y if horizontal else x, y=x if horizontal else y,
-                 color=color, title=title, orientation="h" if horizontal else "v",
-                 text_auto=".2s")
+    base = alt.Chart(data).encode(
+        tooltip=[alt.Tooltip(x, title=x), alt.Tooltip(y, title=y, format=",.2f")]
+    )
     if horizontal:
-        fig.update_layout(yaxis={"categoryorder": "total ascending"})
+        fig = base.mark_bar(cornerRadiusEnd=7, size=22).encode(
+            x=alt.X(y, title=y),
+            y=alt.Y(x, title=None, sort="-x", axis=alt.Axis(labelLimit=260)),
+            color=alt.Color(color, title="") if color else alt.value("#159b88"),
+        )
     else:
-        fig.update_layout(xaxis={"categoryorder": "total descending"})
-    fig.update_layout(template="iranfunds", height=390, margin=dict(l=20, r=20, t=55, b=30))
-    st.plotly_chart(fig, use_container_width=True)
+        fig = base.mark_bar(cornerRadiusTopLeft=6, cornerRadiusTopRight=6).encode(
+            x=alt.X(x, title=None), y=alt.Y(y, title=y),
+            color=alt.Color(color, title="") if color else alt.value("#159b88"),
+        )
+    st.altair_chart(
+        fig.properties(height=max(240, min(430, 42 * len(data))), title=title)
+        .configure_view(strokeOpacity=0)
+        .configure_axis(labelFont="Vazirmatn", titleFont="Vazirmatn",
+                        gridColor="#e9eef4", labelColor="#52647a")
+        .configure_title(font="Vazirmatn", anchor="end", color="#17263a"),
+        use_container_width=True,
+    )
+
+
+def show_altair_donut(data, category, value, title):
+    if data.empty:
+        st.info("برای این نمودار داده کافی وجود ندارد.")
+        return
+    fig = alt.Chart(data).mark_arc(innerRadius=72, outerRadius=132).encode(
+        theta=alt.Theta(value, stack=True),
+        color=alt.Color(category, title=""),
+        tooltip=[alt.Tooltip(category, title="بخش"),
+                 alt.Tooltip(value, title="سهم", format=",.1f")],
+    ).properties(height=320, title=title)
+    st.altair_chart(
+        fig.configure_view(strokeOpacity=0)
+        .configure_title(font="Vazirmatn", anchor="end", color="#17263a")
+        .configure_legend(labelFont="Vazirmatn", titleFont="Vazirmatn"),
+        use_container_width=True,
+    )
+
+
+def show_bar(data, x, y, title, color=None, horizontal=False):
+    show_altair_bar(data, x, y, title, color=color, horizontal=horizontal)
 
 
 @st.fragment
@@ -1284,11 +1326,7 @@ elif menu == "مقایسه صندوق‌ها":
                 "return_quarter": "سه‌ماهه", "return_six_month": "شش‌ماهه", "return_year": "یک‌ساله"
             })
             ret = sort_chart(ret, "دوره", "بازدهی")
-            st.plotly_chart(
-                px.bar(ret, x="دوره", y="بازدهی", color="symbol", barmode="group",
-                       title="بازدهی صندوق‌های انتخاب‌شده"),
-                use_container_width=True,
-            )
+            show_altair_bar(ret, "دوره", "بازدهی", "بازدهی صندوق‌های انتخاب‌شده", color="symbol")
 
         with tab_risk:
             st.subheader("شاخص‌های ریسک و عملکرد")
@@ -1302,11 +1340,7 @@ elif menu == "مقایسه صندوق‌ها":
             )
             risk["معیار"] = risk["معیار"].map(risk_names)
             risk = sort_chart(risk, "معیار", "مقدار")
-            st.plotly_chart(
-                px.bar(risk, x="معیار", y="مقدار", color="symbol", barmode="group",
-                       title="مقایسه شاخص‌های ریسک و عملکرد"),
-                use_container_width=True,
-            )
+            show_altair_bar(risk, "معیار", "مقدار", "مقایسه شاخص‌های ریسک و عملکرد", color="symbol")
 
         with tab_allocation:
             st.subheader("ترکیب دارایی صندوق‌ها")
@@ -1319,16 +1353,13 @@ elif menu == "مقایسه صندوق‌ها":
                 "stock_pct": "سهام", "bond_pct": "اوراق", "deposit_pct": "سپرده",
                 "cash_pct": "وجه نقد", "other_pct": "سایر"
             })
-            st.plotly_chart(
-                px.bar(alloc, x="symbol", y="درصد", color="نوع دارایی",
-                       title="مقایسه ترکیب دارایی صندوق‌ها"),
-                use_container_width=True,
-            )
+            show_altair_bar(alloc, "symbol", "درصد", "مقایسه ترکیب دارایی صندوق‌ها", color="نوع دارایی")
 
         with tab_flows:
             st.subheader("اندازه صندوق و گردش پرتفوی")
             size = data[["symbol", "reported_aum"]].dropna().copy()
-            st.plotly_chart(px.bar(size, x="symbol", y="reported_aum", title="ارزش دارایی صندوق‌ها"), use_container_width=True)
+            size["ارزش دارایی (میلیارد تومان)"] = size["reported_aum"] / 1_000_000_000
+            show_altair_bar(size, "symbol", "ارزش دارایی (میلیارد تومان)", "ارزش دارایی صندوق‌ها", horizontal=True)
 
             turnover = data[["symbol", "turnover_pct", "gross_turnover_pct"]].melt(
                 id_vars="symbol", var_name="معیار", value_name="درصد"
@@ -1336,11 +1367,7 @@ elif menu == "مقایسه صندوق‌ها":
             turnover["معیار"] = turnover["معیار"].map({
                 "turnover_pct": "گردش پرتفوی", "gross_turnover_pct": "گردش ناخالص"
             })
-            st.plotly_chart(
-                px.bar(turnover, x="symbol", y="درصد", color="معیار", barmode="group",
-                       title="گردش پرتفوی"),
-                use_container_width=True,
-            )
+            show_altair_bar(turnover, "symbol", "درصد", "گردش پرتفوی", color="معیار")
 
         with tab_score:
             st.subheader("امتیاز چندمعیاره")
@@ -1358,11 +1385,7 @@ elif menu == "مقایسه صندوق‌ها":
             scores = data[["id", "symbol"]].merge(
                 scored[["id", "امتیاز", "پوشش داده ٪"]], on="id"
             ).sort_values("امتیاز", ascending=False)
-            st.plotly_chart(
-                px.bar(scores, x="symbol", y="امتیاز", text_auto=".1f",
-                       title="امتیاز کلی صندوق‌ها از ۱۰۰"),
-                use_container_width=True,
-            )
+            show_altair_bar(scores, "symbol", "امتیاز", "امتیاز کلی صندوق‌ها از ۱۰۰", horizontal=True)
             st.caption("امتیازها در مقایسه با صندوق‌های هم‌گروه محاسبه می‌شوند و با تغییر سطح ریسک، معیار تناسب بتا و ترکیب دارایی تغییر می‌کند.")
 
         with tab_custom:
@@ -1376,7 +1399,7 @@ elif menu == "مقایسه صندوق‌ها":
                 "بازدهی شش‌ماهه (٪)": "return_six_month",
                 "بازدهی یک‌ساله (٪)": "return_year",
                 "آلفا (٪)": "alpha_pct", "بتا": "beta", "بتای صنعت": "sector_beta",
-                "حباب قیمتی (٪)": "price_bubble_pct", "ارزش دارایی": "reported_aum",
+                "حباب قیمتی (٪)": "price_bubble_pct", "ارزش دارایی (میلیارد تومان)": "reported_aum",
                 "گردش پرتفوی (٪)": "turnover_pct",
                 "تمرکز پنج دارایی اول (٪)": "top5_pct",
                 "تعداد دارایی‌های پرتفوی": "holding_count",
@@ -1402,6 +1425,8 @@ elif menu == "مقایسه صندوق‌ها":
                 column = available_metrics[chosen_metric]
                 chart_data = data[["symbol", column]].copy()
                 chart_data[column] = pd.to_numeric(chart_data[column], errors="coerce")
+                if column == "reported_aum":
+                    chart_data[column] = chart_data[column] / 1_000_000_000
                 chart_data = chart_data.dropna(subset=[column])
                 if chart_data.empty:
                     st.info("برای این معیار، داده‌ای از صندوق‌های انتخاب‌شده موجود نیست.")
@@ -1429,20 +1454,27 @@ else:
     </section>
     <div class="compare-step-label"><span>01</span><div><b>انتخاب صندوق برای تحلیل</b><small>جست‌وجو در پایگاه داده صندوق‌ها</small></div></div>
     """, unsafe_allow_html=True)
+    categories = sorted(funds["category_name"].dropna().unique().tolist())
+    saved_id = st.session_state.get("single_fund_id")
+    saved_row = funds[funds["id"] == saved_id] if saved_id is not None else pd.DataFrame()
+    default_category = saved_row.iloc[0]["category_name"] if not saved_row.empty else categories[0]
+    selected_category = st.selectbox(
+        "۱. ابتدا دسته‌بندی صندوق را انتخاب کن", categories,
+        index=categories.index(default_category), key="single_fund_category",
+    )
+    category_funds = funds[funds["category_name"] == selected_category].copy()
     options = {
         f"{r['symbol'] or 'بدون نماد'} - {r['name']}": int(r["id"])
-        for _, r in funds.iterrows()
+        for _, r in category_funds.iterrows()
     }
     option_names = list(options)
-    saved_id = st.session_state.get("single_fund_id", next(iter(options.values())))
-    default_name = next(
-        (name for name, fund_id in options.items() if fund_id == saved_id),
-        option_names[0]
-    )
+    saved_valid = saved_id in options.values() if saved_id is not None else False
+    default_name = next((name for name, fund_id in options.items()
+                         if saved_valid and fund_id == saved_id), option_names[0])
     with st.form("single_fund_form"):
         selected_name = st.selectbox(
-            "صندوق موردنظر را انتخاب کن", option_names,
-            index=option_names.index(default_name), key="single_fund_choice"
+            "۲. صندوق موردنظر را انتخاب کن", option_names,
+            index=option_names.index(default_name), key=f"single_fund_choice_{selected_category}"
         )
         profile_input = st.selectbox(
             "سطح ریسک برای محاسبه امتیاز",
@@ -1456,7 +1488,9 @@ else:
         st.session_state["single_fund_id"] = options[selected_name]
         st.session_state["single_fund_risk"] = profile_input
 
-    fund_id = st.session_state.get("single_fund_id", next(iter(options.values())))
+    if st.session_state.get("single_fund_id") not in options.values():
+        st.session_state["single_fund_id"] = options[default_name]
+    fund_id = st.session_state["single_fund_id"]
     profile = st.session_state.get("single_fund_risk", "متوسط")
     row = funds[funds["id"] == fund_id].iloc[0]
     symbol_label = str(row["symbol"]).strip() if pd.notna(row["symbol"]) and str(row["symbol"]).strip() else "نماد ثبت نشده"
@@ -1468,7 +1502,7 @@ else:
     """, unsafe_allow_html=True)
 
     cols = st.columns(4)
-    cols[0].metric("ارزش دارایی", f"{row['reported_aum']:,.0f}" if pd.notna(row["reported_aum"]) else "ناموجود")
+    cols[0].metric("ارزش دارایی (میلیارد تومان)", format_aum_billion(row["reported_aum"]))
     cols[1].metric("بازدهی یک‌ساله", f"{row['return_year']:.2f}٪" if pd.notna(row["return_year"]) else "ناموجود")
     cols[2].metric("بتا", f"{row['beta']:.2f}" if pd.notna(row["beta"]) else "ناموجود")
     cols[3].metric("دسته‌بندی", str(row["category_name"]))
@@ -1515,11 +1549,8 @@ else:
             ]
         }).dropna()
         if not allocation.empty:
-            st.plotly_chart(
-                px.bar(allocation, x="نوع دارایی", y="درصد",
-                       title="ترکیب دارایی صندوق"),
-                use_container_width=True
-            )
+            allocation = allocation[allocation["درصد"] > 0]
+            show_altair_donut(allocation, "نوع دارایی", "درصد", "سهم هر دارایی از کل صندوق")
         else:
             st.info("اطلاعات ترکیب دارایی این صندوق موجود نیست.")
 
@@ -1557,7 +1588,7 @@ else:
         show_bar(metrics, "شاخص", "مقدار", "شاخص‌های ریسک و عملکرد")
 
     with tab_details:
-        st.subheader("۱۰ دارایی بزرگ پرتفوی")
+        st.subheader("دارایی‌ها و سهام داخل پرتفوی")
         with sqlite3.connect(f"file:{DB_PATH.resolve()}?mode=ro", uri=True) as db:
             holdings = pd.read_sql_query("""
                 SELECT holding, holding_symbol, holding_group, market_value, weight
@@ -1565,17 +1596,32 @@ else:
                 WHERE fund_id=? AND report_date=(
                     SELECT MAX(report_date) FROM fund_portfolio WHERE fund_id=?
                 )
-                ORDER BY weight DESC LIMIT 10
+                ORDER BY weight DESC
             """, db, params=(fund_id, fund_id))
         if not holdings.empty:
-            st.plotly_chart(
-                px.bar(
-                    holdings, x="holding_symbol", y="weight",
-                    hover_data=["holding", "holding_group", "market_value"],
-                    title="وزن دارایی‌های بزرگ در پرتفوی"
-                ),
-                use_container_width=True
-            )
+            holdings["نماد"] = holdings["holding_symbol"].fillna("—")
+            holdings["وزن در پرتفوی (٪)"] = pd.to_numeric(holdings["weight"], errors="coerce")
+            show_altair_bar(holdings.dropna(subset=["وزن در پرتفوی (٪)"]).head(25),
+                            "نماد", "وزن در پرتفوی (٪)", "بزرگ‌ترین دارایی‌های پرتفوی",
+                            horizontal=True)
+            st.subheader("فهرست سهام و دارایی‌های ثبت‌شده")
+            stock_rows = holdings[holdings["holding_group"].astype(str).str.contains(
+                "سهام|stock|equity", case=False, na=False)].copy()
+            if not stock_rows.empty:
+                show_copyable_table(
+                    stock_rows[["holding", "holding_symbol", "weight"]]
+                    .rename(columns={"holding": "نام سهم", "holding_symbol": "نماد",
+                                     "weight": "وزن در پرتفوی ٪"}).round(2),
+                    hide_index=True, use_container_width=True,
+                )
+            else:
+                st.caption("گروه سهام در داده‌های این صندوق مشخص نشده است. فهرست کامل دارایی‌ها:")
+                show_copyable_table(
+                    holdings[["holding", "holding_symbol", "holding_group", "weight"]]
+                    .rename(columns={"holding": "نام دارایی", "holding_symbol": "نماد",
+                                     "holding_group": "گروه", "weight": "وزن در پرتفوی ٪"}).round(2),
+                    hide_index=True, use_container_width=True,
+                )
         else:
             st.info("اطلاعات پرتفوی این صندوق در دیتابیس موجود نیست.")
 
