@@ -1,6 +1,6 @@
 import pandas as pd
 
-from iranfunds.recommendation import classify_fund, fund_strategy, fund_peer_group, exclusion_report, make_portfolio, score_breakdown, portfolio_targets, peer_percentile
+from iranfunds.recommendation import classify_fund, fund_strategy, fund_peer_group, exclusion_report, make_portfolio, score_breakdown, portfolio_targets, peer_percentile, fund_alternatives, portfolio_overlap, final_fund_score
 
 
 def sample_funds():
@@ -276,3 +276,57 @@ def test_single_fund_peer_group_gets_neutral_not_perfect_percentile():
 def test_multiple_peer_funds_keep_relative_percentile_ranking():
     result = peer_percentile(pd.Series([10.0, 20.0]), pd.Series(["سهامی", "سهامی"]))
     assert result.tolist() == [50.0, 100.0]
+
+
+def test_fund_alternatives_show_next_eligible_funds_and_score_gap():
+    data = pd.DataFrame([
+        {"id": 1, "symbol": "EQ1", "name": "سهامی اول", "نوع دارایی": "سهامی",
+         "سبک صندوق": "سهامی متنوع", "امتیاز": 90, "پوشش داده ٪": 90},
+        {"id": 2, "symbol": "EQ2", "name": "سهامی دوم", "نوع دارایی": "سهامی",
+         "سبک صندوق": "سهامی متنوع", "امتیاز": 85, "پوشش داده ٪": 80},
+        {"id": 3, "symbol": "EQ3", "name": "سهامی سوم", "نوع دارایی": "سهامی",
+         "سبک صندوق": "سهامی متنوع", "امتیاز": 80, "پوشش داده ٪": 75},
+    ])
+    portfolio = pd.DataFrame([{
+        "id": 1, "symbol": "EQ1", "name": "سهامی اول",
+        "نوع دارایی": "سهامی", "امتیاز": 90, "سهم پیشنهادی ٪": 100,
+    }])
+    result = fund_alternatives(
+        data, portfolio, {"سهامی": 100}, risk_level="رشدگرا",
+        experienced=True, horizon="بیش از ۳ سال",
+    )
+    assert result["symbol"].tolist() == ["EQ2", "EQ3"]
+    assert result["اختلاف با منتخب"].tolist() == [-5, -10]
+
+
+def test_portfolio_overlap_calculates_shared_assets_and_total_exposure():
+    holdings = pd.DataFrame([
+        {"fund_id": 1, "report_date": "2026-12-01", "holding": "شرکت الف",
+         "holding_symbol": "AAA", "holding_investats_id": "A", "weight": 0.5},
+        {"fund_id": 1, "report_date": "2026-12-01", "holding": "شرکت ب",
+         "holding_symbol": "BBB", "holding_investats_id": "B", "weight": 0.5},
+        {"fund_id": 2, "report_date": "2026-12-05", "holding": "شرکت الف",
+         "holding_symbol": "AAA", "holding_investats_id": "A", "weight": 0.3},
+        {"fund_id": 2, "report_date": "2026-12-05", "holding": "شرکت ج",
+         "holding_symbol": "CCC", "holding_investats_id": "C", "weight": 0.7},
+    ])
+    portfolio = pd.DataFrame([
+        {"id": 1, "symbol": "F1", "name": "صندوق اول", "سهم پیشنهادی ٪": 60},
+        {"id": 2, "symbol": "F2", "name": "صندوق دوم", "سهم پیشنهادی ٪": 40},
+    ])
+    pairs, exposures, coverage = portfolio_overlap(holdings, portfolio)
+    assert round(pairs.iloc[0]["وزن مشترک در دو پرتفوی ٪"], 2) == 30
+    shared = exposures.loc[exposures["نام دارایی"] == "AAA", "سهم از کل سبد ٪"].iloc[0]
+    assert round(shared, 2) == 42
+    assert coverage["تعداد دارایی"].tolist() == [2, 2]
+
+
+def test_final_score_matches_sum_of_displayed_score_breakdown():
+    row = {
+        "id": 1, "پوشش داده ٪": 100, "امتیاز": 78,
+        "امتیاز بازدهی": 80, "امتیاز آلفا": 90, "امتیاز بتا": 80,
+        "امتیاز اندازه دارایی": 70, "امتیاز ترکیب دارایی": 80,
+        "امتیاز حباب": 60, "امتیاز تنوع": 70,
+    }
+    data = pd.DataFrame([row])
+    assert round(final_fund_score(data, 1), 6) == 78
