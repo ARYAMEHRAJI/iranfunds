@@ -1310,9 +1310,14 @@ elif menu == "مقایسه صندوق‌ها":
     <div class="compare-step-label"><span>01</span><div><b>انتخاب صندوق‌ها</b><small>یک دسته‌بندی و حداکثر چهار صندوق</small></div></div>
     """, unsafe_allow_html=True)
     categories = sorted(funds["category_name"].dropna().unique().tolist())
+    sector_mask = funds.apply(fund_strategy, axis=1).eq("بخشی")
+    if sector_mask.any() and "بخشی" not in categories:
+        categories.append("بخشی")
+        categories.sort()
     with st.form("compare_selection_form"):
         category = st.selectbox("۱. ابتدا دسته‌بندی صندوق را انتخاب کن", categories, key="compare_category")
-        group = funds[funds["category_name"] == category].copy()
+        group = (funds[sector_mask].copy() if category == "بخشی"
+                 else funds[funds["category_name"] == category].copy())
         options = {f"{r['symbol'] or 'بدون نماد'} - {r['name']}": int(r["id"])
                    for _, r in group.iterrows()}
         labels = list(options)
@@ -1483,6 +1488,10 @@ else:
     <div class="compare-step-label"><span>01</span><div><b>انتخاب صندوق برای تحلیل</b><small>جست‌وجو در پایگاه داده صندوق‌ها</small></div></div>
     """, unsafe_allow_html=True)
     categories = sorted(funds["category_name"].dropna().unique().tolist())
+    sector_mask = funds.apply(fund_strategy, axis=1).eq("بخشی")
+    if sector_mask.any() and "بخشی" not in categories:
+        categories.append("بخشی")
+        categories.sort()
     saved_id = st.session_state.get("single_fund_id")
     saved_row = funds[funds["id"] == saved_id] if saved_id is not None else pd.DataFrame()
     default_category = saved_row.iloc[0]["category_name"] if not saved_row.empty else categories[0]
@@ -1490,7 +1499,8 @@ else:
         "۱. ابتدا دسته‌بندی صندوق را انتخاب کن", categories,
         index=categories.index(default_category), key="single_fund_category",
     )
-    category_funds = funds[funds["category_name"] == selected_category].copy()
+    category_funds = (funds[sector_mask].copy() if selected_category == "بخشی"
+                      else funds[funds["category_name"] == selected_category].copy())
     options = {
         f"{r['symbol'] or 'بدون نماد'} - {r['name']}": int(r["id"])
         for _, r in category_funds.iterrows()
