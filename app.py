@@ -534,6 +534,53 @@ hr{border-color:#e3eaf1!important}
 [data-testid="stMetricLabel"] p{font-size:10px!important;color:#78879a!important;font-weight:700}
 [data-testid="stMetricValue"]{font-size:22px!important;font-weight:900!important;color:#14243a!important}
 @media(max-width:850px){[data-testid="stSidebar"]{min-width:0!important}.app-brand-en,.app-topnote{display:none}.home-grid-title{align-items:start;gap:8px;flex-direction:column}.home-hero{padding:27px 22px}.launch-card{min-height:160px}}
+
+.workspace-heading{display:flex;justify-content:space-between;align-items:center;gap:25px;padding:31px 36px;margin:0 0 25px;border-radius:25px;background:linear-gradient(112deg,#101d32 0%,#183b50 62%,#087e73 130%);color:#fff;overflow:hidden;position:relative;min-height:210px}
+.workspace-heading:after{content:"";position:absolute;width:310px;height:310px;border:1px solid #ffffff20;border-radius:50%;left:10%;top:-180px;box-shadow:0 0 0 35px #ffffff08,0 0 0 75px #ffffff06}
+.workspace-heading h1{font-size:clamp(25px,3.3vw,39px)!important;line-height:1.55!important;color:#fff!important;font-weight:950!important;margin:9px 0!important}
+.workspace-heading h1 span{color:#72ddc6}
+.workspace-heading p{font-size:12px!important;color:#c5d5df!important;max-width:570px;line-height:2!important;margin:0!important}
+.workspace-heading .section-kicker{color:#7ee1cb;margin:0}
+.workspace-art{width:190px;height:155px;flex-shrink:0;position:relative;display:grid;place-items:center}
+.art-ring{position:absolute;border:1px solid #8ce5d2aa;border-radius:50%}
+.ring-one{width:135px;height:135px}.ring-two{width:94px;height:94px;border-style:dashed}
+.art-core{width:65px;height:65px;border-radius:22px;background:#1cb498;color:#fff;display:grid;place-items:center;font-size:33px;font-weight:900;box-shadow:0 10px 35px #061d2b66}
+.workspace-art small{position:absolute;bottom:-4px;left:2px;color:#a8d7ce;font-size:8px;letter-spacing:1.5px;line-height:1.4}
+.compact-heading{min-height:190px}
+.comparison-art,.fund-art{width:180px;height:130px;flex-shrink:0;display:grid;place-items:center;position:relative}
+.compare-bars{height:94px;display:flex;align-items:end;gap:9px}
+.compare-bars i{display:block;width:17px;border-radius:7px 7px 2px 2px;background:linear-gradient(#78e3cd,#149b85)}
+.compare-bars i:nth-child(1){height:38%}.compare-bars i:nth-child(2){height:70%}.compare-bars i:nth-child(3){height:52%}.compare-bars i:nth-child(4){height:92%}.compare-bars i:nth-child(5){height:62%}
+.comparison-art b{position:absolute;left:4px;top:7px;color:#fff;font-size:20px;font-weight:950}
+.fund-art-circle{width:98px;height:98px;border-radius:30px;border:1px solid #83e3d1;background:linear-gradient(145deg,#ffffff16,#ffffff04);display:grid;place-items:center;color:#8ce4d1;font-size:55px;font-weight:950;transform:rotate(-8deg)}
+.fund-art span{position:absolute;left:0;bottom:2px;color:#b1d6cf;font-size:8px;letter-spacing:2px;line-height:1.5}
+.step-shell{padding:18px 22px;border:1px solid #e1eaf0;border-radius:17px;background:#fff;margin:12px 0 18px;box-shadow:0 8px 25px #102d4207}
+.step-topline,.step-foot{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#75869a}
+.step-topline b{color:#119b83;font-size:12px}
+.step-track{height:6px;border-radius:9px;background:#edf2f5;overflow:hidden;margin:13px 0 9px}
+.step-track span{height:100%;display:block;border-radius:9px;background:linear-gradient(90deg,#0d907e,#38c6a5)}
+.step-foot{font-size:9px;color:#9aa7b5}
+.question-overline{font-size:9px;color:#12a087;font-weight:900;letter-spacing:1px;margin-bottom:8px}
+.wizard-question{font-size:21px!important;font-weight:900!important;line-height:1.8!important}
+.wizard-description{font-size:11px!important;color:#8291a2!important;line-height:1.9!important}
+.result-divider{display:flex;align-items:center;gap:14px;margin:35px 0 13px;color:#0f9b83;font-size:9px;font-weight:900;letter-spacing:2px}
+.result-divider:after{content:"";height:1px;background:#dce7eb;flex:1}
+.result-section-title{display:flex;justify-content:space-between;align-items:center;margin:15px 0 5px;font-weight:850;font-size:13px}
+.result-section-title small{font-size:8px;color:#a1adba;letter-spacing:1.3px}
+.compare-step-label{display:flex;align-items:center;gap:12px;margin:25px 0 13px}
+.compare-step-label>span{width:34px;height:34px;display:grid;place-items:center;border-radius:11px;background:#e5f6f1;color:#0c9b82;font-size:12px;font-weight:950}
+.compare-step-label b,.compare-step-label small{display:block}
+.compare-step-label b{font-size:13px;color:#1c2b3d}
+.compare-step-label small{font-size:9px;color:#8b99a8;margin-top:3px}
+.single-profile-shell{padding:23px 27px;border-radius:21px;background:linear-gradient(110deg,#101e32,#183b50 75%,#087e73);color:#fff;margin:10px 0 18px}
+.single-profile-top{display:flex;justify-content:space-between;align-items:center;color:#8bdcc9;font-size:9px;letter-spacing:1.2px;font-weight:850}
+.profile-live{color:#b6dfd6;letter-spacing:0;font-size:9px}
+.single-profile-main{display:flex;justify-content:space-between;align-items:center;margin-top:22px}
+.single-profile-shell .single-fund-symbol{font-size:34px;font-weight:950;color:#fff}
+.single-profile-shell .single-fund-name{font-size:15px;color:#d9e7ee;margin:4px 0 10px}
+.single-profile-shell .single-fund-tag{display:inline-block;background:#ffffff16;border:1px solid #ffffff20;color:#a8dfd3;border-radius:20px;padding:5px 12px;font-size:9px}
+.single-profile-monogram{width:80px;height:80px;border:1px solid #ffffff55;border-radius:24px;display:grid;place-items:center;font-size:48px;color:#84ddca;font-weight:950;transform:rotate(7deg)}
+@media(max-width:750px){.workspace-heading{padding:25px 20px;min-height:0}.workspace-art,.comparison-art,.fund-art{display:none}.workspace-heading h1{font-size:27px!important}.single-profile-shell{padding:18px}.single-profile-monogram{width:58px;height:58px;font-size:34px}.single-profile-shell .single-fund-symbol{font-size:27px}}
 </style>
 <div class="app-topbar">
   <div class="app-brand"><span class="app-brand-icon">ف</span><span>ایران‌فاندز</span><span class="app-brand-en">INVESTMENT INTELLIGENCE</span></div>
@@ -614,7 +661,13 @@ if menu == "خانه":
         st.info("داده بازدهی یک‌ساله برای نمایش این بخش موجود نیست.")
     st.caption("رتبه‌بندی بازدهی صرفاً نمایش داده تاریخی موجود است و به‌تنهایی توصیه خرید یا تضمین بازده آینده نیست.")
 elif menu == "معرفی سبد سرمایه‌گذاری":
-    st.markdown('<div class="page-intro"><div><div class="eyebrow">01 / PORTFOLIO BUILDER</div><h2>سبد مخصوص خودت را بساز</h2><p>با پاسخ به چند پرسش کوتاه، ترکیب پیشنهادی متناسب با سطح ریسک خودت را ببین.</p></div><div class="page-index">ساخت سبد ←</div></div>', unsafe_allow_html=True)
+    st.markdown("""
+    <section class="workspace-heading">
+      <div><div class="section-kicker">01 / PERSONAL PORTFOLIO</div><h1>سبد سرمایه‌گذاری،<br><span>متناسب با تصمیم‌های تو</span></h1>
+      <p>چند پاسخ کوتاه بده تا سطح ریسک و ترکیب پیشنهادی صندوق‌ها بر اساس داده‌های موجود مشخص شود.</p></div>
+      <div class="workspace-art"><div class="art-ring ring-one"></div><div class="art-ring ring-two"></div><div class="art-core">٪</div><small>SMART<br>ALLOCATION</small></div>
+    </section>
+    """, unsafe_allow_html=True)
 
     questions = [
         ("q1", "۱ از ۶", "برای چه مدتی قصد سرمایه‌گذاری داری؟", "مدت سرمایه‌گذاری روی میزان ریسکی که می‌توان پذیرفت اثر زیادی دارد.", ["کمتر از ۶ ماه", "۶ تا ۱۲ ماه", "۱ تا ۳ سال", "بیش از ۳ سال"]),
@@ -632,14 +685,14 @@ elif menu == "معرفی سبد سرمایه‌گذاری":
         key, count, question, hint, choices = questions[step]
         progress = int((step + 1) / len(questions) * 100)
         st.markdown(f"""
-        <div class="wizard-top">
-          <div class="wizard-count">پرسش {count}</div>
-          <div class="wizard-progress"><span style="width:{progress}%"></span></div>
-          <div class="wizard-hint">برای ساخت پیشنهاد دقیق‌تر، به ۶ پرسش کوتاه پاسخ بده.</div>
+        <div class="step-shell">
+          <div class="step-topline"><span>شناخت پروفایل سرمایه‌گذاری</span><b>{count}</b></div>
+          <div class="step-track"><span style="width:{progress}%"></span></div>
+          <div class="step-foot"><span>مرحله {step + 1} از ۶</span><span>{progress}٪ تکمیل‌شده</span></div>
         </div>
         """, unsafe_allow_html=True)
         with st.container(border=True):
-            st.markdown(f'<div class="wizard-question">{question}</div><div class="wizard-description">{hint}</div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="question-overline">پرسش کلیدی</div><div class="wizard-question">{question}</div><div class="wizard-description">{hint}</div>', unsafe_allow_html=True)
             st.radio("پاسخ خود را انتخاب کن", choices, key=key, label_visibility="collapsed")
         back_col, next_col = st.columns([1, 2])
         with back_col:
@@ -804,8 +857,8 @@ elif menu == "معرفی سبد سرمایه‌گذاری":
         scored = result["scored"]
         portfolio = result["portfolio"]
         missing = result["missing"]
-        st.divider()
-        st.header("نتیجه شخصیت سرمایه‌گذاری تو")
+        st.markdown('<div class="result-divider"><span>YOUR INVESTOR PROFILE</span></div>', unsafe_allow_html=True)
+        st.header("پروفایل سرمایه‌گذاری تو")
         st.markdown(f"""
         <div class="profile-result">
           <div><div class="profile-eyebrow">YOUR INVESTOR PROFILE</div><div class="profile-title">{result.get("personality", "متعادل و سنجیده")}</div><div class="profile-subtitle">پروفایل سرمایه‌گذاری تو بر اساس پاسخ‌ها آماده شد.</div></div>
@@ -813,10 +866,10 @@ elif menu == "معرفی سبد سرمایه‌گذاری":
           <div class="profile-pill">تجربه: {result["experience"]}</div>
         </div>
         """, unsafe_allow_html=True)
-        st.info("این نتیجه بر اساس افق زمانی، اولویت‌ها و پاسخ‌های رفتاری تو محاسبه شده است.")
-        st.markdown("**چرا به این نتیجه رسیدیم؟**")
-        for reason in result.get("reasons", []):
-            st.write("• " + reason)
+        st.markdown('<div class="result-section-title"><span>منطق پیشنهاد</span><small>WHY THIS PROFILE</small></div>', unsafe_allow_html=True)
+        with st.expander("مشاهده پاسخ‌ها و دلایل تعیین سطح ریسک", expanded=False):
+            for reason in result.get("reasons", []):
+                st.write("• " + reason)
         st.markdown(
             "**راهبرد پیشنهادی:** درصد پایه هر گروه دارایی فقط بر اساس سطح ریسک انتخاب‌شده و از جدول ثابت همان سطح تعیین می‌شود. پاسخ‌های دیگر پرسشنامه برای تشخیص سطح ریسک و محدودیت انتخاب صندوق‌ها به کار می‌روند و درصدهای پایه را مستقیماً تغییر نمی‌دهند. "
             "درآمد ثابت برای کاهش نوسان است و لزوماً هم‌پای تورم رشد نمی‌کند. افزایش سهم طلا و سهام می‌تواند پوشش تورمی را بیشتر کند، "
@@ -828,9 +881,9 @@ elif menu == "معرفی سبد سرمایه‌گذاری":
         else:
             st.caption("در این پیشنهاد سهمی برای صندوق‌های اهرمی در نظر گرفته نشده است؛ افق زمانی، سطح ریسک یا تجربه سرمایه‌گذاری برای پذیرش ریسک اهرم کافی نیست.")
 
-        st.divider()
-        st.header("سبد سرمایه‌گذاری پیشنهادی")
-        st.caption("هر صندوق بر اساس امتیاز چندمعیاره و تناسب گروه دارایی انتخاب می‌شود. اگر در یک گروه دو صندوق با امتیاز نزدیک وجود داشته باشد و ظرفیت سبد اجازه دهد، وزن آن گروه بین هر دو تقسیم می‌شود.")
+        st.markdown('<div class="result-divider"><span>YOUR PORTFOLIO</span></div>', unsafe_allow_html=True)
+        st.header("ترکیب پیشنهادی سرمایه")
+        st.caption("وزن هر صندوق از الگوی تخصیص سطح ریسک و امتیاز چندمعیاره آن به دست آمده است.")
         if portfolio.empty:
             if result.get("compatibility_message"):
                 st.warning(result["compatibility_message"])
@@ -1079,7 +1132,14 @@ elif menu == "معرفی سبد سرمایه‌گذاری":
 
 
 elif menu == "مقایسه صندوق‌ها":
-    st.markdown('<div class="page-intro"><div><div class="eyebrow">02 / FUND COMPARISON</div><h2>صندوق‌ها را کنار هم بسنج</h2><p>تا چهار صندوق را از نظر بازدهی، ریسک، ترکیب دارایی و امتیاز مقایسه کن.</p></div><div class="page-index">مقایسه ←</div></div>', unsafe_allow_html=True)
+    st.markdown("""
+    <section class="workspace-heading compact-heading">
+      <div><div class="section-kicker">02 / COMPARISON STUDIO</div><h1>تفاوت‌ها را ببین،<br><span>انتخاب آگاهانه‌تری داشته باش.</span></h1>
+      <p>صندوق‌های هم‌گروه را انتخاب کن و شاخص‌های مهم آن‌ها را در یک فضای تحلیلی کنار هم قرار بده.</p></div>
+      <div class="comparison-art"><div class="compare-bars"><i></i><i></i><i></i><i></i><i></i></div><b>VS</b></div>
+    </section>
+    <div class="compare-step-label"><span>01</span><div><b>انتخاب صندوق‌ها</b><small>یک دسته‌بندی و حداکثر چهار صندوق</small></div></div>
+    """, unsafe_allow_html=True)
     categories = sorted(funds["category_name"].dropna().unique().tolist())
     with st.form("compare_selection_form"):
         category = st.selectbox("۱. ابتدا دسته‌بندی صندوق را انتخاب کن", categories, key="compare_category")
@@ -1108,6 +1168,7 @@ elif menu == "مقایسه صندوق‌ها":
     ids = st.session_state.get("compare_selection", [])
     if ids:
         data = funds[funds["id"].isin(ids)].copy()
+        st.markdown('<div class="compare-step-label"><span>02</span><div><b>اتاق مقایسه</b><small>مقایسه داده‌های ثبت‌شده صندوق‌های انتخاب‌شده</small></div></div>', unsafe_allow_html=True)
         st.caption("صندوق‌های انتخاب‌شده: " + "، ".join(
             f"{str(row['symbol']).strip() if pd.notna(row['symbol']) and str(row['symbol']).strip() else 'بدون نماد'} — {row['name']}"
             for _, row in data.iterrows()
@@ -1263,7 +1324,14 @@ elif menu == "مقایسه صندوق‌ها":
         st.info("دسته‌بندی و صندوق‌ها را انتخاب کن و دکمه «اعمال انتخاب‌ها» را بزن.")
 
 else:
-    st.markdown('<div class="page-intro"><div><div class="eyebrow">03 / DEEP DIVE</div><h2>زیر ذره‌بین یک صندوق</h2><p>عملکرد، ریسک، دارایی‌ها و پرتفوی صندوق منتخب را دقیق‌تر بررسی کن.</p></div><div class="page-index">تحلیل صندوق ←</div></div>', unsafe_allow_html=True)
+    st.markdown("""
+    <section class="workspace-heading compact-heading">
+      <div><div class="section-kicker">03 / FUND INTELLIGENCE</div><h1>هر صندوق،<br><span>یک داستان داده‌ای.</span></h1>
+      <p>یک صندوق را انتخاب کن و جزئیات عملکرد، ریسک، دارایی‌ها و پرتفوی آن را در یک پروفایل تحلیلی ببین.</p></div>
+      <div class="fund-art"><div class="fund-art-circle">F</div><span>DEEP<br>RESEARCH</span></div>
+    </section>
+    <div class="compare-step-label"><span>01</span><div><b>انتخاب صندوق برای تحلیل</b><small>جست‌وجو در پایگاه داده صندوق‌ها</small></div></div>
+    """, unsafe_allow_html=True)
     options = {
         f"{r['symbol'] or 'بدون نماد'} - {r['name']}": int(r["id"])
         for _, r in funds.iterrows()
@@ -1296,12 +1364,10 @@ else:
     row = funds[funds["id"] == fund_id].iloc[0]
     symbol_label = str(row["symbol"]).strip() if pd.notna(row["symbol"]) and str(row["symbol"]).strip() else "نماد ثبت نشده"
     st.markdown(f"""
-    <div class="single-fund-hero">
-      <div class="single-fund-kicker">FUND PROFILE / تحلیل اختصاصی صندوق</div>
-      <div class="single-fund-symbol">{symbol_label}</div>
-      <div class="single-fund-name">{row["name"]}</div>
-      <div class="single-fund-tag">{row["category_name"]}</div>
-    </div>
+    <section class="single-profile-shell">
+      <div class="single-profile-top"><span>FUND PROFILE / تحلیل اختصاصی صندوق</span><span class="profile-live">● داده ذخیره‌شده</span></div>
+      <div class="single-profile-main"><div><div class="single-fund-symbol">{symbol_label}</div><div class="single-fund-name">{row["name"]}</div><div class="single-fund-tag">{row["category_name"]}</div></div><div class="single-profile-monogram">F</div></div>
+    </section>
     """, unsafe_allow_html=True)
 
     cols = st.columns(4)
@@ -1316,8 +1382,10 @@ else:
         f"{score_row['امتیاز']:.1f} از ۱۰۰"
         if pd.notna(score_row["امتیاز"]) else "داده کافی نیست"
     )
-    st.metric("امتیاز چندمعیاره", score_text)
-    st.caption(f"پوشش معیارهای امتیازدهی: {score_row['پوشش داده ٪']:.0f}٪")
+    score_col, coverage_col = st.columns([1, 2])
+    score_col.metric("امتیاز چندمعیاره", score_text)
+    coverage_col.metric("پوشش معیارهای امتیازدهی", f"{score_row['پوشش داده ٪']:.0f}٪")
+    st.markdown('<div class="compare-step-label"><span>03</span><div><b>اتاق تحلیل صندوق</b><small>بازدهی، ترکیب دارایی، ریسک و پرتفوی</small></div></div>', unsafe_allow_html=True)
     st.caption("امتیاز این صندوق نسبت به صندوق‌های هم‌گروه محاسبه شده است، نه نسبت به همه گروه‌های دارایی.")
 
     tab_returns, tab_allocation, tab_risk, tab_details = st.tabs([
