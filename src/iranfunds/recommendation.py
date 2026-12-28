@@ -257,6 +257,174 @@ def make_portfolio(scored, targets, min_coverage=35, min_score=50, min_weight=0.
     return result.sort_values("سهم پیشنهادی ٪", ascending=False).reset_index(drop=True), list(dict.fromkeys(missing))
 
 
+
+def fund_alternatives(scored, portfolio, targets, risk_level="متوسط",
+                      experienced=False, horizon=None, top_n=3,
+                      min_coverage=35, min_score=50):
+    """چند صندوق واجد شرایط بعدی هر گروه را برای مقایسه نشان می‌دهد."""
+    data = scored.copy()
+    if data.empty:
+        return pd.DataFrame()
+    if "سبک صندوق" not in data:
+        data["سبک صندوق"] = data.apply(fund_strategy, axis=1)
+
+    coverage = pd.to_numeric(data["پوشش داده ٪"], errors="coerce")
+    score = pd.to_numeric(data["امتیاز"], errors="coerce")
+    blocked = [
+        "نامشخص", "خصوصی", "پروژه‌ای", "بازارگردانی", "املاک و مستغلات",
+        "جسورانه", "صندوق در صندوق", "تضمین اصل سرمایه", "سایر کالایی", "بازنشستگی",
+    ]
+    blocked_styles = [x for x in blocked if x != "نامشخص"]
+    data = data[
+        (coverage >= min_coverage) & (score >= min_score)
+        & ~data["نوع دارایی"].isin(blocked)
+        & ~data["سبک صندوق"].isin(blocked_styles)
+        & data["نوع دارایی"].isin(targets)
+    ].copy()
+
+    leverage_ok = (risk_level == "ریسک‌پذیر" and experienced
+                   and horizon in ["۱ تا ۳ سال", "بیش از ۳ سال"])
+    if not leverage_ok:
+        data = data[data["سبک صندوق"] != "اهرمـی"].copy()
+    if risk_level == "محافظه‌کار":
+        data = data[data["سبک صندوق"] != "بخشی"].copy()
+
+    selected_ids = set()
+    selected_scores = {}
+    if not portfolio.empty:
+        selected_ids = set(pd.to_numeric(portfolio["id"], errors="coerce").dropna().astype(int))
+        selected_scores = portfolio.groupby("نوع دارایی")["امتیاز"].min().to_dict()
+    data = data[~pd.to_numeric(data["id"], errors="coerce").isin(selected_ids)].copy()
+
+    rows = []
+    for kind in targets:
+        group = data[data["نوع دارایی"] == kind].sort_values(
+            ["امتیاز", "پوشش داده ٪"], ascending=[False, False]
+        ).head(top_n).copy()
+        if group.empty:
+            continue
+        baseline = selected_scores.get(kind)
+        group["امتیاز منتخب مبنا"] = baseline
+        group["اختلاف با منتخب"] = (
+            pd.to_numeric(group["امتیاز"], errors="coerce") - baseline
+            if baseline is not None else float("nan")
+        )
+        group["رتبه جایگزین"] = range(1, len(group) + 1)
+        rows.append(group[[
+            "نوع دارایی", "symbol", "name", "سبک صندوق", "امتیاز",
+            "پوشش داده ٪", "امتیاز منتخب مبنا", "اختلاف با منتخب", "رتبه جایگزین",
+        ]])
+    return pd.concat(rows, ignore_index=True) if rows else pd.DataFrame()
+
+
+def portfolio_overlap(holdings, portfolio):
+    """هم‌پوشانی نمادهای پرتفوی را با وزن هر صندوق در سبد محاسبه می‌کند."""
+    empty = pd.DataFrame()
+    if portfolio.empty:
+        return empty, empty, empty
+
+    selected = portfolio[["id", "symbol", "name", "سهم پیشنهادی ٪"]].copy()
+    if holdings.empty:
+        coverage = selected.rename(columns={
+            "id": "fund_id", "symbol": "نماد صندوق", "name": "نام صندوق",
+            "سهم پیشنهادی ٪": "وزن در سبد ٪",
+        })
+        coverage["تاریخ گزارش"] = None
+        coverage["تعداد دارایی"] = 0
+        coverage["مجموع وزن گزارش‌شده ٪"] = 0.0
+        return empty, empty, coverage
+
+    data = holdings.copy()
+    data["weight"] = pd.to_numeric(data["weight"], errors="coerce")
+    data = data[data["weight"] > 0].copy()
+    data["_holding_id"] = data["holding_investats_id"].fillna("").astype(str).str.strip()
+    data.loc[data["_holding_id"] == "", "_holding_id"] = (
+        "symbol:" + data["holding_symbol"].fillna("").astype(str).str.strip().str.upper()
+    )
+    missing_key = data["_holding_id"].isin(["", "symbol:"])
+    data.loc[missing_key, "_holding_id"] = (
+        "name:" + data.loc[missing_key, "holding"].fillna("").astype(str).str.strip().str.lower()
+    )
+    data = data[~data["_holding_id"].isin(["name:", ""])].copy()
+
+    # بعضی پاسخ‌ها وزن را به شکل اعشاری و بعضی به شکل درصد ذخیره می‌کنند.
+    for fund_id, indexes in data.groupby("fund_id").groups.items():
+        total = float(data.loc[indexes, "weight"].sum())
+        if 0 < total <= 1.5:
+            data.loc[indexes, "weight"] *= 100
+
+    data = data.groupby(
+        ["fund_id", "_holding_id"], as_index=False
+    ).agg({
+        "weight": "sum", "holding": "first", "holding_symbol": "first",
+        "report_date": "max",
+    })
+    coverage_rows = []
+    for _, fund in selected.iterrows():
+        rows = data[data["fund_id"] == fund["id"]]
+        coverage_rows.append({
+            "fund_id": int(fund["id"]),
+            "نماد صندوق": fund["symbol"],
+            "نام صندوق": fund["name"],
+            "وزن در سبد ٪": float(fund["سهم پیشنهادی ٪"]),
+            "تاریخ گزارش": rows["report_date"].max() if not rows.empty else None,
+            "تعداد دارایی": int(len(rows)),
+            "مجموع وزن گزارش‌شده ٪": float(rows["weight"].sum()) if not rows.empty else 0.0,
+        })
+    coverage = pd.DataFrame(coverage_rows)
+
+    exposures = data.merge(
+        selected[["id", "سهم پیشنهادی ٪"]], left_on="fund_id", right_on="id", how="inner"
+    )
+    exposures["سهم از کل سبد ٪"] = (
+        exposures["weight"] * exposures["سهم پیشنهادی ٪"] / 100
+    )
+    exposures["نام دارایی"] = exposures["holding_symbol"].fillna("").astype(str).str.strip()
+    blank_symbol = exposures["نام دارایی"] == ""
+    exposures.loc[blank_symbol, "نام دارایی"] = exposures.loc[blank_symbol, "holding"].fillna("نامشخص")
+    exposures = exposures.groupby("_holding_id", as_index=False).agg({
+        "نام دارایی": "first", "سهم از کل سبد ٪": "sum", "fund_id": "nunique",
+    }).rename(columns={"fund_id": "تعداد صندوق‌های دارای این دارایی"})
+    exposures = exposures.sort_values("سهم از کل سبد ٪", ascending=False).reset_index(drop=True)
+
+    pair_rows = []
+    fund_ids = selected["id"].tolist()
+    for i, first_id in enumerate(fund_ids):
+        first = data[data["fund_id"] == first_id].set_index("_holding_id")
+        if first.empty:
+            continue
+        for second_id in fund_ids[i + 1:]:
+            second = data[data["fund_id"] == second_id].set_index("_holding_id")
+            common = first.index.intersection(second.index)
+            if len(common) == 0:
+                shared = 0.0
+                common_names = ""
+            else:
+                shared = float(pd.concat([
+                    first.loc[common, "weight"].rename("a"),
+                    second.loc[common, "weight"].rename("b"),
+                ], axis=1).min(axis=1).sum())
+                common_names = "، ".join(
+                    str(x) for x in first.loc[common, "holding_symbol"].fillna(
+                        first.loc[common, "holding"]
+                    ).tolist()[:8]
+                )
+            a = selected[selected["id"] == first_id].iloc[0]
+            b = selected[selected["id"] == second_id].iloc[0]
+            pair_rows.append({
+                "صندوق اول": a["symbol"] or a["name"],
+                "صندوق دوم": b["symbol"] or b["name"],
+                "وزن مشترک در دو پرتفوی ٪": shared,
+                "تعداد دارایی مشترک": int(len(common)),
+                "نمادهای مشترک": common_names,
+            })
+    pairs = pd.DataFrame(pair_rows)
+    if not pairs.empty:
+        pairs = pairs.sort_values(
+            "وزن مشترک در دو پرتفوی ٪", ascending=False
+        ).reset_index(drop=True)
+    return pairs, exposures, coverage
+
 def score_breakdown(scored, fund_id):
     """امتیاز معیارها و سهم وزنی آن‌ها را دقیقاً از خروجی مدل می‌سازد."""
     selected = scored[scored["id"] == fund_id]
