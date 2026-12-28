@@ -312,7 +312,20 @@ def portfolio_score_panel(portfolio, scored):
         yaxis={"categoryorder": "total ascending"},
         margin=dict(l=20, r=20, t=55, b=25),
     )
-    st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False, "responsive": True})
+    st.altair_chart(
+        alt.Chart(details).mark_bar(cornerRadiusEnd=7, size=22).encode(
+            x=alt.X("امتیاز معیار از ۱۰۰:Q", scale=alt.Scale(domain=[0, 100]), title="امتیاز از ۱۰۰"),
+            y=alt.Y("معیار:N", sort="-x", title=None),
+            color=alt.value("#159b88"),
+            tooltip=["معیار", alt.Tooltip("امتیاز معیار از ۱۰۰:Q", format=".1f"),
+                     alt.Tooltip("وزن معیار ٪:Q", format=".1f"),
+                     alt.Tooltip("سهم در امتیاز نهایی:Q", format=".2f")],
+        ).properties(height=320, title="امتیاز معیارهای صندوق")
+        .configure_view(strokeOpacity=0)
+        .configure_axis(labelFont="Vazirmatn", titleFont="Vazirmatn")
+        .configure_title(font="Vazirmatn", anchor="end"),
+        use_container_width=True,
+    )
     show_copyable_table(
         details[["معیار", "امتیاز معیار از ۱۰۰", "وزن پایه ٪", "وزن مؤثر خام ٪",
                   "وزن معیار ٪", "سهم در امتیاز نهایی"]]
@@ -784,7 +797,7 @@ if menu == "خانه":
         fig.update_layout(template="iranfunds", height=410, showlegend=False,
                           margin=dict(l=12,r=22,t=55,b=20), yaxis_title="", xaxis_title="بازدهی یک‌ساله")
         fig.update_traces(hovertemplate="%{y}<br>بازدهی: %{x:.2f}<extra></extra>")
-        st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False, "responsive": True})
+        show_altair_bar(best_returns, "صندوق", "return_year", "بالاترین بازدهی یک‌ساله", horizontal=True)
     else:
         st.info("داده بازدهی یک‌ساله برای نمایش این بخش موجود نیست.")
     st.caption("رتبه‌بندی بازدهی صرفاً نمایش داده تاریخی موجود است و به‌تنهایی توصیه خرید یا تضمین بازده آینده نیست.")
@@ -1431,17 +1444,11 @@ elif menu == "مقایسه صندوق‌ها":
                 if chart_data.empty:
                     st.info("برای این معیار، داده‌ای از صندوق‌های انتخاب‌شده موجود نیست.")
                 else:
-                    fig = px.bar(
-                        chart_data, x="symbol", y=column, text_auto=".3s",
-                        title=f"مقایسه {chosen_metric} صندوق‌های انتخاب‌شده"
+                    show_altair_bar(
+                        chart_data, "symbol", column,
+                        f"مقایسه {chosen_metric} صندوق‌های انتخاب‌شده",
+                        horizontal=True,
                     )
-                    fig.update_layout(
-                        template="iranfunds", height=420,
-                        xaxis_title="صندوق", yaxis_title=chosen_metric,
-                        xaxis={"categoryorder": "total descending"},
-                        margin=dict(l=20, r=20, t=60, b=35)
-                    )
-                    st.plotly_chart(fig, use_container_width=True)
     else:
         st.info("دسته‌بندی و صندوق‌ها را انتخاب کن و دکمه «اعمال انتخاب‌ها» را بزن.")
 
@@ -1574,7 +1581,18 @@ else:
                 template="iranfunds", height=390, xaxis_range=[0, 100],
                 yaxis={"categoryorder": "total ascending"},
             )
-            st.plotly_chart(detail_fig, use_container_width=True)
+            st.altair_chart(
+                alt.Chart(detail_df).mark_bar(cornerRadiusEnd=7, size=22).encode(
+                    x=alt.X("امتیاز معیار از ۱۰۰:Q", scale=alt.Scale(domain=[0, 100]), title="امتیاز از ۱۰۰"),
+                    y=alt.Y("معیار:N", sort="-x", title=None),
+                    color=alt.value("#159b88"),
+                    tooltip=["معیار", alt.Tooltip("امتیاز معیار از ۱۰۰:Q", format=".1f")],
+                ).properties(height=320, title="امتیاز معیارهای صندوق")
+                .configure_view(strokeOpacity=0)
+                .configure_axis(labelFont="Vazirmatn", titleFont="Vazirmatn")
+                .configure_title(font="Vazirmatn", anchor="end"),
+                use_container_width=True,
+            )
             st.caption(
                 "وزن پایه، وزن مؤثر خام و وزن نهایی پس از نرمال‌سازی جداگانه نمایش داده شده‌اند. جمع وزن نهایی معیارها ۱۰۰٪ است."
             )
