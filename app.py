@@ -553,6 +553,8 @@ st.sidebar.markdown("""
 </div>
 <div class="sidebar-caption">فضای تحلیل و تصمیم‌گیری</div>
 """, unsafe_allow_html=True)
+if st.session_state.get("home_route"):
+    st.session_state["main_menu"] = st.session_state.pop("home_route")
 menu = st.sidebar.radio("ناوبری اصلی", [
     "خانه", "معرفی سبد سرمایه‌گذاری", "مقایسه صندوق‌ها", "مشاهده تک‌صندوق"
 ], label_visibility="collapsed", key="main_menu")
@@ -581,18 +583,18 @@ if menu == "خانه":
     with a:
         st.markdown('<div class="launch-card launch-primary"><div class="launch-number">01</div><div class="launch-tag">PORTFOLIO BUILDER</div><h3>سبد سرمایه‌گذاری خودت را بساز</h3><p>با پاسخ به چند پرسش، سطح ریسک را مشخص کن و ترکیب پیشنهادی صندوق‌ها را ببین.</p></div>', unsafe_allow_html=True)
         if st.button("شروع ساخت سبد ←", type="primary", use_container_width=True, key="home_portfolio"):
-            st.session_state["main_menu"] = "معرفی سبد سرمایه‌گذاری"
+            st.session_state["home_route"] = "معرفی سبد سرمایه‌گذاری"
             st.rerun()
     with b:
         st.markdown('<div class="launch-card"><div class="launch-number">02</div><div class="launch-tag">FUND COMPARISON</div><h3>صندوق‌ها را مقایسه کن</h3><p>عملکرد، ریسک، اندازه و ترکیب دارایی چند صندوق را در کنار هم بررسی کن.</p></div>', unsafe_allow_html=True)
         if st.button("رفتن به مقایسه ←", use_container_width=True, key="home_compare"):
-            st.session_state["main_menu"] = "مقایسه صندوق‌ها"
+            st.session_state["home_route"] = "مقایسه صندوق‌ها"
             st.rerun()
     c1, c2 = st.columns(2)
     with c1:
         st.markdown('<div class="launch-card"><div class="launch-number">03</div><div class="launch-tag">FUND RESEARCH</div><h3>یک صندوق را عمیق بررسی کن</h3><p>پروفایل، بازدهی، ریسک، ترکیب دارایی و آخرین پرتفوی صندوق را ببین.</p></div>', unsafe_allow_html=True)
         if st.button("تحلیل یک صندوق ←", use_container_width=True, key="home_single"):
-            st.session_state["main_menu"] = "مشاهده تک‌صندوق"
+            st.session_state["home_route"] = "مشاهده تک‌صندوق"
             st.rerun()
     with c2:
         st.markdown('<div class="launch-card launch-muted"><div class="launch-number">04</div><div class="launch-tag">DATA TRANSPARENCY</div><h3>داده‌ها را با نگاه تحلیلی بخوان</h3><p>شاخص‌ها و امتیازها بر اساس داده‌های ذخیره‌شده محاسبه می‌شوند؛ نه پیش‌بینی قطعی آینده.</p><div class="launch-note">منبع داده: Investats API v2</div></div>', unsafe_allow_html=True)
