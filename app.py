@@ -345,6 +345,30 @@ p{line-height:2!important}
 [data-testid="stPlotlyChart"],.js-plotly-plot,.plot-container{direction:ltr!important}
 [data-testid="stAlert"]{border-radius:13px!important;direction:rtl!important}
 hr{border-color:#e4e4dc!important}
+.wizard-top{background:#202622;border-radius:20px;padding:19px 22px;margin:12px 0 15px;color:#fff}
+.wizard-count{font-size:12px;font-weight:900;color:#c8f169;margin-bottom:12px}
+.wizard-progress{height:7px;background:#424a40;border-radius:99px;overflow:hidden}
+.wizard-progress span{display:block;height:100%;background:#c8f169;border-radius:99px;transition:width .25s ease}
+.wizard-hint{font-size:11px;color:#c3c9c0;margin-top:11px}
+.wizard-question{font-size:clamp(20px,2.7vw,29px);font-weight:900;line-height:1.8;color:#202622;margin:4px 0 5px}
+.wizard-description{font-size:12px;color:#777f75;line-height:2;margin-bottom:19px}
+[data-testid="stRadio"] [role="radiogroup"]{display:grid!important;grid-template-columns:1fr 1fr!important;gap:10px!important}
+[data-testid="stRadio"] [role="radiogroup"] label{min-height:64px!important;display:flex!important;align-items:center!important;padding:13px 15px!important;background:#f8f9f4!important;border:1px solid #e6e8df!important;border-radius:13px!important;transition:.15s ease!important}
+[data-testid="stRadio"] [role="radiogroup"] label:hover{border-color:#9bbf48!important;background:#f3f8e9!important}
+[data-testid="stRadio"] [role="radiogroup"] label:has(input:checked){background:#edf6df!important;border:1.5px solid #8eaf3e!important;box-shadow:inset 0 0 0 1px #8eaf3e!important}
+.profile-result{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap;background:#202622;border-radius:20px;padding:22px 24px;color:white;margin:10px 0 17px}
+.profile-eyebrow{font-size:10px;letter-spacing:1px;color:#c8f169;font-weight:900}
+.profile-title{font-size:26px;font-weight:900;margin:5px 0}
+.profile-subtitle{font-size:11px;color:#c0c7be}
+.profile-pill{background:#303a30;border:1px solid #4b5845;border-radius:11px;padding:11px 14px;font-size:12px;font-weight:800;color:#e8f4dc}
+[data-testid="stVerticalBlockBorderWrapper"]{padding:21px 23px!important;border-radius:20px!important}
+[data-testid="stMetric"]{background:linear-gradient(145deg,#fff,#f8f9f4)!important;border:1px solid #e6e8df!important;border-radius:16px!important}
+[data-testid="stTabs"] [role="tablist"]{background:#202622!important;padding:8px!important;border-radius:15px!important}
+[data-testid="stTabs"] button[role="tab"]{color:#d2d7cf!important}
+[data-testid="stTabs"] button[role="tab"][aria-selected="true"]{background:#c8f169!important;color:#202622!important;box-shadow:none!important}
+.stButton>button[kind="primary"]{background:#c8f169!important;color:#202622!important;border:0!important}
+.stButton>button[kind="primary"]:hover{background:#b8e45a!important;color:#202622!important}
+@media(max-width:760px){[data-testid="stRadio"] [role="radiogroup"]{grid-template-columns:1fr!important}.wizard-top{padding:16px}.wizard-question{font-size:21px}.profile-result{padding:18px}.profile-title{font-size:22px}}
 @media(max-width:760px){[data-testid="stMainBlockContainer"]{padding:10px 10px 35px!important}.hero-new{padding:25px 20px!important;min-height:180px;border-radius:20px}.hero-new h1{font-size:38px!important}.hero-side{display:none}.brandmeta{display:none}.statstrip{grid-template-columns:1fr 1fr}.statbox:last-child{grid-column:span 2}.st-key-main_menu [role="radiogroup"]{flex-direction:column!important}.st-key-main_menu [role="radio"]{width:100%!important}.page-intro{align-items:flex-start}.page-intro h2{font-size:22px!important}[data-testid="stHorizontalBlock"]{flex-wrap:wrap!important;gap:9px!important}[data-testid="stHorizontalBlock"]>div{min-width:100%!important;flex:1 1 100%!important}[data-testid="stTabs"] [role="tablist"]{flex-wrap:nowrap!important;overflow-x:auto!important}[data-testid="stTabs"] button[role="tab"]{white-space:nowrap!important}}
 </style>
 <div class="brandbar"><div class="brandmark"><span class="brandicon">ف</span><span>ایران‌فاندز</span></div><div class="brandmeta">INVESTMENT INTELLIGENCE PLATFORM</div></div>
@@ -375,42 +399,76 @@ st.markdown(f"""
 if menu == "معرفی سبد سرمایه‌گذاری":
     st.markdown('<div class="page-intro"><div><div class="eyebrow">01 / PORTFOLIO BUILDER</div><h2>سبد مخصوص خودت را بساز</h2><p>با پاسخ به چند پرسش کوتاه، ترکیب پیشنهادی متناسب با سطح ریسک خودت را ببین.</p></div><div class="page-index">ساخت سبد ←</div></div>', unsafe_allow_html=True)
 
-    with st.form("portfolio_form"):
-        left_col, right_col = st.columns(2, gap="large")
-        with left_col:
-            with st.container(border=True):
-                st.markdown("### 🧭 ۱. برای چه مدتی قصد سرمایه‌گذاری داری؟")
-                st.caption("مدت سرمایه‌گذاری یکی از عوامل اصلی در تعیین ترکیب دارایی‌ها و میزان ریسک قابل‌پذیرش است.")
-                q1 = st.radio("افق زمانی", ["کمتر از ۶ ماه", "۶ تا ۱۲ ماه", "۱ تا ۳ سال", "بیش از ۳ سال"], horizontal=True, key="q1", label_visibility="collapsed")
-            with st.container(border=True):
-                st.markdown("### 🎯 ۲. مهم‌ترین اولویت تو چیست؟")
-                st.caption("در تعارض میان آرامش، حفظ قدرت خرید و رشد سرمایه، کدام برایت مهم‌تر است؟")
-                q2 = st.radio("اولویت اصلی", ["اصل پولم کمتر در معرض نوسان باشد", "قدرت خریدم تا حد ممکن حفظ شود", "رشد مناسب با ریسک قابل‌کنترل می‌خواهم", "برای بیشترین رشد بلندمدت، نوسان را می‌پذیرم"], horizontal=False, key="q2", label_visibility="collapsed")
-            with st.container(border=True):
-                st.markdown("### 🌊 ۳. اگر سرمایه‌ات در چند هفته ۱۵ درصد افت کند، چه می‌کنی؟")
-                st.caption("به واکنش واقعی خودت فکر کن، نه تصمیمی که در شرایط آرام می‌گیری.")
-                q3 = st.radio("واکنش به افت", ["احتمالاً می‌فروشم تا بیشتر ضرر نکنم", "بخشی را نقد می‌کنم تا خیالم راحت‌تر شود", "فعلاً نگه می‌دارم و علت افت را بررسی می‌کنم", "اگر دلیل بنیادی عوض نشده باشد، حتی ممکن است اضافه کنم"], horizontal=False, key="q3", label_visibility="collapsed")
-            with st.container(border=True):
-                st.markdown("### 📉 ۴. حداکثر افت موقت سبدت را تا چه اندازه می‌توانی تحمل کنی؟")
-                st.caption("این سؤال ظرفیت مالی تحمل زیان را می‌سنجد، نه واکنش احساسی تو هنگام افت بازار.")
-                q7 = st.radio("حداکثر افت قابل تحمل", ["کمتر از ۵ درصد", "۵ تا ۱۰ درصد", "۱۰ تا ۲۰ درصد", "بیش از ۲۰ درصد"], horizontal=False, key="q7", label_visibility="collapsed")
-        with right_col:
-            with st.container(border=True):
-                st.markdown("### 🛡️ ۵. در برابر افزایش سریع هزینه‌های زندگی چه رویکردی داری؟")
-                st.caption("حفظ قدرت خرید مهم است، اما دارایی‌های ضدتورمی هم می‌توانند نوسان داشته باشند.")
-                q5 = st.radio("رویکرد در برابر تورم", ["ثبات و نوسان کمتر برایم مهم‌تر است", "بخشی را کم‌ریسک نگه می‌دارم و بخشی را پوشش تورمی می‌دهم", "سهم قابل‌توجهی را به دارایی‌های ضدتورمی اختصاص می‌دهم", "برای حفظ قدرت خرید، نوسان زیاد طلا و سهام را هم می‌پذیرم"], horizontal=False, key="q5", label_visibility="collapsed")
-            with st.container(border=True):
-                st.markdown("### 🧠 ۶. تجربه‌ات از سرمایه‌گذاری چقدر است؟")
-                st.caption("تجربه به‌تنهایی ریسک‌پذیری را تعیین نمی‌کند، اما در توضیح پیچیدگی پیشنهاد کمک می‌کند.")
-                q6 = st.radio("تجربه سرمایه‌گذاری", ["تجربه جدی ندارم و بیشتر پس‌انداز نقدی داشته‌ام", "بیشتر طلا، ارز یا سپرده بانکی داشته‌ام", "صندوق‌ها یا بورس را تجربه کرده‌ام", "چند دوره صعود و افت بازار را تجربه کرده‌ام و سبد متنوع داشته‌ام"], horizontal=False, key="q6", label_visibility="collapsed")
-        amount_input = st.number_input(
-            "مبلغ سرمایه‌گذاری به تومان", min_value=1, value=None, step=1000,
-            format="%d", key="amount_input", placeholder="مبلغ را به تومان وارد کن",
-            help="وارد کردن مبلغ سرمایه‌گذاری الزامی است. این کادر فقط مقدار عددی می‌پذیرد."
-        )
-        if amount_input is not None and amount_input > 0:
-            st.caption(f"مبلغ با جداکننده سه‌رقمی: {amount_input:,.0f} تومان")
-        submitted = st.form_submit_button("تحلیل پاسخ‌ها و معرفی سبد", type="primary", use_container_width=True)
+    questions = [
+        ("q1", "۱ از ۶", "برای چه مدتی قصد سرمایه‌گذاری داری؟", "مدت سرمایه‌گذاری روی میزان ریسکی که می‌توان پذیرفت اثر زیادی دارد.", ["کمتر از ۶ ماه", "۶ تا ۱۲ ماه", "۱ تا ۳ سال", "بیش از ۳ سال"]),
+        ("q2", "۲ از ۶", "مهم‌ترین اولویت تو چیست؟", "اگر مجبور باشی یکی را انتخاب کنی، کدام برایت مهم‌تر است؟", ["اصل پولم کمتر در معرض نوسان باشد", "قدرت خریدم تا حد ممکن حفظ شود", "رشد مناسب با ریسک قابل‌کنترل می‌خواهم", "برای بیشترین رشد بلندمدت، نوسان را می‌پذیرم"]),
+        ("q3", "۳ از ۶", "اگر سرمایه‌ات در چند هفته ۱۵ درصد افت کند، چه می‌کنی؟", "به واکنش واقعی خودت فکر کن، نه تصمیمی که در شرایط آرام می‌گیری.", ["احتمالاً می‌فروشم تا بیشتر ضرر نکنم", "بخشی را نقد می‌کنم تا خیالم راحت‌تر شود", "فعلاً نگه می‌دارم و علت افت را بررسی می‌کنم", "اگر دلیل بنیادی عوض نشده باشد، حتی ممکن است اضافه کنم"]),
+        ("q7", "۴ از ۶", "حداکثر افت موقت سبدت را تا چه اندازه می‌توانی تحمل کنی؟", "این سؤال ظرفیت مالی تحمل زیان را می‌سنجد، نه واکنش احساسی تو هنگام افت بازار.", ["کمتر از ۵ درصد", "۵ تا ۱۰ درصد", "۱۰ تا ۲۰ درصد", "بیش از ۲۰ درصد"]),
+        ("q5", "۵ از ۶", "در برابر افزایش سریع هزینه‌های زندگی چه رویکردی داری؟", "حفظ قدرت خرید مهم است، اما دارایی‌های ضدتورمی هم می‌توانند نوسان داشته باشند.", ["ثبات و نوسان کمتر برایم مهم‌تر است", "بخشی را کم‌ریسک نگه می‌دارم و بخشی را پوشش تورمی می‌دهم", "سهم قابل‌توجهی را به دارایی‌های ضدتورمی اختصاص می‌دهم", "برای حفظ قدرت خرید، نوسان زیاد طلا و سهام را هم می‌پذیرم"]),
+        ("q6", "۶ از ۶", "تجربه‌ات از سرمایه‌گذاری چقدر است؟", "تجربه به‌تنهایی ریسک‌پذیری را تعیین نمی‌کند، اما در انتخاب ابزارهای پیچیده مهم است.", ["تجربه جدی ندارم و بیشتر پس‌انداز نقدی داشته‌ام", "بیشتر طلا، ارز یا سپرده بانکی داشته‌ام", "صندوق‌ها یا بورس را تجربه کرده‌ام", "چند دوره صعود و افت بازار را تجربه کرده‌ام و سبد متنوع داشته‌ام"]),
+    ]
+    step = st.session_state.setdefault("portfolio_step", 0)
+    submitted = False
+    amount_input = None
+
+    if step < len(questions):
+        key, count, question, hint, choices = questions[step]
+        progress = int((step + 1) / len(questions) * 100)
+        st.markdown(f"""
+        <div class="wizard-top">
+          <div class="wizard-count">پرسش {count}</div>
+          <div class="wizard-progress"><span style="width:{progress}%"></span></div>
+          <div class="wizard-hint">برای ساخت پیشنهاد دقیق‌تر، به ۶ پرسش کوتاه پاسخ بده.</div>
+        </div>
+        """, unsafe_allow_html=True)
+        with st.container(border=True):
+            st.markdown(f'<div class="wizard-question">{question}</div><div class="wizard-description">{hint}</div>', unsafe_allow_html=True)
+            st.radio("پاسخ خود را انتخاب کن", choices, key=key, label_visibility="collapsed")
+        back_col, next_col = st.columns([1, 2])
+        with back_col:
+            if step > 0 and st.button("← سؤال قبلی", use_container_width=True, key="wizard_back"):
+                st.session_state["portfolio_step"] = step - 1
+                st.rerun()
+        with next_col:
+            next_label = "ادامه به سؤال بعدی ←" if step < len(questions) - 1 else "ادامه و ثبت مبلغ سرمایه‌گذاری ←"
+            if st.button(next_label, type="primary", use_container_width=True, key="wizard_next"):
+                st.session_state["portfolio_step"] = step + 1
+                st.rerun()
+    else:
+        st.markdown("""
+        <div class="wizard-top">
+          <div class="wizard-count">مرحله پایانی</div>
+          <div class="wizard-progress"><span style="width:100%"></span></div>
+          <div class="wizard-hint">پرسش‌ها کامل شد. مبلغ سرمایه‌گذاری را وارد کن تا سبدت ساخته شود.</div>
+        </div>
+        """, unsafe_allow_html=True)
+        with st.container(border=True):
+            st.markdown('<div class="wizard-question">چه مبلغی را می‌خواهی سرمایه‌گذاری کنی؟</div><div class="wizard-description">مبلغ به تومان وارد می‌شود و سهم پیشنهادی هر صندوق محاسبه خواهد شد.</div>', unsafe_allow_html=True)
+            amount_input = st.number_input(
+                "مبلغ سرمایه‌گذاری به تومان", min_value=1, value=None, step=1000,
+                format="%d", key="amount_input", placeholder="مثلاً ۱۰۰٬۰۰۰٬۰۰۰",
+                help="این کادر فقط مقدار عددی می‌پذیرد."
+            )
+            if amount_input is not None and amount_input > 0:
+                st.caption(f"مبلغ سرمایه‌گذاری: {amount_input:,.0f} تومان")
+        back_col, finish_col = st.columns([1, 2])
+        with back_col:
+            if st.button("← بازگشت به سؤال آخر", use_container_width=True, key="wizard_back_amount"):
+                st.session_state["portfolio_step"] = len(questions) - 1
+                st.rerun()
+        with finish_col:
+            if st.button("تحلیل پاسخ‌ها و ساخت سبد", type="primary", use_container_width=True, key="wizard_finish"):
+                if amount_input is not None and amount_input > 0:
+                    submitted = True
+                else:
+                    st.error("برای دریافت پیشنهاد سبد، مبلغ سرمایه‌گذاری را وارد کن.")
+
+    q1 = st.session_state.get("q1", "کمتر از ۶ ماه")
+    q2 = st.session_state.get("q2", "اصل پولم کمتر در معرض نوسان باشد")
+    q3 = st.session_state.get("q3", "احتمالاً می‌فروشم تا بیشتر ضرر نکنم")
+    q7 = st.session_state.get("q7", "کمتر از ۵ درصد")
+    q5 = st.session_state.get("q5", "ثبات و نوسان کمتر برایم مهم‌تر است")
+    q6 = st.session_state.get("q6", "تجربه جدی ندارم و بیشتر پس‌انداز نقدی داشته‌ام")
 
     if submitted and (amount_input is None or amount_input <= 0):
         st.error("برای دریافت پیشنهاد سبد، ابتدا مبلغ سرمایه‌گذاری را وارد کن.")
@@ -531,10 +589,13 @@ if menu == "معرفی سبد سرمایه‌گذاری":
         missing = result["missing"]
         st.divider()
         st.header("نتیجه شخصیت سرمایه‌گذاری تو")
-        cols = st.columns(3)
-        cols[0].metric("شخصیت سرمایه‌گذاری", result.get("personality", "متعادل و سنجیده"))
-        cols[1].metric("سطح ریسک‌پذیری", risk_level)
-        cols[2].metric("تجربه سرمایه‌گذاری", result["experience"])
+        st.markdown(f"""
+        <div class="profile-result">
+          <div><div class="profile-eyebrow">YOUR INVESTOR PROFILE</div><div class="profile-title">{result.get("personality", "متعادل و سنجیده")}</div><div class="profile-subtitle">پروفایل سرمایه‌گذاری تو بر اساس پاسخ‌ها آماده شد.</div></div>
+          <div class="profile-pill">سطح ریسک: {risk_level}</div>
+          <div class="profile-pill">تجربه: {result["experience"]}</div>
+        </div>
+        """, unsafe_allow_html=True)
         st.info("این نتیجه بر اساس افق زمانی، اولویت‌ها و پاسخ‌های رفتاری تو محاسبه شده است.")
         st.markdown("**چرا به این نتیجه رسیدیم؟**")
         for reason in result.get("reasons", []):
@@ -565,8 +626,17 @@ if menu == "معرفی سبد سرمایه‌گذاری":
                 actual_weight = float(actual_groups.get(kind, 0))
                 if float(target_weight) > 0 or actual_weight > 0:
                     allocation_rows.append({"گروه دارایی": kind, "وزن ثابت هدف ٪": float(target_weight), "وزن نهایی ٪": actual_weight})
-            st.markdown("**وزن ثابت هدف هر دارایی در برابر وزن نهایی سبد**")
-            st.dataframe(pd.DataFrame(allocation_rows).round(2), hide_index=True, use_container_width=True)
+            st.markdown("**ترکیب دارایی سبد پیشنهادی**")
+            alloc_chart = px.pie(
+                pd.DataFrame(allocation_rows).query("`وزن نهایی ٪` > 0"),
+                names="گروه دارایی", values="وزن نهایی ٪", hole=0.68,
+                title="سهم هر گروه از کل سبد"
+            )
+            alloc_chart.update_layout(template="iranfunds", height=390, legend_title_text="")
+            alloc_chart.update_traces(textposition="inside", textinfo="percent+label")
+            st.plotly_chart(alloc_chart, use_container_width=True)
+            with st.expander("جزئیات وزن هدف و وزن نهایی هر گروه"):
+                st.dataframe(pd.DataFrame(allocation_rows).round(2), hide_index=True, use_container_width=True)
             if "ذخیره شد" in result["save_message"]:
                 st.success(result["save_message"])
             else:
