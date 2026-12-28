@@ -13,7 +13,7 @@ import streamlit as st
 # معرفی مسیر پوشه src پیش از وارد کردن ماژول‌های پروژه
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 
-from iranfunds.recommendation import classify_fund, fund_strategy, fund_peer_group, make_portfolio, score_breakdown, exclusion_report, portfolio_targets
+from iranfunds.recommendation import classify_fund, fund_strategy, fund_peer_group, make_portfolio, score_breakdown, exclusion_report, portfolio_targets, peer_percentile
 from iranfunds.database import initialize as initialize_database
 
 # ساخت جدول‌ها و نماهای SQL در صورت نبودن آن‌ها، بدون حذف داده‌های قبلی
@@ -33,7 +33,7 @@ RISK_KEYS = {"محافظه‌کار": "conservative", "متوسط": "moderate",
 
 
 # خواندن اطلاعات صندوق‌ها از دیتابیس محلی، بدون درخواست جدید به API
-@st.cache_data
+@st.cache_data(ttl=60)
 def load_funds():
     if not DB_PATH.exists():
         return pd.DataFrame()
@@ -92,6 +92,19 @@ def load_funds():
         return pd.read_sql_query(query, db)
 
 
+@st.cache_data(ttl=60)
+def load_data_updated_at():
+    """زمان آخرین همگام‌سازی موفق با منبع داده را می‌خواند."""
+    if not DB_PATH.exists():
+        return None
+    with sqlite3.connect(f"file:{DB_PATH.resolve()}?mode=ro", uri=True) as db:
+        row = db.execute(
+            """SELECT MAX(finished_at) FROM api_sync_log
+               WHERE status IN ('success', 'partial') AND finished_at IS NOT NULL"""
+        ).fetchone()
+    return row[0] if row else None
+
+
 def fund_class(row):
     return classify_fund(row)
 
@@ -107,9 +120,7 @@ def score_funds(funds, risk_level):
 
     def add_score(values, weight, label, higher=True):
         values = pd.to_numeric(values, errors="coerce")
-        grouped = values.groupby(data["گروه همتا"])
-        ranked = (grouped.rank(pct=True) if higher
-                  else grouped.rank(ascending=False, pct=True)) * 100
+        ranked = peer_percentile(values, data["گروه همتا"], higher)
         data[label] = ranked
         score_weight = weight if isinstance(weight, pd.Series) else pd.Series(weight, index=data.index)
         data[label + " وزن مؤثر"] = score_weight
@@ -121,7 +132,7 @@ def score_funds(funds, risk_level):
     return_weights = pd.Series(0.0, index=data.index)
     for column, weight in {"return_year": .35, "return_six_month": .30,
                            "return_quarter": .20, "return_month": .15}.items():
-        ranked = pd.to_numeric(data[column], errors="coerce").groupby(data["گروه همتا"]).rank(pct=True) * 100
+        ranked = peer_percentile(data[column], data["گروه همتا"])
         returns.loc[ranked.notna()] += ranked.dropna() * weight
         return_weights.loc[ranked.notna()] += weight
     # وزن بازدهی متناسب با تعداد/پوشش دوره‌های موجود است؛ یک دوره تنها
@@ -140,6 +151,15 @@ def score_funds(funds, risk_level):
     aum = pd.to_numeric(data["reported_aum"], errors="coerce").fillna(data["latest_aum"])
     aum_score = aum.clip(lower=0).apply(lambda x: np.log1p(x) if pd.notna(x) else np.nan)
     add_score(aum_score, 10, "امتیاز اندازه دارایی")
+
+    # ترکیب دارایی قدیمی‌تر از ۹۰ روز برای امتیازدهی معتبر تلقی نمی‌شود.
+    if "allocation_date" in data:
+        allocation_date = pd.to_datetime(data["allocation_date"], errors="coerce")
+        cutoff = pd.Timestamp.now(tz="UTC").tz_localize(None).normalize() - pd.Timedelta(days=90)
+        stale = allocation_date.isna() | (allocation_date < cutoff)
+        for column in ["stock_pct", "bond_pct", "deposit_pct", "top5_pct"]:
+            if column in data:
+                data.loc[stale, column] = np.nan
 
     stock = pd.to_numeric(data["stock_pct"], errors="coerce")
     bond = pd.to_numeric(data["bond_pct"], errors="coerce")
@@ -401,7 +421,12 @@ if funds.empty:
 menu = st.radio("بخش موردنظر", [
     "معرفی سبد سرمایه‌گذاری", "مقایسه صندوق‌ها", "مشاهده تک‌صندوق"
 ], horizontal=True, label_visibility="collapsed", key="main_menu")
-st.caption(f"📊 {len(funds):,} صندوق در پایگاه داده")
+updated_at = load_data_updated_at()
+if updated_at:
+    updated_label = pd.to_datetime(updated_at, utc=True).tz_convert("Asia/Tehran").strftime("%Y/%m/%d - %H:%M")
+    st.caption(f"📊 {len(funds):,} صندوق در پایگاه داده  |  🕒 آخرین همگام‌سازی موفق داده‌ها: {updated_label} (به وقت تهران)")
+else:
+    st.caption(f"📊 {len(funds):,} صندوق در پایگاه داده  |  زمان آخرین به‌روزرسانی در دسترس نیست")
 
 if menu == "معرفی سبد سرمایه‌گذاری":
     st.title("ساخت سبد پیشنهادی")
@@ -987,6 +1012,11 @@ else:
 
     with tab_allocation:
         st.subheader("ترکیب دارایی صندوق")
+        allocation_date = row.get("allocation_date")
+        st.caption(
+            f"تاریخ آخرین گزارش ترکیب دارایی: {allocation_date}"
+            if pd.notna(allocation_date) else "تاریخ گزارش ترکیب دارایی در دسترس نیست."
+        )
         allocation = pd.DataFrame({
             "نوع دارایی": ["سهام", "اوراق", "سپرده", "وجه نقد", "سایر"],
             "درصد": [
