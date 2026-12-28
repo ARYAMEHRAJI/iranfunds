@@ -1040,17 +1040,10 @@ elif menu == "معرفی سبد سرمایه‌گذاری":
             alloc_col, summary_col = st.columns([1.55, 1])
             with alloc_col:
                 st.markdown("**ترکیب گروه‌های دارایی**")
-                alloc_chart = px.pie(
-                    pd.DataFrame(allocation_rows).loc[lambda df: df["وزن نهایی ٪"] > 0],
-                    names="گروه دارایی", values="وزن نهایی ٪", hole=0.68,
-                    title="سهم هر گروه از کل سبد"
-                )
-                alloc_chart.update_layout(template="iranfunds", height=390, legend_title_text="",
-                                          margin=dict(l=8, r=8, t=48, b=8),
-                                          legend=dict(orientation="h", y=-0.08))
-                alloc_chart.update_traces(textposition="inside", textinfo="percent+label")
-                st.plotly_chart(alloc_chart, use_container_width=True,
-                                config={"displayModeBar": False, "responsive": True})
+                portfolio_mix = pd.DataFrame(allocation_rows)
+                portfolio_mix = portfolio_mix[portfolio_mix["وزن نهایی ٪"] > 0]
+                show_altair_donut(portfolio_mix, "گروه دارایی", "وزن نهایی ٪",
+                                  "سهم هر گروه از کل سبد")
             with summary_col:
                 st.markdown('<div class="allocation-summary"><span>تعداد صندوق‌های منتخب</span><strong>' + str(len(portfolio)) + '</strong><small>صندوق در سبد پیشنهادی</small></div>', unsafe_allow_html=True)
                 st.markdown('<div class="allocation-summary"><span>مجموع سرمایه تخصیص‌یافته</span><strong>۱۰۰٪</strong><small>تمام سرمایه بین گزینه‌های واجد شرایط توزیع شده</small></div>', unsafe_allow_html=True)
@@ -1193,14 +1186,10 @@ elif menu == "معرفی سبد سرمایه‌گذاری":
                     all_details.append(details)
             if all_details:
                 comparison = pd.concat(all_details, ignore_index=True)
-                fig = px.bar(comparison, x="معیار", y="امتیاز معیار از ۱۰۰", color="صندوق",
-                             barmode="group", text_auto=".0f",
-                             hover_data=["وزن معیار ٪", "سهم در امتیاز نهایی"],
-                             title="امتیاز هر معیار از صفر تا صد")
-                fig.update_layout(template="iranfunds", height=470, yaxis_range=[0, 100],
-                                  margin=dict(l=20, r=20, t=55, b=100))
-                fig.update_xaxes(tickangle=-25)
-                st.plotly_chart(fig, use_container_width=True)
+                show_altair_bar(
+                    comparison, "معیار", "امتیاز معیار از ۱۰۰",
+                    "امتیاز هر معیار از صفر تا صد", color="صندوق"
+                )
                 show_copyable_table(
                     comparison[["صندوق", "نام کامل صندوق", "معیار", "امتیاز معیار از ۱۰۰",
                                    "وزن پایه ٪", "وزن مؤثر خام ٪", "وزن معیار ٪",
