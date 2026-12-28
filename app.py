@@ -302,7 +302,16 @@ html,body,[data-testid="stAppViewContainer"],[data-testid="stMain"]{
  font-family:"Vazirmatn",sans-serif!important;background:var(--paper)!important;color:var(--ink)!important
 }
 [data-testid="stMainBlockContainer"]{max-width:1500px!important;padding:18px clamp(13px,3.2vw,52px) 76px!important;direction:rtl!important}
-[data-testid="stSidebar"]{display:none!important}[data-testid="stHeader"]{background:transparent!important}
+[data-testid="stSidebar"]{display:block!important;background:#101d32!important;border-left:1px solid #263a52!important;min-width:255px!important}
+[data-testid="stSidebar"] [data-testid="stSidebarContent"]{background:#101d32!important;padding:18px 14px!important}
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"]{color:#fff!important}
+[data-testid="stSidebar"] [data-testid="stWidgetLabel"]{display:none!important}
+[data-testid="stSidebar"] [role="radiogroup"]{display:flex!important;flex-direction:column!important;gap:8px!important}
+[data-testid="stSidebar"] [role="radio"]{border:1px solid #ffffff12!important;background:#ffffff08!important;border-radius:12px!important;padding:13px 14px!important;color:#c5d2e0!important;font-weight:750!important}
+[data-testid="stSidebar"] [role="radio"][aria-checked="true"]{background:#1caa91!important;border-color:#1caa91!important;color:#fff!important;box-shadow:0 8px 20px #0003!important}
+[data-testid="stSidebar"] [role="radio"] div{direction:rtl!important}
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p{text-align:right!important}
+[data-testid="stHeader"]{background:transparent!important}
 [data-testid="stToolbar"],#MainMenu,footer{visibility:hidden!important}
 [data-testid="stMarkdownContainer"],[data-testid="stWidgetLabel"],[data-testid="stCaptionContainer"],label,p,h1,h2,h3{
  font-family:"Vazirmatn",sans-serif!important;direction:rtl!important;text-align:right!important
@@ -490,11 +499,46 @@ hr{border-color:#e3eaf1!important}
  .profile-result{padding:18px}.profile-title{font-size:22px}
  [data-testid="stVerticalBlockBorderWrapper"]{padding:15px!important}
 }
+
+.app-topbar{display:flex;align-items:center;justify-content:space-between;padding:8px 0 20px;margin-bottom:22px;border-bottom:1px solid #e1e8ef}
+.app-brand{display:flex;align-items:center;gap:10px;font-weight:950;color:#14243a;font-size:19px}
+.app-brand-icon,.sidebar-brand-icon{width:39px;height:39px;border-radius:13px;background:linear-gradient(145deg,#19b89a,#087d70);display:grid;place-items:center;color:#fff;font-size:21px;font-weight:900;box-shadow:0 7px 17px #0a9c8030}
+.app-brand-en{font-size:9px;letter-spacing:1.2px;color:#8a98a9;margin-right:8px}
+.app-topnote{font-size:11px;color:#7a899a;font-weight:700}
+.live-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#20b998;margin-left:7px;box-shadow:0 0 0 4px #20b99820}
+.sidebar-brand{display:flex;align-items:center;gap:11px;padding:8px 4px 23px;border-bottom:1px solid #ffffff1b;color:#fff}
+.sidebar-brand strong{display:block;font-size:17px;font-weight:900}
+.sidebar-brand small{display:block;color:#86a0b7;font-size:9px;letter-spacing:1.5px;margin-top:3px}
+.sidebar-caption{color:#8da2b8;font-size:10px;font-weight:800;padding:20px 5px 9px}
+.sidebar-foot{border-top:1px solid #ffffff1b;margin-top:28px;padding:16px 5px;color:#9eb0c2;font-size:10px;line-height:2}
+.sidebar-foot span{font-size:8px;letter-spacing:1px;color:#637d96}
+.home-hero{position:relative;overflow:hidden;padding:39px clamp(23px,4vw,48px);border-radius:26px;background:radial-gradient(circle at 12% 10%,#245a68 0,transparent 34%),linear-gradient(120deg,#101d32,#173752 70%,#126b65);color:#fff;margin:0 0 28px;box-shadow:0 20px 48px #10253c20}
+.home-hero:after{content:"";position:absolute;left:-65px;bottom:-180px;width:370px;height:370px;border:1px solid #ffffff20;border-radius:50%;box-shadow:0 0 0 35px #ffffff08,0 0 0 75px #ffffff06}
+.home-eyebrow,.launch-tag{font-size:9px;font-weight:900;letter-spacing:1.8px;color:#7ee1cb}
+.home-hero h1{color:#fff!important;font-size:clamp(31px,4.2vw,48px)!important;line-height:1.45!important;margin:13px 0!important;font-weight:950!important}
+.home-hero h1 span{color:#73ddc6}
+.home-hero p{color:#c6d5e1!important;max-width:590px;font-size:13px!important;margin:0!important}
+.section-kicker{font-size:9px;font-weight:900;letter-spacing:1.7px;color:#16a58b;margin:18px 0 8px}
+.home-grid-title{display:flex;align-items:end;justify-content:space-between;margin:32px 0 12px}
+.home-grid-title h2{margin:0!important}
+.home-grid-title>span{font-size:10px;color:#8794a5}
+.launch-card{position:relative;overflow:hidden;min-height:174px;padding:23px 24px;border:1px solid #e2e9f0;background:#fff;border-radius:19px;box-shadow:0 10px 30px #152b4308;margin-bottom:8px}
+.launch-primary{background:linear-gradient(135deg,#fff,#eaf8f4);border-color:#cfeee5}
+.launch-muted{background:#f7f9fc}
+.launch-number{position:absolute;left:20px;top:17px;font-size:27px;font-weight:950;color:#e5edf2}
+.launch-tag{color:#159b83}
+.launch-card h3{margin:14px 0 7px!important;font-size:17px!important}
+.launch-card p{color:#738196!important;font-size:11px!important;line-height:1.9!important;max-width:440px}
+.launch-note{font-size:10px;color:#8998a9;margin-top:14px}
+[data-testid="stMetric"]{background:#fff;border:1px solid #e5ebf1;border-radius:15px;padding:15px 17px;box-shadow:0 7px 22px #1c344b08}
+[data-testid="stMetricLabel"] p{font-size:10px!important;color:#78879a!important;font-weight:700}
+[data-testid="stMetricValue"]{font-size:22px!important;font-weight:900!important;color:#14243a!important}
+@media(max-width:850px){[data-testid="stSidebar"]{min-width:0!important}.app-brand-en,.app-topnote{display:none}.home-grid-title{align-items:start;gap:8px;flex-direction:column}.home-hero{padding:27px 22px}.launch-card{min-height:160px}}
 </style>
-<div class="brandbar"><div class="brandmark"><span class="brandicon">ف</span><span>ایران‌فاندز</span></div><div class="brandmeta">INVESTMENT INTELLIGENCE · DATA-DRIVEN DECISIONS</div></div>
-<div class="hero-new"><div class="hero-kicker">پلتفرم هوشمند تحلیل صندوق‌های سرمایه‌گذاری</div><h1>تصمیم بهتر،<br>با تصویر روشن‌تر.</h1><p>عملکرد و ریسک صندوق‌ها را کنار هم ببین، کیفیت داده‌ها را بسنج و سبدی متناسب با افق و ظرفیت ریسک خودت بساز.</p><div class="hero-side">RESEARCH · COMPARE · INVEST</div></div>
-<div class="brandbar"><div class="brandmark"><span class="brandicon">ف</span><span>ایران‌فاندز</span></div><div class="brandmeta">INVESTMENT INTELLIGENCE PLATFORM</div></div>
-<div class="hero-new"><div class="hero-kicker">تصمیم‌گیری هوشمند با داده‌های بازار</div><h1>سرمایه‌گذاری،<br>شفاف‌تر از همیشه.</h1><p>صندوق‌ها را کشف و مقایسه کن، عملکرد و ریسک را بسنج و بر پایه داده‌های واقعی، سبد متناسب با خودت بساز.</p><div class="hero-side">DATA · ANALYSIS · INSIGHT</div></div>
+<div class="app-topbar">
+  <div class="app-brand"><span class="app-brand-icon">ف</span><span>ایران‌فاندز</span><span class="app-brand-en">INVESTMENT INTELLIGENCE</span></div>
+  <div class="app-topnote"><span class="live-dot"></span> تحلیل بر پایه داده‌های ذخیره‌شده</div>
+</div>
 """, unsafe_allow_html=True)
 
 funds = load_funds()
@@ -502,23 +546,72 @@ if funds.empty:
     st.error("دیتابیس صندوق‌ها پیدا نشد یا اطلاعاتی در آن وجود ندارد.")
     st.stop()
 
-menu = st.radio("بخش موردنظر", [
-    "معرفی سبد سرمایه‌گذاری", "مقایسه صندوق‌ها", "مشاهده تک‌صندوق"
-], horizontal=True, label_visibility="collapsed", key="main_menu")
+st.sidebar.markdown("""
+<div class="sidebar-brand">
+  <div class="sidebar-brand-icon">ف</div>
+  <div><strong>ایران‌فاندز</strong><small>SMART INVESTING</small></div>
+</div>
+<div class="sidebar-caption">فضای تحلیل و تصمیم‌گیری</div>
+""", unsafe_allow_html=True)
+menu = st.sidebar.radio("ناوبری اصلی", [
+    "خانه", "معرفی سبد سرمایه‌گذاری", "مقایسه صندوق‌ها", "مشاهده تک‌صندوق"
+], label_visibility="collapsed", key="main_menu")
+st.sidebar.markdown('<div class="sidebar-foot">داده‌محور، مستقل و شفاف<br><span>INVESTATS V2 · IRANFUNDS</span></div>', unsafe_allow_html=True)
 updated_at = load_data_updated_at()
 if updated_at:
     updated_label = pd.to_datetime(updated_at, utc=True).tz_convert("Asia/Tehran").strftime("%Y/%m/%d - %H:%M")
 else:
     updated_label = "ثبت نشده"
-st.markdown(f"""
-<div class="statstrip">
-<div class="statbox"><span>صندوق‌های فعال در پایگاه داده</span><strong>{len(funds):,}</strong><em>پوشش صندوق‌های قابل بررسی</em></div>
-<div class="statbox"><span>آخرین همگام‌سازی داده‌ها</span><strong style="font-size:15px">{updated_label}</strong><em>به وقت تهران</em></div>
-<div class="statbox"><span>موتور تحلیل</span><strong>Investats v2</strong><em>تحلیل بر پایه داده ذخیره‌شده</em></div>
-</div>
-""", unsafe_allow_html=True)
-
-if menu == "معرفی سبد سرمایه‌گذاری":
+if menu == "خانه":
+    st.markdown("""
+    <section class="home-hero">
+      <div class="home-eyebrow">YOUR INVESTMENT WORKSPACE</div>
+      <h1>بازار را دقیق‌تر ببین.<br><span>هوشمندانه‌تر تصمیم بگیر.</span></h1>
+      <p>یک فضای یکپارچه برای شناخت صندوق‌ها، سنجش عملکرد و ساخت سبد سرمایه‌گذاری بر پایه داده.</p>
+    </section>
+    """, unsafe_allow_html=True)
+    st.markdown('<div class="section-kicker">نمای کلی پایگاه داده</div>', unsafe_allow_html=True)
+    h1, h2, h3, h4 = st.columns(4)
+    h1.metric("صندوق‌های فعال", f"{len(funds):,}", help="تعداد صندوق‌های فعال ثبت‌شده در پایگاه داده")
+    h2.metric("دسته‌بندی‌ها", f"{funds['category_name'].nunique():,}")
+    h3.metric("دارای داده بازدهی سالانه", f"{funds['return_year'].notna().sum():,}")
+    h4.metric("آخرین به‌روزرسانی", updated_label.split(" - ")[0] if updated_label != "ثبت نشده" else "ثبت نشده")
+    st.markdown('<div class="home-grid-title"><div><div class="section-kicker">DISCOVER</div><h2>از کجا شروع کنیم؟</h2></div><span>چهار مسیر برای تحلیل بهتر</span></div>', unsafe_allow_html=True)
+    a, b = st.columns(2)
+    with a:
+        st.markdown('<div class="launch-card launch-primary"><div class="launch-number">01</div><div class="launch-tag">PORTFOLIO BUILDER</div><h3>سبد سرمایه‌گذاری خودت را بساز</h3><p>با پاسخ به چند پرسش، سطح ریسک را مشخص کن و ترکیب پیشنهادی صندوق‌ها را ببین.</p></div>', unsafe_allow_html=True)
+        if st.button("شروع ساخت سبد ←", type="primary", use_container_width=True, key="home_portfolio"):
+            st.session_state["main_menu"] = "معرفی سبد سرمایه‌گذاری"
+            st.rerun()
+    with b:
+        st.markdown('<div class="launch-card"><div class="launch-number">02</div><div class="launch-tag">FUND COMPARISON</div><h3>صندوق‌ها را مقایسه کن</h3><p>عملکرد، ریسک، اندازه و ترکیب دارایی چند صندوق را در کنار هم بررسی کن.</p></div>', unsafe_allow_html=True)
+        if st.button("رفتن به مقایسه ←", use_container_width=True, key="home_compare"):
+            st.session_state["main_menu"] = "مقایسه صندوق‌ها"
+            st.rerun()
+    c1, c2 = st.columns(2)
+    with c1:
+        st.markdown('<div class="launch-card"><div class="launch-number">03</div><div class="launch-tag">FUND RESEARCH</div><h3>یک صندوق را عمیق بررسی کن</h3><p>پروفایل، بازدهی، ریسک، ترکیب دارایی و آخرین پرتفوی صندوق را ببین.</p></div>', unsafe_allow_html=True)
+        if st.button("تحلیل یک صندوق ←", use_container_width=True, key="home_single"):
+            st.session_state["main_menu"] = "مشاهده تک‌صندوق"
+            st.rerun()
+    with c2:
+        st.markdown('<div class="launch-card launch-muted"><div class="launch-number">04</div><div class="launch-tag">DATA TRANSPARENCY</div><h3>داده‌ها را با نگاه تحلیلی بخوان</h3><p>شاخص‌ها و امتیازها بر اساس داده‌های ذخیره‌شده محاسبه می‌شوند؛ نه پیش‌بینی قطعی آینده.</p><div class="launch-note">منبع داده: Investats API v2</div></div>', unsafe_allow_html=True)
+    st.markdown('<div class="home-grid-title"><div><div class="section-kicker">MARKET SNAPSHOT</div><h2>نگاهی به عملکرد صندوق‌ها</h2></div><span>بر اساس آخرین داده موجود</span></div>', unsafe_allow_html=True)
+    leaders = funds[["symbol", "name", "category_name", "return_year"]].copy()
+    leaders["return_year"] = pd.to_numeric(leaders["return_year"], errors="coerce")
+    leaders = leaders.dropna(subset=["return_year"]).sort_values("return_year", ascending=False).head(8)
+    if not leaders.empty:
+        leaders["صندوق"] = leaders.apply(lambda r: (str(r["symbol"]).strip() if pd.notna(r["symbol"]) and str(r["symbol"]).strip() else "بدون نماد") + " · " + str(r["name"]), axis=1)
+        fig = px.bar(leaders.sort_values("return_year"), x="return_year", y="صندوق", orientation="h",
+                     text_auto=".1f", title="بالاترین بازدهی یک‌ساله در داده‌های موجود")
+        fig.update_layout(template="iranfunds", height=410, showlegend=False,
+                          margin=dict(l=12,r=22,t=55,b=20), yaxis_title="", xaxis_title="بازدهی یک‌ساله")
+        fig.update_traces(hovertemplate="%{y}<br>بازدهی: %{x:.2f}<extra></extra>")
+        st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False, "responsive": True})
+    else:
+        st.info("داده بازدهی یک‌ساله برای نمایش این بخش موجود نیست.")
+    st.caption("رتبه‌بندی بازدهی صرفاً نمایش داده تاریخی موجود است و به‌تنهایی توصیه خرید یا تضمین بازده آینده نیست.")
+elif menu == "معرفی سبد سرمایه‌گذاری":
     st.markdown('<div class="page-intro"><div><div class="eyebrow">01 / PORTFOLIO BUILDER</div><h2>سبد مخصوص خودت را بساز</h2><p>با پاسخ به چند پرسش کوتاه، ترکیب پیشنهادی متناسب با سطح ریسک خودت را ببین.</p></div><div class="page-index">ساخت سبد ←</div></div>', unsafe_allow_html=True)
 
     questions = [
