@@ -13,7 +13,7 @@ import streamlit as st
 # معرفی مسیر پوشه src پیش از وارد کردن ماژول‌های پروژه
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 
-from iranfunds.recommendation import classify_fund, fund_strategy, fund_peer_group, make_portfolio, score_breakdown, exclusion_report, portfolio_targets, peer_percentile
+from iranfunds.recommendation import classify_fund, fund_strategy, fund_peer_group, make_portfolio, score_breakdown, exclusion_report, portfolio_targets, peer_percentile, fund_alternatives, portfolio_overlap, final_fund_score
 from iranfunds.database import initialize as initialize_database
 
 # ساخت جدول‌ها و نماهای SQL در صورت نبودن آن‌ها، بدون حذف داده‌های قبلی
@@ -49,6 +49,7 @@ def load_funds():
            live.return_six_month AS return_six_month,
            live.return_year AS return_year,
            risk.alpha_pct, risk.beta, sector.beta AS sector_beta,
+           alloc.report_date AS allocation_date,
            alloc.stock_pct, alloc.bond_pct, alloc.deposit_pct,
            alloc.cash_pct, alloc.other_pct, alloc.top5_pct,
            aum.aum AS reported_aum,
@@ -90,6 +91,28 @@ def load_funds():
     """
     with sqlite3.connect(f"file:{DB_PATH.resolve()}?mode=ro", uri=True) as db:
         return pd.read_sql_query(query, db)
+
+
+@st.cache_data(ttl=60)
+def load_portfolio_holdings(fund_ids):
+    """آخرین پرتفوی ذخیره‌شده هر صندوق منتخب را بدون درخواست API می‌خواند."""
+    if not DB_PATH.exists() or not fund_ids:
+        return pd.DataFrame()
+    marks = ",".join("?" for _ in fund_ids)
+    query = f"""
+    SELECT p.fund_id, f.symbol AS fund_symbol, f.name AS fund_name,
+           p.report_date, p.holding_key, p.holding, p.holding_symbol,
+           p.holding_investats_id, p.weight
+    FROM fund_portfolio p
+    JOIN funds f ON f.id = p.fund_id
+    WHERE p.fund_id IN ({marks})
+      AND p.report_date = (
+          SELECT MAX(z.report_date) FROM fund_portfolio z
+          WHERE z.fund_id = p.fund_id
+      )
+    """
+    with sqlite3.connect(f"file:{DB_PATH.resolve()}?mode=ro", uri=True) as db:
+        return pd.read_sql_query(query, db, params=list(fund_ids))
 
 
 @st.cache_data(ttl=60)
