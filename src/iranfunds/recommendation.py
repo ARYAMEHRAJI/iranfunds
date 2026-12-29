@@ -426,7 +426,7 @@ def portfolio_overlap(holdings, portfolio):
     return pairs, exposures, coverage
 
 def score_breakdown(scored, fund_id):
-    """امتیاز معیارها و سهم وزنی آن‌ها را دقیقاً از خروجی مدل می‌سازد."""
+    """امتیاز معیارها، داده خام ورودی و سهم وزنی را از خروجی مدل می‌سازد."""
     selected = scored[scored["id"] == fund_id]
     if selected.empty:
         return pd.DataFrame()
@@ -436,6 +436,35 @@ def score_breakdown(scored, fund_id):
     total_weight = pd.to_numeric(row.get("مجموع وزن مؤثر", coverage * 0.75), errors="coerce")
     if pd.isna(coverage) or coverage <= 0 or pd.isna(total_weight) or total_weight <= 0:
         return pd.DataFrame()
+
+    def number(column):
+        value = pd.to_numeric(row.get(column), errors="coerce")
+        return f"{value:.3f}" if pd.notna(value) else "ناموجود"
+
+    beta_targets = {"محافظه‌کار": 0.5, "متوسط": 0.8, "رشدگرا": 1.0, "ریسک‌پذیر": 1.2}
+    inputs = {
+        "بازدهی چنددوره‌ای": (
+            f"۱ساله: {number('return_year')}٪، ۶ماهه: {number('return_six_month')}٪، "
+            f"۳ماهه: {number('return_quarter')}٪، ماهانه: {number('return_month')}٪ "
+            "(رتبه همتا با وزن‌های ۳۵، ۳۰، ۲۰ و ۱۵)"
+        ),
+        "آلفا": f"آلفای ثبت‌شده: {number('alpha_pct')}٪ (رتبه در گروه همتا)",
+        "تناسب بتا با ریسک": (
+            f"بتای صندوق: {number('beta')}، بتای هدف سطح ریسک: "
+            f"{beta_targets.get(row.get('سطح ریسک'), 'طبق سطح انتخابی')} "
+            "(ابتدا فاصله از بتای هدف به امتیاز تبدیل و سپس با گروه همتا سنجیده می‌شود)"
+        ),
+        "اندازه دارایی": (
+            f"دارایی گزارش‌شده: {number('reported_aum')} ریال، "
+            f"دارایی جاری: {number('latest_aum')} ریال (رتبه لگاریتم دارایی در گروه همتا)"
+        ),
+        "تناسب ترکیب دارایی": (
+            f"سهام: {number('stock_pct')}٪، اوراق: {number('bond_pct')}٪، "
+            f"سپرده: {number('deposit_pct')}٪ (تناسب با ماهیت صندوق)"
+        ),
+        "حباب": f"حباب قیمتی: {number('price_bubble_pct')}٪، حباب فلز: {number('metal_total_bubble')}٪ (قدر مطلق، کمتر بهتر)",
+        "تنوع پرتفوی": f"تمرکز پنج دارایی اول: {number('top5_pct')}٪ (تمرکز کمتر، امتیاز بهتر)",
+    }
 
     rows = []
     for label, column, weight in CRITERIA:
@@ -450,11 +479,11 @@ def score_breakdown(scored, fund_id):
         weighted_points = float(value) * float(effective_weight) / 100
         rows.append({
             "معیار": label,
+            "داده‌های ورودی": inputs.get(label, "داده خام در دسترس نیست"),
             "امتیاز معیار از ۱۰۰": float(value),
             "وزن پایه ٪": float(weight),
             "وزن مؤثر خام ٪": float(effective_weight),
             "وزن معیار ٪": float(effective_weight) / float(total_weight) * 100,
-            "امتیاز وزنی خام": weighted_points,
             "سهم در امتیاز نهایی": weighted_points / (float(total_weight) / 100),
         })
     return pd.DataFrame(rows)
