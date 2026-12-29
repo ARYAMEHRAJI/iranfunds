@@ -272,7 +272,7 @@ def show_altair_bar(data, x, y, title, color=None, horizontal=False):
     else:
         x_axis = alt.X(
             f"{x}:N", title=None,
-            sort=alt.SortField(field=y, op="sum", order="ascending"),
+            sort=alt.SortField(field=y, order="ascending"),
             axis=alt.Axis(labelLimit=180, labelAngle=0),
         )
         y_axis = alt.Y(f"{y}:Q", title=value_title)
