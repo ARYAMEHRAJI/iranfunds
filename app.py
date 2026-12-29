@@ -96,7 +96,7 @@ def load_portfolio_holdings(fund_ids):
     query = f"""
     SELECT p.fund_id, f.symbol AS fund_symbol, f.name AS fund_name,
            p.report_date, p.holding_key, p.holding, p.holding_symbol,
-           p.holding_investats_id, p.weight
+           p.holding_group, p.holding_investats_id, p.weight
     FROM fund_portfolio p
     JOIN funds f ON f.id = p.fund_id
     WHERE p.fund_id IN ({marks})
