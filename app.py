@@ -371,7 +371,9 @@ html,body,[data-testid="stAppViewContainer"],[data-testid="stMain"]{
  font-family:"Vazirmatn",sans-serif!important;background:var(--paper)!important;color:var(--ink)!important
 }
 [data-testid="stMainBlockContainer"]{max-width:1500px!important;padding:18px clamp(13px,3.2vw,52px) 76px!important;direction:rtl!important}
-[data-testid="stSidebar"]{display:block!important;background:#101d32!important;border-left:1px solid #263a52!important;min-width:255px!important}
+[data-testid="stSidebar"]{display:block!important;background:#101d32!important;border-left:1px solid #263a52!important;min-width:255px!important;direction:rtl!important;right:0!important;left:auto!important}
+[data-testid="stAppViewContainer"]>section[data-testid="stSidebar"]{order:2!important}
+[data-testid="stAppViewContainer"]>section:not([data-testid="stSidebar"]){order:1!important}
 [data-testid="stSidebar"] [data-testid="stSidebarContent"]{background:#101d32!important;padding:18px 14px!important}
 [data-testid="stSidebar"] [data-testid="stMarkdownContainer"]{color:#fff!important}
 [data-testid="stSidebar"] [data-testid="stWidgetLabel"]{display:none!important}
@@ -1315,9 +1317,12 @@ elif menu == "مقایسه صندوق‌ها":
     with st.form("compare_selection_form"):
         category = st.selectbox("۱. ابتدا دسته‌بندی صندوق را انتخاب کن", categories, key="compare_category")
         group = funds[funds["category_name"] == category].copy()
-        options = {f"{r['symbol'] or 'بدون نماد'} - {r['name']}": int(r["id"])
-                   for _, r in group.iterrows()}
+        options = {
+            f"{r['symbol'] or 'بدون نماد'} - {r['name']} · کد {int(r['id'])}": int(r["id"])
+            for _, r in group.iterrows()
+        }
         labels = list(options)
+        st.caption(f"تعداد صندوق‌های این دسته در پایگاه داده: {len(group)}")
         selected = []
         pick_cols = st.columns(2)
         for number in range(1, 5):
