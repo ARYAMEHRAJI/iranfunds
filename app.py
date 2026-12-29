@@ -250,7 +250,7 @@ def show_altair_bar(data, x, y, title, color=None, horizontal=False):
         x_axis = alt.X(f"{y}:Q", title=value_title, axis=alt.Axis(labelFontSize=11))
         y_axis = alt.Y(
             f"{x}:N", title=None,
-            sort=alt.SortField(field=y, order="descending"),
+            sort=alt.SortField(field=y, order="ascending"),
             scale=alt.Scale(paddingInner=0.32, paddingOuter=0.18),
             axis=alt.Axis(labelLimit=220, labelPadding=12, labelFontSize=12,
                           labelAlign="right", labelOverlap=False),
@@ -270,7 +270,11 @@ def show_altair_bar(data, x, y, title, color=None, horizontal=False):
         fig = alt.layer(bars, labels)
         chart_height = max(300, min(760, 44 * len(data)))
     else:
-        x_axis = alt.X(f"{x}:N", title=None, axis=alt.Axis(labelLimit=180, labelAngle=0))
+        x_axis = alt.X(
+            f"{x}:N", title=None,
+            sort=alt.SortField(field=y, op="sum", order="ascending"),
+            axis=alt.Axis(labelLimit=180, labelAngle=0),
+        )
         y_axis = alt.Y(f"{y}:Q", title=value_title)
         bars = base.mark_bar(cornerRadiusTopLeft=6, cornerRadiusTopRight=6).encode(
             x=x_axis, y=y_axis,
