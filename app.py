@@ -1597,7 +1597,7 @@ elif menu == "مقایسه صندوق‌ها":
                     show_altair_bar(
                         chart_data, "symbol", column,
                         f"مقایسه {chosen_metric} صندوق‌های انتخاب‌شده",
-                        horizontal=True,
+                        horizontal=True, sort_order="descending",
                     )
         with tab_all_data:
             st.subheader("تمام داده‌های ثبت‌شده برای صندوق‌های منتخب")
