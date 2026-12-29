@@ -31,7 +31,7 @@ def load_funds():
         return pd.DataFrame()
     query = """
     SELECT f.id, f.investats_id, f.symbol, f.name,
-           COALESCE(cat.name, f.category_name) AS category_name,
+           COALESCE(NULLIF(TRIM(f.category_name), ''), cat.name) AS category_name,
            f.manager, f.latest_aum,
            meta.initiation_date, meta.custodian, meta.guarantor, meta.auditor, meta.fund_type_id,
            live.updated_at AS live_updated_at,
