@@ -1435,14 +1435,48 @@ elif menu == "مقایسه صندوق‌ها":
             show_altair_bar(turnover, "symbol", "درصد", "گردش پرتفوی", color="معیار")
 
         with tab_portfolio:
-            st.subheader("مقایسه سبد سهام و دارایی‌های صندوق‌ها")
+            st.subheader("ترکیب سبد دارایی صندوق‌ها")
             holdings = load_portfolio_holdings(tuple(int(x) for x in ids))
             if holdings.empty:
                 st.info("اطلاعات پرتفوی برای صندوق‌های انتخاب‌شده در پایگاه داده موجود نیست.")
             else:
                 holdings["وزن در پرتفوی ٪"] = pd.to_numeric(holdings["weight"], errors="coerce")
                 holdings["صندوق"] = holdings["fund_symbol"].fillna(holdings["fund_name"])
-                st.caption("آخرین گزارش ثبت‌شده برای هر صندوق نمایش داده می‌شود.")
+                holdings["نام دارایی"] = holdings["holding_symbol"].fillna(holdings["holding"])
+                holdings["نام دارایی"] = holdings["نام دارایی"].fillna("بدون نام")
+                holdings = holdings.dropna(subset=["وزن در پرتفوی ٪"])
+                holdings = holdings[holdings["وزن در پرتفوی ٪"] > 0]
+                st.caption("برای هر صندوق، ۱۰ دارایی با بیشترین وزن جداگانه نمایش داده می‌شود و وزن باقی دارایی‌ها در بخش «سایر» جمع شده است.")
+
+                if holdings.empty:
+                    st.info("وزن قابل‌نمایشی برای دارایی‌های پرتفوی صندوق‌های انتخاب‌شده ثبت نشده است.")
+                else:
+                    charts = st.columns(2)
+                    for index, (fund_name, fund_holdings) in enumerate(holdings.groupby("صندوق", sort=False)):
+                        # دارایی‌های هم‌نام یا هم‌نماد در یک بخش تجمیع می‌شوند.
+                        portfolio = (
+                            fund_holdings.groupby("نام دارایی", as_index=False)["وزن در پرتفوی ٪"]
+                            .sum()
+                            .sort_values("وزن در پرتفوی ٪", ascending=False)
+                        )
+                        top_ten = portfolio.head(10).copy()
+                        other_weight = portfolio.iloc[10:]["وزن در پرتفوی ٪"].sum()
+                        if other_weight > 0:
+                            top_ten = pd.concat([
+                                top_ten,
+                                pd.DataFrame([{
+                                    "نام دارایی": "سایر",
+                                    "وزن در پرتفوی ٪": other_weight,
+                                }])
+                            ], ignore_index=True)
+
+                        with charts[index % 2]:
+                            show_altair_donut(
+                                top_ten, "نام دارایی", "وزن در پرتفوی ٪",
+                                f"ترکیب پرتفوی {fund_name} | ۱۰ دارایی برتر و سایر"
+                            )
+
+                st.subheader("جزئیات دارایی‌های پرتفوی")
                 show_copyable_table(
                     holdings[["صندوق", "report_date", "holding", "holding_symbol",
                               "holding_group", "وزن در پرتفوی ٪"]]
