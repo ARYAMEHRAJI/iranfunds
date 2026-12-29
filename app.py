@@ -358,6 +358,7 @@ def portfolio_score_panel(portfolio, scored):
     st.subheader("بررسی امتیاز معیارهای هر صندوق")
     with st.form("portfolio_score_form"):
         chosen = st.selectbox(
+            filter_mode=None,
             "صندوق مورد بررسی", portfolio["id"].tolist(),
             format_func=lambda fund_id: portfolio.loc[
                 portfolio["id"] == fund_id, "name"
@@ -1347,6 +1348,7 @@ elif menu == "مقایسه صندوق‌ها":
     # انتخاب دسته‌بندی بیرون فرم است تا با هر تغییر، فهرست صندوق‌ها تازه شود
     categories = sorted(funds["category_name"].dropna().unique().tolist())
     category = st.selectbox(
+            filter_mode=None,
         "۱. ابتدا دسته‌بندی صندوق را انتخاب کن",
         categories,
         key="compare_category",
@@ -1372,6 +1374,7 @@ elif menu == "مقایسه صندوق‌ها":
                     unsafe_allow_html=True,
                 )
                 choice = st.selectbox(
+            filter_mode=None,
                     f"انتخاب صندوق {number}",
                     available,
                     key=f"fund_choice_{number}_{category}",
@@ -1507,6 +1510,7 @@ elif menu == "مقایسه صندوق‌ها":
             st.subheader("امتیاز چندمعیاره")
             with st.form("compare_risk_form"):
                 compare_risk_input = st.selectbox(
+            filter_mode=None,
                     "سطح ریسک مبنای امتیازدهی",
                     ["محافظه‌کار", "متوسط", "رشدگرا", "ریسک‌پذیر"],
                     index=1, key="compare_risk_input"
@@ -1574,6 +1578,7 @@ elif menu == "مقایسه صندوق‌ها":
             else:
                 with st.form("compare_metric_form"):
                     chosen_metric_input = st.selectbox(
+            filter_mode=None,
                         "معیار موردنظر را انتخاب کن",
                         list(available_metrics), key="compare_metric_input"
                     )
@@ -1626,6 +1631,7 @@ else:
     saved_row = funds[funds["id"] == saved_id] if saved_id is not None else pd.DataFrame()
     default_category = saved_row.iloc[0]["category_name"] if not saved_row.empty else categories[0]
     selected_category = st.selectbox(
+            filter_mode=None,
         "۱. ابتدا دسته‌بندی صندوق را انتخاب کن", categories,
         index=categories.index(default_category), key="single_fund_category",
     )
@@ -1640,10 +1646,12 @@ else:
                          if saved_valid and fund_id == saved_id), option_names[0])
     with st.form("single_fund_form"):
         selected_name = st.selectbox(
+            filter_mode=None,
             "۲. صندوق موردنظر را انتخاب کن", option_names,
             index=option_names.index(default_name), key=f"single_fund_choice_{selected_category}"
         )
         profile_input = st.selectbox(
+            filter_mode=None,
             "سطح ریسک برای محاسبه امتیاز",
             ["محافظه‌کار", "متوسط", "رشدگرا", "ریسک‌پذیر"],
             index=1, key="single_fund_risk_choice"
