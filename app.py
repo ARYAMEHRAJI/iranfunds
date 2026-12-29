@@ -1313,30 +1313,46 @@ elif menu == "مقایسه صندوق‌ها":
     </section>
     <div class="compare-step-label"><span>01</span><div><b>انتخاب صندوق‌ها</b><small>یک دسته‌بندی و حداکثر چهار صندوق</small></div></div>
     """, unsafe_allow_html=True)
+    # انتخاب دسته‌بندی بیرون فرم است تا با هر تغییر، فهرست صندوق‌ها تازه شود
     categories = sorted(funds["category_name"].dropna().unique().tolist())
+    category = st.selectbox(
+        "۱. ابتدا دسته‌بندی صندوق را انتخاب کن",
+        categories,
+        key="compare_category",
+    )
+    category_funds = funds[funds["category_name"] == category].copy()
+    options = {
+        f"{r['symbol'] or 'بدون نماد'} - {r['name']} · کد {int(r['id'])}": int(r["id"])
+        for _, r in category_funds.iterrows()
+    }
+    option_names = list(options)
+    st.caption(f"تعداد صندوق‌های این دسته در پایگاه داده: {len(category_funds)}")
+
+    selected = []
     with st.form("compare_selection_form"):
-        category = st.selectbox("۱. ابتدا دسته‌بندی صندوق را انتخاب کن", categories, key="compare_category")
-        group = funds[funds["category_name"] == category].copy()
-        options = {
-            f"{r['symbol'] or 'بدون نماد'} - {r['name']} · کد {int(r['id'])}": int(r["id"])
-            for _, r in group.iterrows()
-        }
-        labels = list(options)
-        st.caption(f"تعداد صندوق‌های این دسته در پایگاه داده: {len(group)}")
-        selected = []
         pick_cols = st.columns(2)
         for number in range(1, 5):
-            available = ["— انتخاب صندوق —"] + [name for name in labels if name not in selected]
+            available = ["— انتخاب صندوق —"] + [
+                name for name in option_names if name not in selected
+            ]
             with pick_cols[(number - 1) % 2]:
-                st.markdown(f'<div class="picker-label">صندوق شماره {number}</div>', unsafe_allow_html=True)
+                st.markdown(
+                    f'<div class="picker-label">صندوق شماره {number}</div>',
+                    unsafe_allow_html=True,
+                )
                 choice = st.selectbox(
-                    f"انتخاب صندوق {number}", available,
+                    f"انتخاب صندوق {number}",
+                    available,
                     key=f"fund_choice_{number}_{category}",
-                    label_visibility="collapsed"
+                    label_visibility="collapsed",
                 )
             if choice != "— انتخاب صندوق —":
                 selected.append(choice)
-        apply_compare = st.form_submit_button("اعمال انتخاب‌ها و مقایسه", type="primary", use_container_width=True)
+        apply_compare = st.form_submit_button(
+            "اعمال انتخاب‌ها و مقایسه",
+            type="primary",
+            use_container_width=True,
+        )
 
     if apply_compare:
         st.session_state["compare_selection"] = [options[name] for name in selected]
