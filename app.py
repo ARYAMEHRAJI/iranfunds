@@ -358,13 +358,12 @@ def portfolio_score_panel(portfolio, scored):
     st.subheader("بررسی امتیاز معیارهای هر صندوق")
     with st.form("portfolio_score_form"):
         chosen = st.selectbox(
-            filter_mode=None,
-            "صندوق مورد بررسی", portfolio["id"].tolist(),
+"صندوق مورد بررسی", portfolio["id"].tolist(),
             format_func=lambda fund_id: portfolio.loc[
                 portfolio["id"] == fund_id, "name"
             ].iloc[0],
             key="portfolio_score_fund",
-        )
+         filter_mode=None)
         st.form_submit_button("نمایش امتیاز معیارها", type="primary")
     details = score_breakdown(scored, int(chosen))
     if details.empty:
@@ -1348,11 +1347,10 @@ elif menu == "مقایسه صندوق‌ها":
     # انتخاب دسته‌بندی بیرون فرم است تا با هر تغییر، فهرست صندوق‌ها تازه شود
     categories = sorted(funds["category_name"].dropna().unique().tolist())
     category = st.selectbox(
-            filter_mode=None,
-        "۱. ابتدا دسته‌بندی صندوق را انتخاب کن",
+"۱. ابتدا دسته‌بندی صندوق را انتخاب کن",
         categories,
         key="compare_category",
-    )
+     filter_mode=None)
     category_funds = funds[funds["category_name"] == category].copy()
     options = {
         f"{r['symbol'] or 'بدون نماد'} - {r['name']} · کد {int(r['id'])}": int(r["id"])
@@ -1374,12 +1372,11 @@ elif menu == "مقایسه صندوق‌ها":
                     unsafe_allow_html=True,
                 )
                 choice = st.selectbox(
-            filter_mode=None,
-                    f"انتخاب صندوق {number}",
+f"انتخاب صندوق {number}",
                     available,
                     key=f"fund_choice_{number}_{category}",
                     label_visibility="collapsed",
-                )
+                 filter_mode=None)
             if choice != "— انتخاب صندوق —":
                 selected.append(choice)
         apply_compare = st.form_submit_button(
@@ -1510,11 +1507,10 @@ elif menu == "مقایسه صندوق‌ها":
             st.subheader("امتیاز چندمعیاره")
             with st.form("compare_risk_form"):
                 compare_risk_input = st.selectbox(
-            filter_mode=None,
-                    "سطح ریسک مبنای امتیازدهی",
+"سطح ریسک مبنای امتیازدهی",
                     ["محافظه‌کار", "متوسط", "رشدگرا", "ریسک‌پذیر"],
                     index=1, key="compare_risk_input"
-                )
+                , filter_mode=None)
                 apply_risk = st.form_submit_button("به‌روزرسانی امتیازها")
             if apply_risk:
                 st.session_state["compare_risk_selected"] = compare_risk_input
@@ -1578,10 +1574,9 @@ elif menu == "مقایسه صندوق‌ها":
             else:
                 with st.form("compare_metric_form"):
                     chosen_metric_input = st.selectbox(
-            filter_mode=None,
-                        "معیار موردنظر را انتخاب کن",
+"معیار موردنظر را انتخاب کن",
                         list(available_metrics), key="compare_metric_input"
-                    )
+                    , filter_mode=None)
                     apply_metric = st.form_submit_button("نمایش نمودار این معیار")
                 if apply_metric:
                     st.session_state["compare_metric_selected"] = chosen_metric_input
@@ -1631,10 +1626,9 @@ else:
     saved_row = funds[funds["id"] == saved_id] if saved_id is not None else pd.DataFrame()
     default_category = saved_row.iloc[0]["category_name"] if not saved_row.empty else categories[0]
     selected_category = st.selectbox(
-            filter_mode=None,
-        "۱. ابتدا دسته‌بندی صندوق را انتخاب کن", categories,
+"۱. ابتدا دسته‌بندی صندوق را انتخاب کن", categories,
         index=categories.index(default_category), key="single_fund_category",
-    )
+     filter_mode=None)
     category_funds = funds[funds["category_name"] == selected_category].copy()
     options = {
         f"{r['symbol'] or 'بدون نماد'} - {r['name']}": int(r["id"])
@@ -1646,16 +1640,14 @@ else:
                          if saved_valid and fund_id == saved_id), option_names[0])
     with st.form("single_fund_form"):
         selected_name = st.selectbox(
-            filter_mode=None,
-            "۲. صندوق موردنظر را انتخاب کن", option_names,
+"۲. صندوق موردنظر را انتخاب کن", option_names,
             index=option_names.index(default_name), key=f"single_fund_choice_{selected_category}"
-        )
+        , filter_mode=None)
         profile_input = st.selectbox(
-            filter_mode=None,
-            "سطح ریسک برای محاسبه امتیاز",
+"سطح ریسک برای محاسبه امتیاز",
             ["محافظه‌کار", "متوسط", "رشدگرا", "ریسک‌پذیر"],
             index=1, key="single_fund_risk_choice"
-        )
+        , filter_mode=None)
         show_fund = st.form_submit_button(
             "نمایش تحلیل صندوق", type="primary", use_container_width=True
         )
