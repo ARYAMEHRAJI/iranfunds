@@ -262,7 +262,9 @@ def show_altair_bar(data, x, y, title, color=None, horizontal=False):
         )
         labels = base.mark_text(align="left", baseline="middle", dx=6,
                                 fontSize=11, color="#26364a").encode(
-            x=x_axis, y=y_axis, text=alt.Text(f"{y}:Q", format=",.1f"),
+            x=x_axis, y=y_axis,
+            yOffset=alt.YOffset(color) if color else alt.Undefined,
+            text=alt.Text(f"{y}:Q", format=",.1f"),
         )
         fig = alt.layer(bars, labels)
         chart_height = max(300, min(760, 44 * len(data)))
@@ -276,7 +278,9 @@ def show_altair_bar(data, x, y, title, color=None, horizontal=False):
         )
         labels = base.mark_text(dy=-8, baseline="bottom", fontSize=10,
                                 color="#26364a").encode(
-            x=x_axis, y=y_axis, text=alt.Text(f"{y}:Q", format=",.1f"),
+            x=x_axis, y=y_axis,
+            xOffset=alt.XOffset(color) if color else alt.Undefined,
+            text=alt.Text(f"{y}:Q", format=",.1f"),
         )
         fig = alt.layer(bars, labels)
         chart_height = max(280, min(500, 42 * len(data)))
