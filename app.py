@@ -809,7 +809,7 @@ st.sidebar.markdown("""
 """, unsafe_allow_html=True)
 if st.session_state.get("home_route"):
     st.session_state["main_menu"] = st.session_state.pop("home_route")
-menu = st.sidebar.radio("ناوبری اصلی", [
+menu = st.sidebar.radio("", [
     "خانه", "معرفی سبد سرمایه‌گذاری", "مقایسه صندوق‌ها", "مشاهده تک‌صندوق"
 ], label_visibility="collapsed", key="main_menu")
 st.sidebar.markdown('<div class="sidebar-foot">داده‌محور، مستقل و شفاف<br><span>INVESTATS V2 · IRANFUNDS</span></div>', unsafe_allow_html=True)
