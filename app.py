@@ -225,7 +225,7 @@ def format_aum_billion(value):
     return f"{number / 10_000_000_000:,.1f}" if pd.notna(number) else "ناموجود"
 
 
-def show_altair_bar(data, x, y, title, color=None, horizontal=False):
+def show_altair_bar(data, x, y, title, color=None, horizontal=False, sort_order="ascending"):
     """نمودار میله‌ای با فضای کافی برای برچسب‌ها و عنوان‌های فارسی."""
     if data.empty or x not in data.columns or y not in data.columns:
         st.info("برای این نمودار داده کافی وجود ندارد.")
@@ -250,7 +250,7 @@ def show_altair_bar(data, x, y, title, color=None, horizontal=False):
         x_axis = alt.X(f"{y}:Q", title=value_title, axis=alt.Axis(labelFontSize=11))
         y_axis = alt.Y(
             f"{x}:N", title=None,
-            sort=alt.SortField(field=y, order="ascending"),
+            sort=alt.SortField(field=y, order=sort_order),
             scale=alt.Scale(paddingInner=0.32, paddingOuter=0.18),
             axis=alt.Axis(labelLimit=220, labelPadding=12, labelFontSize=12,
                           labelAlign="right", labelOverlap=False),
@@ -1446,7 +1446,7 @@ elif menu == "مقایسه صندوق‌ها":
             size["reported_aum"] = pd.to_numeric(size["reported_aum"], errors="coerce").fillna(size["latest_aum"])
             size = size.dropna(subset=["reported_aum"])
             size["ارزش دارایی (میلیارد تومان)"] = size["reported_aum"] / 10_000_000_000
-            show_altair_bar(size, "symbol", "ارزش دارایی (میلیارد تومان)", "ارزش دارایی صندوق‌ها", horizontal=True)
+            show_altair_bar(size, "symbol", "ارزش دارایی (میلیارد تومان)", "ارزش دارایی صندوق‌ها", horizontal=True, sort_order="descending")
 
             turnover = data[["symbol", "turnover_pct", "gross_turnover_pct"]].melt(
                 id_vars="symbol", var_name="معیار", value_name="درصد"
@@ -1489,7 +1489,7 @@ elif menu == "مقایسه صندوق‌ها":
                                 st.markdown(f"**{fund_name}**")
                                 show_altair_bar(
                                     portfolio, "نام دارایی", "وزن در پرتفوی ٪",
-                                    "۱۰ سهم برتر بر اساس وزن", horizontal=True
+                                    "۱۰ سهم برتر بر اساس وزن", horizontal=True, sort_order="descending"
                                 )
 
                 st.subheader("جزئیات دارایی‌های پرتفوی")
@@ -1519,7 +1519,7 @@ elif menu == "مقایسه صندوق‌ها":
             scores = data[["id", "symbol"]].merge(
                 scored[["id", "امتیاز", "پوشش داده ٪"]], on="id"
             ).sort_values("امتیاز", ascending=False)
-            show_altair_bar(scores, "symbol", "امتیاز", "امتیاز کلی صندوق‌ها از ۱۰۰", horizontal=True)
+            show_altair_bar(scores, "symbol", "امتیاز", "امتیاز کلی صندوق‌ها از ۱۰۰", horizontal=True, sort_order="descending")
             st.markdown("""
             **روش محاسبه امتیاز از ۱۰۰**
             - بازدهی چنددوره‌ای: ۲۵٪ (یک‌ساله ۳۵٪، شش‌ماهه ۳۰٪، سه‌ماهه ۲۰٪ و ماهانه ۱۵٪ از داده‌های موجود)
