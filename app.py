@@ -403,6 +403,8 @@ html,body,[data-testid="stAppViewContainer"],[data-testid="stMain"]{
 }
 [data-testid="stMainBlockContainer"]{max-width:1500px!important;padding:18px clamp(13px,3.2vw,52px) 76px!important;direction:rtl!important}
 [data-testid="stSidebar"]{background:#101d32!important;border-left:1px solid #263a52!important;direction:rtl!important}
+[data-testid="stAppViewContainer"]>section[data-testid="stSidebar"]{order:2!important}
+[data-testid="stAppViewContainer"]>section:not([data-testid="stSidebar"]){order:1!important}
 [data-testid="stSidebar"] [data-testid="stSidebarContent"]{background:#101d32!important;padding:18px 14px!important}
 [data-testid="stSidebar"] [data-testid="stMarkdownContainer"]{color:#fff!important}
 [data-testid="stSidebar"] [data-testid="stWidgetLabel"]{display:none!important}
