@@ -137,6 +137,7 @@ def score_funds(funds, risk_level):
         for column in ["stock_pct", "bond_pct", "deposit_pct", "top5_pct"]:
             if column in data:
                 data.loc[stale, column] = np.nan
+    data["سطح ریسک"] = risk_level
     data["نوع دارایی"] = [fund_class(row) for _, row in data.iterrows()]
     data["سبک صندوق"] = [fund_strategy(row) for _, row in data.iterrows()]
     data["گروه همتا"] = [fund_peer_group(row) for _, row in data.iterrows()]
