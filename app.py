@@ -30,7 +30,8 @@ def load_funds():
     if not DB_PATH.exists():
         return pd.DataFrame()
     query = """
-    SELECT f.id, f.investats_id, f.symbol, f.name, f.category_name,
+    SELECT f.id, f.investats_id, f.symbol, f.name,
+           COALESCE(cat.name, f.category_name) AS category_name,
            f.manager, f.latest_aum,
            meta.initiation_date, meta.custodian, meta.guarantor, meta.auditor, meta.fund_type_id,
            live.updated_at AS live_updated_at,
@@ -50,6 +51,7 @@ def load_funds():
            portfolio.holding_count, portfolio.portfolio_weight,
            metal.total_bubble AS metal_total_bubble
     FROM funds f
+    LEFT JOIN fund_categories cat ON cat.category_id = f.category_id
     LEFT JOIN fund_metadata meta ON meta.fund_id = f.id
     LEFT JOIN asset_returns_live live ON live.asset_id = f.investats_id
     LEFT JOIN fund_risk_metrics risk ON risk.fund_id = f.id
