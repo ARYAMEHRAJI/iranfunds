@@ -303,9 +303,13 @@ def show_altair_donut(data, category, value, title):
     if data.empty:
         st.info("برای این نمودار داده کافی وجود ندارد.")
         return
-    pie = alt.Chart(data).encode(theta=alt.Theta(value, stack=True))
+    # ترتیب بخش‌های نمودار از بیشترین وزن به کمترین وزن باشد.
+    sort_by_weight = alt.SortField(field=value, order="descending")
+    pie = alt.Chart(data).encode(
+        theta=alt.Theta(value, stack=True, sort=sort_by_weight)
+    )
     arcs = pie.mark_arc(innerRadius=72, outerRadius=132).encode(
-        color=alt.Color(category, title=""),
+        color=alt.Color(category, title="", sort=alt.SortField(field=value, order="descending")),
         tooltip=[alt.Tooltip(category, title="بخش"),
                  alt.Tooltip(value, title="مقدار", format=",.1f")],
     )
@@ -314,7 +318,7 @@ def show_altair_donut(data, category, value, title):
     label_data["درصد سهم"] = pd.to_numeric(label_data[value], errors="coerce") / total * 100
     labels = alt.Chart(label_data).mark_text(fontSize=12, fontWeight="bold",
                                               color="#26364a").encode(
-        theta=alt.Theta(value, stack=True),
+        theta=alt.Theta(value, stack=True, sort=sort_by_weight),
         radius=alt.value(155),
         text=alt.Text("درصد سهم:Q", format=".1f"),
     )
