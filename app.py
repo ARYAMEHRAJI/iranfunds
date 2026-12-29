@@ -1460,35 +1460,29 @@ elif menu == "مقایسه صندوق‌ها":
                 holdings["نام دارایی"] = holdings["نام دارایی"].fillna("بدون نام")
                 holdings = holdings.dropna(subset=["وزن در پرتفوی ٪"])
                 holdings = holdings[holdings["وزن در پرتفوی ٪"] > 0]
-                st.caption("برای هر صندوق، ۱۵ دارایی با بیشترین وزن جداگانه نمایش داده می‌شود تا بخش «سایر» کوچک‌تر شود. وزن باقی دارایی‌ها در «سایر» جمع شده است.")
+                st.caption("برای هر صندوق، ۱۰ سهم با بیشترین وزن در قالب نمودار میله‌ای افقی نمایش داده می‌شود. دارایی‌های خارج از ۱۰ مورد اول در نمودار نمایش داده نمی‌شوند.")
 
                 if holdings.empty:
                     st.info("وزن قابل‌نمایشی برای دارایی‌های پرتفوی صندوق‌های انتخاب‌شده ثبت نشده است.")
                 else:
-                    charts = st.columns(2)
-                    for index, (fund_name, fund_holdings) in enumerate(holdings.groupby("صندوق", sort=False)):
-                        # دارایی‌های هم‌نام یا هم‌نماد در یک بخش تجمیع می‌شوند.
+                    # برای هر صندوق یک باکس مستقل می‌سازیم و همه باکس‌ها را در یک ردیف می‌چینیم.
+                    fund_groups = list(holdings.groupby("صندوق", sort=False))
+                    chart_columns = st.columns(len(fund_groups))
+                    for index, (fund_name, fund_holdings) in enumerate(fund_groups):
                         portfolio = (
                             fund_holdings.groupby("نام دارایی", as_index=False)["وزن در پرتفوی ٪"]
                             .sum()
                             .sort_values("وزن در پرتفوی ٪", ascending=False)
+                            .head(10)
                         )
-                        top_ten = portfolio.head(15).copy()
-                        other_weight = portfolio.iloc[15:]["وزن در پرتفوی ٪"].sum()
-                        if other_weight > 0:
-                            top_ten = pd.concat([
-                                top_ten,
-                                pd.DataFrame([{
-                                    "نام دارایی": "سایر",
-                                    "وزن در پرتفوی ٪": other_weight,
-                                }])
-                            ], ignore_index=True)
 
-                        with charts[index % 2]:
-                            show_altair_donut(
-                                top_ten, "نام دارایی", "وزن در پرتفوی ٪",
-                                f"ترکیب پرتفوی {fund_name} | ۱۵ دارایی برتر و سایر"
-                            )
+                        with chart_columns[index]:
+                            with st.container(border=True):
+                                st.markdown(f"**{fund_name}**")
+                                show_altair_bar(
+                                    portfolio, "نام دارایی", "وزن در پرتفوی ٪",
+                                    "۱۰ سهم برتر بر اساس وزن", horizontal=True
+                                )
 
                 st.subheader("جزئیات دارایی‌های پرتفوی")
                 show_copyable_table(
