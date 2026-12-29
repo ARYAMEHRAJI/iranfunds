@@ -261,7 +261,8 @@ def show_altair_bar(data, x, y, title, color=None, horizontal=False):
             color=color_encoding,
         )
         labels = base.mark_text(align="left", baseline="middle", dx=6,
-                                fontSize=11, color="#26364a").encode(
+                                fontSize=11, fontWeight="bold",
+                                color="#26364a").encode(
             x=x_axis, y=y_axis,
             yOffset=alt.YOffset(color) if color else alt.Undefined,
             text=alt.Text(f"{y}:Q", format=",.1f"),
@@ -277,7 +278,7 @@ def show_altair_bar(data, x, y, title, color=None, horizontal=False):
             color=color_encoding,
         )
         labels = base.mark_text(dy=-8, baseline="bottom", fontSize=10,
-                                color="#26364a").encode(
+                                fontWeight="bold", color="#26364a").encode(
             x=x_axis, y=y_axis,
             xOffset=alt.XOffset(color) if color else alt.Undefined,
             text=alt.Text(f"{y}:Q", format=",.1f"),
@@ -290,11 +291,14 @@ def show_altair_bar(data, x, y, title, color=None, horizontal=False):
         .configure_view(strokeOpacity=0)
         .configure_axis(
             labelFont="Vazirmatn", titleFont="Vazirmatn",
+            labelFontWeight="bold", titleFontWeight="bold",
             gridColor="#e9eef4", labelColor="#52647a",
             titleColor="#52647a", titleFontSize=12,
         )
-        .configure_title(font="Vazirmatn", anchor="end", color="#17263a")
-        .configure_legend(labelFont="Vazirmatn", titleFont="Vazirmatn"),
+        .configure_title(font="Vazirmatn", anchor="end", color="#17263a",
+                         fontWeight="bold")
+        .configure_legend(labelFont="Vazirmatn", titleFont="Vazirmatn",
+                          labelFontWeight="bold", titleFontWeight="bold"),
         use_container_width=True,
     )
 
