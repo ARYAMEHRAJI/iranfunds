@@ -484,6 +484,7 @@ def score_breakdown(scored, fund_id):
             "وزن پایه ٪": float(weight),
             "وزن مؤثر خام ٪": float(effective_weight),
             "وزن معیار ٪": float(effective_weight) / float(total_weight) * 100,
+            "امتیاز وزنی خام": weighted_points,
             "سهم در امتیاز نهایی": weighted_points / (float(total_weight) / 100),
         })
     return pd.DataFrame(rows)
