@@ -303,23 +303,33 @@ def show_altair_donut(data, category, value, title):
     if data.empty:
         st.info("برای این نمودار داده کافی وجود ندارد.")
         return
-    # ترتیب بخش‌های نمودار از بیشترین وزن به کمترین وزن باشد.
-    sort_by_weight = alt.SortField(field=value, order="descending")
-    pie = alt.Chart(data).encode(
-        theta=alt.Theta(value, stack=True, sort=sort_by_weight)
+
+    # داده‌ها را مرتب می‌کنیم تا ترتیب قطعه‌ها از بیشترین وزن به کمترین باشد.
+    chart_data = data.copy().sort_values(value, ascending=False).reset_index(drop=True)
+    chart_data[value] = pd.to_numeric(chart_data[value], errors="coerce").fillna(0)
+    total = chart_data[value].sum()
+    if total <= 0:
+        st.info("برای این نمودار داده کافی وجود ندارد.")
+        return
+
+    # زاویه میانی هر قطعه جداگانه محاسبه می‌شود تا درصد کنار قطعه درست قرار بگیرد.
+    chart_data["درصد سهم"] = chart_data[value] / total * 100
+    chart_data["زاویه میانی"] = (
+        (chart_data[value].cumsum() - chart_data[value] / 2) / total
     )
+
+    pie = alt.Chart(chart_data).encode(theta=alt.Theta(value, stack=True))
     arcs = pie.mark_arc(innerRadius=72, outerRadius=132).encode(
-        color=alt.Color(category, title="", sort=alt.SortField(field=value, order="descending")),
+        color=alt.Color(category, title=""),
         tooltip=[alt.Tooltip(category, title="بخش"),
-                 alt.Tooltip(value, title="مقدار", format=",.1f")],
+                 alt.Tooltip(value, title="مقدار", format=",.1f"),
+                 alt.Tooltip("درصد سهم:Q", title="درصد", format=".1f")],
     )
-    label_data = data.copy()
-    total = pd.to_numeric(label_data[value], errors="coerce").sum()
-    label_data["درصد سهم"] = pd.to_numeric(label_data[value], errors="coerce") / total * 100
-    labels = alt.Chart(label_data).mark_text(fontSize=12, fontWeight="bold",
-                                              color="#26364a").encode(
-        theta=alt.Theta(value, stack=True, sort=sort_by_weight),
-        radius=alt.value(155),
+    labels = alt.Chart(chart_data).mark_text(
+        fontSize=11, fontWeight="bold", color="#26364a"
+    ).encode(
+        theta=alt.Theta("زاویه میانی:Q", scale=alt.Scale(domain=[0, 1])),
+        radius=alt.value(151),
         text=alt.Text("درصد سهم:Q", format=".1f"),
     )
     fig = alt.layer(arcs, labels).properties(height=350, title=title)
@@ -1450,7 +1460,7 @@ elif menu == "مقایسه صندوق‌ها":
                 holdings["نام دارایی"] = holdings["نام دارایی"].fillna("بدون نام")
                 holdings = holdings.dropna(subset=["وزن در پرتفوی ٪"])
                 holdings = holdings[holdings["وزن در پرتفوی ٪"] > 0]
-                st.caption("برای هر صندوق، ۱۰ دارایی با بیشترین وزن جداگانه نمایش داده می‌شود و وزن باقی دارایی‌ها در بخش «سایر» جمع شده است.")
+                st.caption("برای هر صندوق، ۱۵ دارایی با بیشترین وزن جداگانه نمایش داده می‌شود تا بخش «سایر» کوچک‌تر شود. وزن باقی دارایی‌ها در «سایر» جمع شده است.")
 
                 if holdings.empty:
                     st.info("وزن قابل‌نمایشی برای دارایی‌های پرتفوی صندوق‌های انتخاب‌شده ثبت نشده است.")
@@ -1463,8 +1473,8 @@ elif menu == "مقایسه صندوق‌ها":
                             .sum()
                             .sort_values("وزن در پرتفوی ٪", ascending=False)
                         )
-                        top_ten = portfolio.head(10).copy()
-                        other_weight = portfolio.iloc[10:]["وزن در پرتفوی ٪"].sum()
+                        top_ten = portfolio.head(15).copy()
+                        other_weight = portfolio.iloc[15:]["وزن در پرتفوی ٪"].sum()
                         if other_weight > 0:
                             top_ten = pd.concat([
                                 top_ten,
@@ -1477,7 +1487,7 @@ elif menu == "مقایسه صندوق‌ها":
                         with charts[index % 2]:
                             show_altair_donut(
                                 top_ten, "نام دارایی", "وزن در پرتفوی ٪",
-                                f"ترکیب پرتفوی {fund_name} | ۱۰ دارایی برتر و سایر"
+                                f"ترکیب پرتفوی {fund_name} | ۱۵ دارایی برتر و سایر"
                             )
 
                 st.subheader("جزئیات دارایی‌های پرتفوی")
