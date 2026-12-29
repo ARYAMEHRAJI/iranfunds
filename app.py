@@ -255,7 +255,9 @@ def show_altair_bar(data, x, y, title, color=None, horizontal=False):
                           labelAlign="right", labelOverlap=False),
         )
         bars = base.mark_bar(cornerRadiusEnd=7, size=18).encode(
-            x=x_axis, y=y_axis, color=color_encoding,
+            x=x_axis, y=y_axis,
+            yOffset=alt.YOffset(color) if color else alt.Undefined,
+            color=color_encoding,
         )
         labels = base.mark_text(align="left", baseline="middle", dx=6,
                                 fontSize=11, color="#26364a").encode(
@@ -267,7 +269,9 @@ def show_altair_bar(data, x, y, title, color=None, horizontal=False):
         x_axis = alt.X(f"{x}:N", title=None, axis=alt.Axis(labelLimit=180, labelAngle=0))
         y_axis = alt.Y(f"{y}:Q", title=value_title)
         bars = base.mark_bar(cornerRadiusTopLeft=6, cornerRadiusTopRight=6).encode(
-            x=x_axis, y=y_axis, color=color_encoding,
+            x=x_axis, y=y_axis,
+            xOffset=alt.XOffset(color) if color else alt.Undefined,
+            color=color_encoding,
         )
         labels = base.mark_text(dy=-8, baseline="bottom", fontSize=10,
                                 color="#26364a").encode(
@@ -1365,8 +1369,9 @@ elif menu == "مقایسه صندوق‌ها":
             f"{str(row['symbol']).strip() if pd.notna(row['symbol']) and str(row['symbol']).strip() else 'بدون نماد'} — {row['name']}"
             for _, row in data.iterrows()
         ))
-        tab_returns, tab_risk, tab_allocation, tab_flows, tab_score, tab_custom = st.tabs([
-            "بازدهی", "ریسک", "ترکیب دارایی", "اندازه و جریان پول", "امتیاز صندوق‌ها", "معیار دلخواه"
+        tab_returns, tab_risk, tab_allocation, tab_flows, tab_portfolio, tab_score, tab_custom, tab_all_data = st.tabs([
+            "بازدهی", "ریسک", "ترکیب دارایی", "اندازه و جریان پول",
+            "سبد سهام و پرتفوی", "امتیاز صندوق‌ها", "معیار دلخواه", "تمام داده‌ها"
         ])
 
         with tab_returns:
@@ -1424,6 +1429,25 @@ elif menu == "مقایسه صندوق‌ها":
             })
             show_altair_bar(turnover, "symbol", "درصد", "گردش پرتفوی", color="معیار")
 
+        with tab_portfolio:
+            st.subheader("مقایسه سبد سهام و دارایی‌های صندوق‌ها")
+            holdings = load_portfolio_holdings(tuple(int(x) for x in ids))
+            if holdings.empty:
+                st.info("اطلاعات پرتفوی برای صندوق‌های انتخاب‌شده در پایگاه داده موجود نیست.")
+            else:
+                holdings["وزن در پرتفوی ٪"] = pd.to_numeric(holdings["weight"], errors="coerce")
+                holdings["صندوق"] = holdings["fund_symbol"].fillna(holdings["fund_name"])
+                st.caption("آخرین گزارش ثبت‌شده برای هر صندوق نمایش داده می‌شود.")
+                show_copyable_table(
+                    holdings[["صندوق", "report_date", "holding", "holding_symbol",
+                              "holding_group", "وزن در پرتفوی ٪"]]
+                    .rename(columns={"report_date": "تاریخ گزارش", "holding": "نام دارایی",
+                                     "holding_symbol": "نماد دارایی", "holding_group": "گروه دارایی"})
+                    .sort_values(["صندوق", "وزن در پرتفوی ٪"], ascending=[True, False])
+                    .round(3),
+                    hide_index=True, use_container_width=True,
+                )
+
         with tab_score:
             st.subheader("امتیاز چندمعیاره")
             with st.form("compare_risk_form"):
@@ -1441,7 +1465,34 @@ elif menu == "مقایسه صندوق‌ها":
                 scored[["id", "امتیاز", "پوشش داده ٪"]], on="id"
             ).sort_values("امتیاز", ascending=False)
             show_altair_bar(scores, "symbol", "امتیاز", "امتیاز کلی صندوق‌ها از ۱۰۰", horizontal=True)
-            st.caption("امتیازها در مقایسه با صندوق‌های هم‌گروه محاسبه می‌شوند و با تغییر سطح ریسک، معیار تناسب بتا و ترکیب دارایی تغییر می‌کند.")
+            st.markdown("""
+            **روش محاسبه امتیاز از ۱۰۰**
+            - بازدهی چنددوره‌ای: ۲۵٪ (یک‌ساله ۳۵٪، شش‌ماهه ۳۰٪، سه‌ماهه ۲۰٪ و ماهانه ۱۵٪ از داده‌های موجود)
+            - آلفا: ۱۰٪، تناسب بتا با سطح ریسک انتخابی: ۱۰٪
+            - اندازه دارایی: ۱۰٪، تناسب ترکیب دارایی: ۱۰٪
+            - حباب: ۵٪، تنوع پرتفوی و تمرکز پنج دارایی اول: ۵٪
+            
+            هر معیار ابتدا به امتیاز صفر تا ۱۰۰ تبدیل می‌شود. رتبه معیارهای بازدهی، آلفا، اندازه دارایی و سایر معیارهای نسبی در گروه همتا محاسبه می‌شود. سپس امتیاز معیارها با وزن مؤثر داده‌های موجود ترکیب و بر مجموع وزن مؤثر تقسیم می‌شود. بنابراین اگر داده یک معیار موجود نباشد، وزن آن از محاسبه همان صندوق کنار گذاشته می‌شود.
+            """)
+            detail_rows = []
+            for _, fund_row in data.iterrows():
+                detail = score_breakdown(scored, int(fund_row["id"]))
+                if not detail.empty:
+                    detail.insert(0, "صندوق", fund_row["symbol"] if pd.notna(fund_row["symbol"]) else fund_row["name"])
+                    detail_rows.append(detail)
+            if detail_rows:
+                st.subheader("ریز محاسبه امتیاز هر صندوق")
+                st.caption("«داده‌های ورودی» اعداد خامی هستند که به معیار امتیازدهی وارد شده‌اند. «امتیاز معیار» نتیجه تبدیل آن داده‌ها به مقیاس ۰ تا ۱۰۰ و «سهم در امتیاز نهایی» اثر وزنی آن معیار در امتیاز نهایی است.")
+                details_all = pd.concat(detail_rows, ignore_index=True)
+                show_copyable_table(
+                    details_all[["صندوق", "معیار", "داده‌های ورودی",
+                                 "امتیاز معیار از ۱۰۰", "وزن پایه ٪",
+                                 "وزن مؤثر خام ٪", "وزن معیار ٪",
+                                 "سهم در امتیاز نهایی"]].round(3),
+                    hide_index=True, use_container_width=True,
+                )
+            else:
+                st.info("برای صندوق‌های انتخاب‌شده داده کافی برای ریزمحاسبه امتیاز وجود ندارد.")
 
         with tab_custom:
             st.subheader("مقایسه دلخواه یک معیار")
@@ -1493,6 +1544,16 @@ elif menu == "مقایسه صندوق‌ها":
                         f"مقایسه {chosen_metric} صندوق‌های انتخاب‌شده",
                         horizontal=True,
                     )
+        with tab_all_data:
+            st.subheader("تمام داده‌های ثبت‌شده برای صندوق‌های منتخب")
+            st.caption("این جدول همه ستون‌هایی را نشان می‌دهد که از اطلاعات صندوق، بازدهی، ریسک، ترکیب دارایی، اندازه دارایی، حباب و گردش پرتفوی در پایگاه داده خوانده می‌شوند.")
+            all_data = data.copy()
+            all_data.insert(0, "نماد صندوق", all_data["symbol"].fillna("—"))
+            show_copyable_table(
+                all_data.drop(columns=["symbol"], errors="ignore").round(4),
+                hide_index=True, use_container_width=True,
+            )
+
     else:
         st.info("دسته‌بندی و صندوق‌ها را انتخاب کن و دکمه «اعمال انتخاب‌ها» را بزن.")
 
