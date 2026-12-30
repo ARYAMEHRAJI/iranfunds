@@ -401,7 +401,7 @@ st.markdown("""
 html,body,[data-testid="stAppViewContainer"],[data-testid="stMain"]{
  font-family:"Vazirmatn",sans-serif!important;background:var(--paper)!important;color:var(--ink)!important
 }
-[data-testid="stMainBlockContainer"]{max-width:1500px!important;padding:18px clamp(13px,3.2vw,52px) 76px!important;direction:rtl!important}
+[data-testid="stMainBlockContainer"]{max-width:100%!important;padding:18px 4px 76px!important;direction:rtl!important}
 [data-testid="stSidebar"]{background:#101d32!important;border-left:1px solid #263a52!important;direction:rtl!important}
 [data-testid="stAppViewContainer"]>section[data-testid="stSidebar"]{order:2!important}
 [data-testid="stAppViewContainer"]>section:not([data-testid="stSidebar"]){order:1!important}
@@ -601,7 +601,7 @@ hr{border-color:#e3eaf1!important}
 .profile-subtitle{font-size:11px;color:#d0dce8}
 .profile-pill{background:#ffffff14;border:1px solid #ffffff2a;border-radius:10px;padding:11px 14px;font-size:12px;font-weight:800;color:#fff}
 @media(max-width:760px){
- [data-testid="stMainBlockContainer"]{padding:10px 10px 36px!important}
+ [data-testid="stMainBlockContainer"]{padding:10px 4px 36px!important}
  .brandmeta{display:none}.brandbar{padding-bottom:12px;margin-bottom:13px}
  .hero-new{padding:25px 20px!important;min-height:190px;border-radius:19px}
  .hero-new h1{font-size:36px!important}.hero-side{display:none}
