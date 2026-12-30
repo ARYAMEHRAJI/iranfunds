@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 import altair as alt
 import streamlit as st
+import plotly.graph_objects as go
 
 # معرفی مسیر پوشه src پیش از وارد کردن ماژول‌های پروژه
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
@@ -322,54 +323,48 @@ def show_altair_donut(data, category, value, title):
         st.info("برای این نمودار داده کافی وجود ندارد.")
         return
 
-    # داده‌ها را مرتب می‌کنیم تا ترتیب قطعه‌ها از بیشترین وزن به کمترین باشد.
-    chart_data = data.copy().sort_values(value, ascending=False).reset_index(drop=True)
+    chart_data = data.copy()
     chart_data[value] = pd.to_numeric(chart_data[value], errors="coerce").fillna(0)
-    total = chart_data[value].sum()
-    if total <= 0:
+    chart_data = chart_data[chart_data[value] > 0]
+    chart_data[category] = chart_data[category].fillna("سایر").astype(str)
+    chart_data = chart_data.groupby(category, as_index=False)[value].sum()
+    chart_data = chart_data.sort_values(value, ascending=False)
+
+    if chart_data.empty or chart_data[value].sum() <= 0:
         st.info("برای این نمودار داده کافی وجود ندارد.")
         return
 
-    # زاویه میانی هر قطعه جداگانه محاسبه می‌شود تا درصد کنار قطعه درست قرار بگیرد.
-    chart_data["درصد سهم"] = chart_data[value] / total * 100
-    chart_data["زاویه میانی"] = (
-        (chart_data[value].cumsum() - chart_data[value] / 2) / total
-    )
-
-    # برای هر گروه دارایی یک رنگ ثابت و متمایز در نظر می‌گیریم.
+    # نمودار حلقوی با Plotly رسم می‌شود تا رنگ هر گروه مستقل و دقیق باشد.
     palette = [
         "#2563EB", "#16A085", "#F59E0B", "#8B5CF6",
         "#0EA5E9", "#E11D48", "#65A30D", "#D97706",
     ]
-    category_values = chart_data[category].astype(str).unique().tolist()
-    color_scale = alt.Scale(
-        domain=category_values,
-        range=palette[:len(category_values)],
+    fig = go.Figure(data=[go.Pie(
+        labels=chart_data[category].tolist(),
+        values=chart_data[value].tolist(),
+        hole=0.55,
+        sort=False,
+        direction="clockwise",
+        marker=dict(
+            colors=palette[:len(chart_data)],
+            line=dict(color="#FFFFFF", width=3),
+        ),
+        textinfo="percent",
+        textposition="outside",
+        textfont=dict(size=12, color="#26364a"),
+        hovertemplate="%{label}<br>مقدار: %{value:,.1f}<br>سهم: %{percent}<extra></extra>",
+    )])
+    fig.update_layout(
+        title=dict(text=title, x=1, xanchor="right", font=dict(size=18, color="#17263a")),
+        height=390,
+        margin=dict(t=65, b=35, l=35, r=35),
+        showlegend=True,
+        legend=dict(orientation="v", x=1, xanchor="right", y=0.8, font=dict(size=13)),
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(family="Vazirmatn, sans-serif", color="#26364a"),
     )
-
-    pie = alt.Chart(chart_data).encode(theta=alt.Theta(f"{value}:Q", stack=True))
-    arcs = pie.mark_arc(innerRadius=72, outerRadius=132).encode(
-        # نوع گروه را صریحاً اسمی تعریف می‌کنیم تا هر گروه رنگ مستقل بگیرد.
-        color=alt.Color(f"{category}:N", title="", scale=color_scale,
-                        legend=alt.Legend(labelLimit=220)),
-        tooltip=[alt.Tooltip(category, title="بخش"),
-                 alt.Tooltip(value, title="مقدار", format=",.1f"),
-                 alt.Tooltip("درصد سهم:Q", title="درصد", format=".1f")],
-    )
-    labels = alt.Chart(chart_data).mark_text(
-        fontSize=11, fontWeight="bold", color="#26364a"
-    ).encode(
-        theta=alt.Theta("زاویه میانی:Q", scale=alt.Scale(domain=[0, 1])),
-        radius=alt.value(151),
-        text=alt.Text("درصد سهم:Q", format=".1f"),
-    )
-    fig = alt.layer(arcs, labels).properties(height=350, title=title)
-    st.altair_chart(
-        fig.configure_view(strokeOpacity=0)
-        .configure_title(font="Vazirmatn", anchor="end", color="#17263a")
-        .configure_legend(labelFont="Vazirmatn", titleFont="Vazirmatn"),
-        use_container_width=True,
-    )
+    st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
 
 
 def show_bar(data, x, y, title, color=None, horizontal=False):
