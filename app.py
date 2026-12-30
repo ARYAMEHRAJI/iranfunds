@@ -336,9 +336,20 @@ def show_altair_donut(data, category, value, title):
         (chart_data[value].cumsum() - chart_data[value] / 2) / total
     )
 
+    # برای هر گروه دارایی یک رنگ ثابت و متمایز در نظر می‌گیریم.
+    palette = [
+        "#2563EB", "#16A085", "#F59E0B", "#8B5CF6",
+        "#0EA5E9", "#E11D48", "#65A30D", "#D97706",
+    ]
+    category_values = chart_data[category].astype(str).tolist()
+    color_scale = alt.Scale(
+        domain=category_values,
+        range=palette[:len(category_values)],
+    )
+
     pie = alt.Chart(chart_data).encode(theta=alt.Theta(value, stack=True))
     arcs = pie.mark_arc(innerRadius=72, outerRadius=132).encode(
-        color=alt.Color(category, title=""),
+        color=alt.Color(category, title="", scale=color_scale, legend=alt.Legend(labelLimit=220)),
         tooltip=[alt.Tooltip(category, title="بخش"),
                  alt.Tooltip(value, title="مقدار", format=",.1f"),
                  alt.Tooltip("درصد سهم:Q", title="درصد", format=".1f")],
