@@ -884,8 +884,11 @@ if menu == "خانه":
     if not leaders.empty:
         leaders["نماد"] = leaders["symbol"].fillna("").astype(str).str.strip()
         leaders["نماد"] = leaders["نماد"].replace("", "بدون نماد")
-        show_altair_bar(leaders, "نماد", "return_year",
-                        "بالاترین بازدهی یک‌ساله در داده‌های موجود", horizontal=True)
+        show_altair_bar(
+            leaders, "نماد", "return_year",
+            "بالاترین بازدهی یک‌ساله در داده‌های موجود",
+            horizontal=True, sort_order="descending",
+        )
     else:
         st.info("داده بازدهی یک‌ساله برای نمایش این بخش موجود نیست.")
     st.caption("رتبه‌بندی بازدهی صرفاً نمایش داده تاریخی موجود است و به‌تنهایی توصیه خرید یا تضمین بازده آینده نیست.")
