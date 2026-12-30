@@ -462,7 +462,7 @@ p{line-height:2!important}
  background:#fff!important;border:1px solid var(--line)!important;border-radius:16px!important;
  padding:7px!important;margin:0 0 17px!important;box-shadow:var(--shadow)!important
 }
-.st-key-main_menu [role="radiogroup"]{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;gap:7px!important;direction:rtl!important;overflow-x:auto!important}
+.st-key-main_menu [role="radiogroup"]{display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important;gap:7px!important;direction:rtl!important;overflow:visible!important}
 .st-key-main_menu [role="radio"]{
  flex:1 1 0!important;justify-content:center!important;min-height:48px!important;border-radius:11px!important;
  background:transparent!important;border:0!important;color:#66758a!important;font-weight:800!important;transition:.18s ease
@@ -608,8 +608,8 @@ hr{border-color:#e3eaf1!important}
  .hero-new h1{font-size:36px!important}.hero-side{display:none}
  .statstrip{grid-template-columns:1fr 1fr;gap:8px}.statbox:last-child{grid-column:span 2}
  .statbox{padding:13px}.statbox strong{font-size:18px}
- .st-key-main_menu [role="radiogroup"]{flex-direction:row!important;flex-wrap:nowrap!important;overflow-x:auto!important}
- .st-key-main_menu [role="radio"]{width:auto!important;min-width:max-content!important;flex:0 0 auto!important}
+ .st-key-main_menu [role="radiogroup"]{flex-direction:column!important;flex-wrap:nowrap!important;overflow:visible!important}
+ .st-key-main_menu [role="radio"]{width:100%!important;min-width:0!important;flex:0 0 auto!important}
  .page-intro{align-items:flex-start;padding:16px;gap:8px;flex-direction:column}
  .page-intro h2{font-size:22px!important}.page-index{align-self:flex-start}
  [data-testid="stHorizontalBlock"]{flex-wrap:wrap!important;gap:9px!important}
@@ -810,9 +810,9 @@ st.sidebar.markdown("""
 """, unsafe_allow_html=True)
 if st.session_state.get("home_route"):
     st.session_state["main_menu"] = st.session_state.pop("home_route")
-menu = st.radio("", [
+menu = st.sidebar.radio("", [
     "خانه", "معرفی سبد سرمایه‌گذاری", "مقایسه صندوق‌ها", "مشاهده تک‌صندوق"
-], horizontal=True, label_visibility="collapsed", key="main_menu")
+], label_visibility="collapsed", key="main_menu")
 updated_at = load_data_updated_at()
 if updated_at:
     updated_label = pd.to_datetime(updated_at, utc=True).tz_convert("Asia/Tehran").strftime("%Y/%m/%d - %H:%M")
