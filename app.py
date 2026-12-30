@@ -402,17 +402,8 @@ html,body,[data-testid="stAppViewContainer"],[data-testid="stMain"]{
  font-family:"Vazirmatn",sans-serif!important;background:var(--paper)!important;color:var(--ink)!important
 }
 [data-testid="stMainBlockContainer"]{max-width:100%!important;padding:18px 4px 76px!important;direction:rtl!important}
-[data-testid="stSidebar"]{background:#101d32!important;border-left:1px solid #263a52!important;direction:rtl!important}
-[data-testid="stAppViewContainer"]>section[data-testid="stSidebar"]{order:2!important}
+[data-testid="stSidebar"]{display:none!important}
 [data-testid="stAppViewContainer"]>section:not([data-testid="stSidebar"]){order:1!important}
-[data-testid="stSidebar"] [data-testid="stSidebarContent"]{background:#101d32!important;padding:18px 14px!important}
-[data-testid="stSidebar"] [data-testid="stMarkdownContainer"]{color:#fff!important}
-[data-testid="stSidebar"] [data-testid="stWidgetLabel"]{display:none!important}
-[data-testid="stSidebar"] [role="radiogroup"]{display:flex!important;flex-direction:column!important;gap:8px!important}
-[data-testid="stSidebar"] [role="radio"]{border:1px solid #ffffff12!important;background:#ffffff08!important;border-radius:12px!important;padding:13px 14px!important;color:#c5d2e0!important;font-weight:750!important}
-[data-testid="stSidebar"] [role="radio"][aria-checked="true"]{background:#1caa91!important;border-color:#1caa91!important;color:#fff!important;box-shadow:0 8px 20px #0003!important}
-[data-testid="stSidebar"] [role="radio"] div{direction:rtl!important}
-[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p{text-align:right!important}
 [data-testid="stVegaLiteChart"]{direction:ltr!important;overflow:visible!important}
 [data-testid="stVegaLiteChart"] svg{direction:ltr!important;overflow:visible!important}
 [data-testid="stVegaLiteChart"] text{unicode-bidi:plaintext}
@@ -458,16 +449,16 @@ p{line-height:2!important}
 .hero-new p{color:#d1dce8!important;font-size:13px!important;max-width:650px;margin:0!important}
 .hero-side{position:absolute;left:clamp(22px,4vw,48px);bottom:31px;color:#91e4d1;font-size:10px;font-weight:900;letter-spacing:1.5px}
 .st-key-main_menu{
- background:#fff!important;border:1px solid var(--line)!important;border-radius:16px!important;
- padding:7px!important;margin:0 0 17px!important;box-shadow:var(--shadow)!important
+ background:#101d32!important;border:1px solid #263a52!important;border-radius:16px!important;
+ padding:8px!important;margin:0 0 17px!important;box-shadow:0 8px 22px #101d3224!important
 }
-.st-key-main_menu [role="radiogroup"]{display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important;gap:7px!important;direction:rtl!important;overflow:visible!important}
+.st-key-main_menu [role="radiogroup"]{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;gap:8px!important;direction:rtl!important;overflow-x:auto!important}
 .st-key-main_menu [role="radio"]{
- flex:1 1 0!important;justify-content:center!important;min-height:48px!important;border-radius:11px!important;
- background:transparent!important;border:0!important;color:#66758a!important;font-weight:800!important;transition:.18s ease
+ flex:1 1 0!important;justify-content:center!important;min-height:46px!important;border-radius:11px!important;
+ background:#ffffff08!important;border:1px solid #ffffff12!important;color:#c5d2e0!important;font-weight:800!important;transition:.18s ease;white-space:nowrap!important
 }
 .st-key-main_menu [role="radio"][aria-checked="true"]{
- background:var(--navy)!important;color:#fff!important;box-shadow:0 5px 13px #101d3224!important
+ background:#1caa91!important;border-color:#1caa91!important;color:#fff!important;box-shadow:0 5px 13px #0003!important
 }
 .statstrip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:13px 0 29px}
 .statbox{
@@ -607,8 +598,8 @@ hr{border-color:#e3eaf1!important}
  .hero-new h1{font-size:36px!important}.hero-side{display:none}
  .statstrip{grid-template-columns:1fr 1fr;gap:8px}.statbox:last-child{grid-column:span 2}
  .statbox{padding:13px}.statbox strong{font-size:18px}
- .st-key-main_menu [role="radiogroup"]{flex-direction:column!important;flex-wrap:nowrap!important;overflow:visible!important}
- .st-key-main_menu [role="radio"]{width:100%!important;min-width:0!important;flex:0 0 auto!important}
+ .st-key-main_menu [role="radiogroup"]{flex-direction:row!important;flex-wrap:nowrap!important;overflow-x:auto!important}
+ .st-key-main_menu [role="radio"]{width:auto!important;min-width:max-content!important;flex:0 0 auto!important}
  .page-intro{align-items:flex-start;padding:16px;gap:8px;flex-direction:column}
  .page-intro h2{font-size:22px!important}.page-index{align-self:flex-start}
  [data-testid="stHorizontalBlock"]{flex-wrap:wrap!important;gap:9px!important}
@@ -800,18 +791,11 @@ if funds.empty:
     st.error("دیتابیس صندوق‌ها پیدا نشد یا اطلاعاتی در آن وجود ندارد.")
     st.stop()
 
-st.sidebar.markdown("""
-<div class="sidebar-brand">
-  <div class="sidebar-brand-icon">ف</div>
-  <div><strong>ایران‌فاندز</strong><small>SMART INVESTING</small></div>
-</div>
-<div class="sidebar-caption">فضای تحلیل و تصمیم‌گیری</div>
-""", unsafe_allow_html=True)
 if st.session_state.get("home_route"):
     st.session_state["main_menu"] = st.session_state.pop("home_route")
-menu = st.sidebar.radio("", [
+menu = st.radio("", [
     "خانه", "معرفی سبد سرمایه‌گذاری", "مقایسه صندوق‌ها", "مشاهده تک‌صندوق"
-], label_visibility="collapsed", key="main_menu")
+], horizontal=True, label_visibility="collapsed", key="main_menu")
 updated_at = load_data_updated_at()
 if updated_at:
     updated_label = pd.to_datetime(updated_at, utc=True).tz_convert("Asia/Tehran").strftime("%Y/%m/%d - %H:%M")
