@@ -250,6 +250,15 @@ def show_altair_bar(data, x, y, title, color=None, horizontal=False, sort_order=
         "وزن در پرتفوی (٪)": "وزن در پرتفوی (٪)",
     }
     value_title = axis_titles.get(y, y)
+    numeric_values = pd.to_numeric(data[y], errors="coerce").dropna()
+    min_value = float(numeric_values.min()) if not numeric_values.empty else 0.0
+    max_value = float(numeric_values.max()) if not numeric_values.empty else 0.0
+    # برای برچسب عددی در انتهای میله فضای خالی رزرو می‌کنیم تا داخل میله نیفتد.
+    axis_min = min(0.0, min_value * 1.12)
+    axis_max = max(0.0, max_value * 1.18)
+    if axis_max == axis_min:
+        axis_max = axis_min + 1.0
+
     tooltip = [
         alt.Tooltip(x, title=x),
         alt.Tooltip(y, title=value_title, format=",.2f"),
@@ -258,7 +267,11 @@ def show_altair_bar(data, x, y, title, color=None, horizontal=False, sort_order=
     color_encoding = alt.Color(color, title="گروه") if color else alt.value("#159b88")
 
     if horizontal:
-        x_axis = alt.X(f"{y}:Q", title=value_title, axis=alt.Axis(labelFontSize=11))
+        x_axis = alt.X(
+            f"{y}:Q", title=value_title,
+            scale=alt.Scale(domain=[axis_min, axis_max], nice=False),
+            axis=alt.Axis(labelFontSize=11),
+        )
         y_axis = alt.Y(
             f"{x}:N", title=None,
             sort=category_order,
@@ -271,9 +284,9 @@ def show_altair_bar(data, x, y, title, color=None, horizontal=False, sort_order=
             yOffset=alt.YOffset(color) if color else alt.Undefined,
             color=color_encoding,
         )
-        labels = base.mark_text(align="left", baseline="middle", dx=6,
+        labels = base.mark_text(align="left", baseline="middle", dx=9,
                                 fontSize=11, fontWeight="bold",
-                                color="#26364a").encode(
+                                color="#26364a", clip=False).encode(
             x=x_axis, y=y_axis,
             yOffset=alt.YOffset(color) if color else alt.Undefined,
             text=alt.Text(f"{y}:Q", format=",.1f"),
@@ -286,14 +299,17 @@ def show_altair_bar(data, x, y, title, color=None, horizontal=False, sort_order=
             sort=category_order,
             axis=alt.Axis(labelLimit=180, labelAngle=0),
         )
-        y_axis = alt.Y(f"{y}:Q", title=value_title)
+        y_axis = alt.Y(
+            f"{y}:Q", title=value_title,
+            scale=alt.Scale(domain=[axis_min, axis_max], nice=False),
+        )
         bars = base.mark_bar(cornerRadiusTopLeft=6, cornerRadiusTopRight=6).encode(
             x=x_axis, y=y_axis,
             xOffset=alt.XOffset(color) if color else alt.Undefined,
             color=color_encoding,
         )
-        labels = base.mark_text(dy=-8, baseline="bottom", fontSize=10,
-                                fontWeight="bold", color="#26364a").encode(
+        labels = base.mark_text(dy=-9, baseline="bottom", fontSize=10,
+                                fontWeight="bold", color="#26364a", clip=False).encode(
             x=x_axis, y=y_axis,
             xOffset=alt.XOffset(color) if color else alt.Undefined,
             text=alt.Text(f"{y}:Q", format=",.1f"),
@@ -1800,7 +1816,7 @@ else:
             st.info("برای این صندوق، داده کافی برای نمایش امتیاز معیارها وجود ندارد.")
         else:
             show_altair_bar(detail_df, "معیار", "امتیاز معیار از ۱۰۰",
-                            "امتیاز معیارهای صندوق", horizontal=True)
+                            "امتیاز معیارهای صندوق", horizontal=True, sort_order="descending")
             st.caption(
                 "وزن پایه، وزن مؤثر خام و وزن نهایی پس از نرمال‌سازی جداگانه نمایش داده شده‌اند. جمع وزن نهایی معیارها ۱۰۰٪ است."
             )
@@ -1829,7 +1845,7 @@ else:
             holdings["وزن در پرتفوی (٪)"] = pd.to_numeric(holdings["weight"], errors="coerce")
             show_altair_bar(holdings.dropna(subset=["وزن در پرتفوی (٪)"]).head(25),
                             "نماد", "وزن در پرتفوی (٪)", "بزرگ‌ترین دارایی‌های پرتفوی",
-                            horizontal=True)
+                            horizontal=True, sort_order="descending")
             st.subheader("فهرست سهام و دارایی‌های ثبت‌شده")
             stock_rows = holdings[holdings["holding_group"].astype(str).str.contains(
                 "سهام|stock|equity", case=False, na=False)].copy()
