@@ -231,6 +231,16 @@ def show_altair_bar(data, x, y, title, color=None, horizontal=False, sort_order=
         st.info("برای این نمودار داده کافی وجود ندارد.")
         return
 
+    # ترتیب دسته‌ها را بر اساس بیشترین مقدار عددی هر دسته تعیین می‌کنیم.
+    # این روش برای نمودارهای چندرنگ هم درست عمل می‌کند.
+    sort_values = data.assign(_chart_value=pd.to_numeric(data[y], errors="coerce"))
+    category_order = (
+        sort_values.groupby(x, observed=True)["_chart_value"]
+        .max()
+        .sort_values(ascending=(sort_order == "ascending"))
+        .index.tolist()
+    )
+
     axis_titles = {
         "return_year": "بازدهی یک‌ساله (٪)", "بازدهی": "بازدهی (٪)",
         "مقدار": "مقدار", "درصد": "درصد (٪)", "امتیاز": "امتیاز از ۱۰۰",
@@ -250,7 +260,7 @@ def show_altair_bar(data, x, y, title, color=None, horizontal=False, sort_order=
         x_axis = alt.X(f"{y}:Q", title=value_title, axis=alt.Axis(labelFontSize=11))
         y_axis = alt.Y(
             f"{x}:N", title=None,
-            sort=alt.SortField(field=y, order=sort_order),
+            sort=category_order,
             scale=alt.Scale(paddingInner=0.32, paddingOuter=0.18),
             axis=alt.Axis(labelLimit=220, labelPadding=12, labelFontSize=12,
                           labelAlign="right", labelOverlap=False),
@@ -272,7 +282,7 @@ def show_altair_bar(data, x, y, title, color=None, horizontal=False, sort_order=
     else:
         x_axis = alt.X(
             f"{x}:N", title=None,
-            sort=alt.SortField(field=y, order="ascending"),
+            sort=category_order,
             axis=alt.Axis(labelLimit=180, labelAngle=0),
         )
         y_axis = alt.Y(f"{y}:Q", title=value_title)
