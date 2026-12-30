@@ -798,6 +798,29 @@ hr{border-color:#e3eaf1!important}
  [data-testid="stSidebar"]{min-width:290px!important;width:290px!important}
 }
 
+
+/* رنگ ثابت منوی بالای صفحه: دکمه‌های تیره و نوشته‌های روشن */
+.st-key-main_menu [role="radiogroup"] [role="radio"],
+.st-key-main_menu [role="radiogroup"] label{
+  background:#172b46!important;
+  color:#f3f7fb!important;
+  border:1px solid #354b66!important;
+}
+.st-key-main_menu [role="radiogroup"] [role="radio"] *,
+.st-key-main_menu [role="radiogroup"] label *{
+  color:#f3f7fb!important;
+}
+.st-key-main_menu [role="radiogroup"] [role="radio"][aria-checked="true"],
+.st-key-main_menu [role="radiogroup"] label:has(input:checked){
+  background:#263e5b!important;
+  border-color:#54718f!important;
+  color:#ffffff!important;
+}
+.st-key-main_menu [role="radiogroup"] [role="radio"]:hover,
+.st-key-main_menu [role="radiogroup"] label:hover{
+  background:#203752!important;
+  border-color:#54718f!important;
+}
 </style>
 <div class="app-topbar">
   <div class="app-brand"><span class="app-brand-icon">ف</span><span>ایران‌فاندز</span><span class="app-brand-en">INVESTMENT INTELLIGENCE</span></div>
