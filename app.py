@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 import altair as alt
 import streamlit as st
-import plotly.graph_objects as go
+import math
 
 # معرفی مسیر پوشه src پیش از وارد کردن ماژول‌های پروژه
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
@@ -319,52 +319,75 @@ def show_altair_bar(data, x, y, title, color=None, horizontal=False, sort_order=
 
 
 def show_altair_donut(data, category, value, title):
+    """نمودار حلقوی با SVG؛ بدون وابستگی به کتابخانه نمودارسازی."""
     if data.empty:
         st.info("برای این نمودار داده کافی وجود ندارد.")
         return
 
     chart_data = data.copy()
     chart_data[value] = pd.to_numeric(chart_data[value], errors="coerce").fillna(0)
-    chart_data = chart_data[chart_data[value] > 0]
     chart_data[category] = chart_data[category].fillna("سایر").astype(str)
+    chart_data = chart_data[chart_data[value] > 0]
     chart_data = chart_data.groupby(category, as_index=False)[value].sum()
     chart_data = chart_data.sort_values(value, ascending=False)
 
-    if chart_data.empty or chart_data[value].sum() <= 0:
+    total = chart_data[value].sum()
+    if chart_data.empty or total <= 0:
         st.info("برای این نمودار داده کافی وجود ندارد.")
         return
 
-    # نمودار حلقوی با Plotly رسم می‌شود تا رنگ هر گروه مستقل و دقیق باشد.
+    # هر گروه با یک قطعه مستقل از دایره و رنگ جداگانه نمایش داده می‌شود.
     palette = [
         "#2563EB", "#16A085", "#F59E0B", "#8B5CF6",
         "#0EA5E9", "#E11D48", "#65A30D", "#D97706",
+        "#64748B", "#DB2777", "#0891B2", "#A16207",
     ]
-    fig = go.Figure(data=[go.Pie(
-        labels=chart_data[category].tolist(),
-        values=chart_data[value].tolist(),
-        hole=0.55,
-        sort=False,
-        direction="clockwise",
-        marker=dict(
-            colors=palette[:len(chart_data)],
-            line=dict(color="#FFFFFF", width=3),
-        ),
-        textinfo="percent",
-        textposition="outside",
-        textfont=dict(size=12, color="#26364a"),
-        hovertemplate="%{label}<br>مقدار: %{value:,.1f}<br>سهم: %{percent}<extra></extra>",
-    )])
-    fig.update_layout(
-        title=dict(text=title, x=1, xanchor="right", font=dict(size=18, color="#17263a")),
-        height=390,
-        margin=dict(t=65, b=35, l=35, r=35),
-        showlegend=True,
-        legend=dict(orientation="v", x=1, xanchor="right", y=0.8, font=dict(size=13)),
-        paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(0,0,0,0)",
-        font=dict(family="Vazirmatn, sans-serif", color="#26364a"),
+    radius = 72
+    circumference = 2 * math.pi * radius
+    offset = 0.0
+    segments = []
+    legend = []
+
+    for index, row in chart_data.reset_index(drop=True).iterrows():
+        name = str(row[category])
+        amount = float(row[value])
+        share = amount / total
+        length = circumference * share
+        color = palette[index % len(palette)]
+        segments.append(
+            f'<circle cx="110" cy="110" r="{radius}" fill="none" '
+            f'stroke="{color}" stroke-width="38" '
+            f'stroke-dasharray="{length:.3f} {circumference:.3f}" '
+            f'stroke-dashoffset="{-offset:.3f}" '
+            f'transform="rotate(-90 110 110)" />'
+        )
+        offset += length
+        legend.append(
+            f'<div class="fund-donut-legend-row">'
+            f'<span class="fund-donut-dot" style="background:{color}"></span>'
+            f'<span class="fund-donut-name">{name}</span>'
+            f'<b>{share:.1%}</b></div>'
+        )
+
+    svg = (
+        '<svg viewBox="0 0 220 220" role="img" aria-label="نمودار حلقوی ترکیب دارایی">'
+        '<circle cx="110" cy="110" r="72" fill="none" stroke="#e8edf3" stroke-width="38"/>'
+        + "".join(segments) +
+        '<circle cx="110" cy="110" r="48" fill="#ffffff"/>'
+        '<text x="110" y="105" text-anchor="middle" font-size="13" '
+        'font-family="Vazirmatn, sans-serif" fill="#52647a">ترکیب دارایی</text>'
+        '<text x="110" y="127" text-anchor="middle" font-size="15" font-weight="700" '
+        'font-family="Vazirmatn, sans-serif" fill="#17263a">۱۰۰٪</text></svg>'
     )
-    st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+    html = (
+        '<div class="fund-donut-wrap" dir="rtl">'
+        f'<div class="fund-donut-title">{title}</div>'
+        '<div class="fund-donut-content">'
+        f'<div class="fund-donut-chart">{svg}</div>'
+        f'<div class="fund-donut-legend">{"".join(legend)}</div>'
+        '</div></div>'
+    )
+    st.markdown(html, unsafe_allow_html=True)
 
 
 def show_bar(data, x, y, title, color=None, horizontal=False):
@@ -829,6 +852,19 @@ hr{border-color:#e3eaf1!important}
   background:#203752!important;
   border-color:#54718f!important;
 }
+
+/* نمودار حلقوی SVG بدون وابستگی به کتابخانه خارجی */
+.fund-donut-wrap{width:100%;padding:12px 4px 18px;}
+.fund-donut-title{font-size:18px;font-weight:800;color:#17263a;text-align:right;margin:0 0 14px;}
+.fund-donut-content{display:flex;align-items:center;justify-content:center;gap:26px;flex-wrap:wrap;}
+.fund-donut-chart{width:min(100%,260px);flex:0 1 260px;}
+.fund-donut-chart svg{display:block;width:100%;height:auto;}
+.fund-donut-legend{flex:1 1 220px;min-width:190px;max-width:440px;}
+.fund-donut-legend-row{display:flex;align-items:center;gap:9px;padding:7px 2px;border-bottom:1px solid #e8edf3;color:#26364a;font-size:13px;}
+.fund-donut-dot{width:11px;height:11px;flex:0 0 11px;border-radius:50%;}
+.fund-donut-name{flex:1;text-align:right;}
+.fund-donut-legend-row b{font-variant-numeric:tabular-nums;}
+@media(max-width:600px){.fund-donut-content{gap:12px}.fund-donut-chart{flex-basis:220px}.fund-donut-legend{flex-basis:100%;}}
 </style>
 <div class="app-topbar">
   <div class="app-brand"><span class="app-brand-icon">ف</span><span>ایران‌فاندز</span><span class="app-brand-en">INVESTMENT INTELLIGENCE</span></div>
